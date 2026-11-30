@@ -808,7 +808,10 @@ async function classesJob(series: any, src: any, runId: string, body: any) {
 const CAR_RULES = `You are the cars agent of Racelocker, an app that shows athletes' seasons to their fans. Each athlete picks their car from a shared library.
 Your only job is to find WHICH cars race in a championship. Their specs are looked up afterwards by another agent: don't search for specs.
 Rules:
-- Which cars race: only from the championship's OFFICIAL entry list (its own website, its organiser's, or the official timing provider). Entry lists often show the car only as a picture or in a team column: read the car model wherever the official page gives it.
+- Which cars race: first from the championship's OFFICIAL entry list (its own website, its organiser's, or the official timing provider). Entry lists often show the car only as a picture or in a team column: read the car model wherever the official page gives it.
+- When no entry list is published (between seasons, or a series that only shows teams and riders), use the championship's other OFFICIAL pages instead: its teams page, its technical / "the car" page, or its sporting and technical regulations (the official PDF). Never news sites, fan wikis or Wikipedia. Say which kind of page you used in "source_kind".
+- One-make championships (everyone races the same car, e.g. Formula E, F2, F3, Porsche Supercup): return that single car, the generation for the season asked (e.g. the new car when the regulations say it debuts that season), with its official name.
+- Motorcycle championships: the "cars" are the manufacturers' bikes, named the way the manufacturer does (e.g. "Ducati Desmosedici GP26").
 - One entry per car model, with the MANUFACTURER's real model name (e.g. "Ferrari 296 GT3 Evo", "Porsche 911 GT3 R", "ORECA 07", "Ligier JS P325", "Cadillac V-Series.R"), never the name a championship's class gives it: the WEC's "LMGT3" names are GT3 cars ("Mercedes-AMG LMGT3" is the "Mercedes-AMG GT3 Evo", "BMW M4 LMGT3 Evo" is the "BMW M4 GT3 Evo"). The name includes the brand, written the way the manufacturer writes it. When the car is already in our library under its real name, use that name. Evolutions with their own name are separate models only when the entry list tells them apart.
 - Be economical: open each page at most once and stop as soon as you have the answer.
 - Finish with ONE fenced \`\`\`json code block that follows the requested schema, and nothing after it.`;
@@ -819,10 +822,10 @@ Official website: ${series.website_url || "unknown"}
 ${(series.classes || []).length ? `Classes: ${series.classes.join(", ")}\n` : ""}Today: ${new Date().toISOString().slice(0, 10)}
 Cars already in our library (use these exact names in "library_name" when it's the same model): ${library.map((v: any) => v.name).join("; ") || "none"}
 Task:
-1. Find the championship's official entry list for ${year} (if the ${year} season hasn't started or has no entry list yet, the most recent one published; ${year + 1} if it's already published).
+1. Find the championship's official entry list for ${year} (if the ${year} season hasn't started or has no entry list yet, the most recent one published; ${year + 1} if it's already published). If there is no entry list, use its official teams page, technical page or regulations (see the rules).
 2. List every car MODEL in it: the manufacturer's real model name, manufacturer, the classes of this championship it races in, and how many cars of that model are entered.
 JSON schema:
-{"entry_list_url": string|null, "season": number|null,
+{"entry_list_url": string|null, "source_kind": "entry_list"|"teams_page"|"technical_page"|"regulations"|null, "season": number|null,
  "cars": [{"name": string, "manufacturer": string|null, "classes": [string], "count": number|null, "library_name": string|null}],
  "notes": string}`;
 }
@@ -851,15 +854,17 @@ async function carsJob(series: any, runId: string) {
   }
   // nothing to do: every car is already in the library and linked to this championship
   if (!cars.length || cars.every(c => c.in_library && c.linked)) {
-    return { result: "no_change", summary: cars.length ? `Cars: all ${cars.length} already in the library.` : "Cars: no official entry list found.", usage, pages: [], trace: { ...trace, answer: out } };
+    return { result: "no_change", summary: cars.length ? `Cars: all ${cars.length} already in the library.` : "Cars: no official entry list, teams page or regulations found.", usage, pages: [], trace: { ...trace, answer: out } };
   }
   // agent 5, checker: is each car model really on the entry list?
-  let chk: any = okUrl(out.entry_list_url) ? await checkSource(out.entry_list_url, cars.map(c => `${c.name} is entered`)) : null;
+  const kind = ["entry_list", "teams_page", "technical_page", "regulations"].includes(out.source_kind) ? out.source_kind : "entry_list";
+  const KIND_TXT: Record<string, string> = { entry_list: "the entry list", teams_page: "the official teams page", technical_page: "the official technical page", regulations: "the regulations" };
+  let chk: any = okUrl(out.entry_list_url) ? await checkSource(out.entry_list_url, cars.map(c => kind === "entry_list" ? `${c.name} is entered` : `${c.name} races in this championship`)) : null;
   if (chk?.usage) { addUsage(usage, chk.usage); delete chk.usage; }
   const fresh = cars.filter(c => !c.in_library).length;
   await ins("proposals", { run_id: runId, series_id: series.id, kind: "cars",
-    payload: { season: Number.isFinite(+out.season) ? +out.season : null, entry_list_url: okUrl(out.entry_list_url) ? out.entry_list_url : null, cars },
-    evidence: { url: okUrl(out.entry_list_url) ? out.entry_list_url : (series.website_url || ""), excerpt: [`${cars.length} car model${cars.length > 1 ? "s" : ""} on the entry list, ${fresh} new to the library.`, String(out.notes || "").slice(0, 300)].filter(Boolean).join(" "), check: chk } });
+    payload: { season: Number.isFinite(+out.season) ? +out.season : null, source_kind: kind, entry_list_url: okUrl(out.entry_list_url) ? out.entry_list_url : null, cars },
+    evidence: { url: okUrl(out.entry_list_url) ? out.entry_list_url : (series.website_url || ""), excerpt: [`${cars.length} car model${cars.length > 1 ? "s" : ""} from ${KIND_TXT[kind]}, ${fresh} new to the library.`, String(out.notes || "").slice(0, 300)].filter(Boolean).join(" "), check: chk } });
   return { result: "proposal", summary: `Found: ${cars.length} car${cars.length > 1 ? "s" : ""} (${fresh} new to the library).`, usage, pages: [], trace: { ...trace, answer: out } };
 }
 

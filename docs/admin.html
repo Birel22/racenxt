@@ -1367,7 +1367,7 @@ function logoProposal(p, box, only){
 // cars the agent found on the entry list: tick the ones to keep; new ones show their specs and where they come from
 function carsView(p){
   const pl = p.payload || {}, cars = pl.cars || [];
-  return `<label class="f">${cars.length} car model${cars.length === 1 ? "" : "s"}${pl.season ? ` · ${pl.season} entry list` : ""}</label>
+  return `<label class="f">${cars.length} car model${cars.length === 1 ? "" : "s"}${pl.season || pl.source_kind ? ` · ${[pl.season, ({ teams_page:"official teams page", technical_page:"official technical page", regulations:"regulations" })[pl.source_kind] || "entry list"].filter(Boolean).join(" ")}` : ""}</label>
     <div class="cars-rv">${cars.map((c, i) => `<div class="car-rv${c.in_library ? " lib" : ""}">
       <label class="car-hd"><input type="checkbox" data-car="${i}" ${c.keep === false ? "" : "checked"}> <b>${esc(c.name)}</b>
         ${c.in_library ? `<span class="chip good">${c.linked ? "In library · linked" : "In library"}</span>` : `<span class="chip warn">New car</span>`}

@@ -7,9 +7,9 @@
 <title>Racenxt Admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
-<script src="config.js?v=20261130-161735"></script>
-<script src="rnx-auth.js?v=20261130-161735"></script>
-<script src="rnx-ui.js?v=20261130-161735"></script>
+<script src="config.js?v=20261130-165017"></script>
+<script src="rnx-auth.js?v=20261130-165017"></script>
+<script src="rnx-ui.js?v=20261130-165017"></script>
 <style>
   :root{--bg:#0b0c0f;--side:#101115;--panel:#15161b;--panel2:#1b1c22;--line:#26282e;--line2:#33363d;--text:#f4f4f2;--dim:#a9abb2;--mute:#7d808a;--acc:#FF5A1F;--good:#5fcf6e;--warn:#f2b20f;--bad:#e8352f;--side-w:232px}
   *{box-sizing:border-box}
@@ -1755,9 +1755,14 @@ async function openProfile(id){
     <h3>Championships</h3>
     ${ens.length ? `<div class="tbl"><table><tr><th>Championship</th><th>Team</th><th class="hide-m">Vehicle</th><th>#</th><th class="hide-m">Colour</th></tr>${ens.map((e, i) => `<tr class="click" data-e="${i}"><td>${e.series?.slug ? `<a href="#/championships/${esc(e.series.slug)}" onclick="event.stopPropagation()" title="Open the championship"><b>${esc(e.series?.short_name)}</b></a>` : `<b>${esc(e.series?.short_name)}</b>`} ${e.year}</td><td>${esc(e.team || "")}</td><td class="hide-m dim">${e.vehicles?.name ? `<a href="#/vehicles" onclick="event.stopPropagation()" title="Open the vehicles">${esc(e.vehicles.name)}</a>` : ""}</td><td>${esc(e.car_number || "")}</td><td class="hide-m">${e.color ? `<span class="light" style="background:${esc(e.color)}"></span>` : ""}</td></tr>`).join("")}</table></div>` : `<div class="card empty">No championships yet.</div>`}
     <div class="bar" style="margin-top:8px"><button class="btn pri" id="en-add">+ Add championship</button></div>
+    <h3>Subscription</h3><div id="p-bill" class="dim">Loading…</div>
     <h3>Sponsors</h3>
     ${sps.length ? `<div class="tbl"><table><tr><th>Sponsor</th><th class="hide-m">Link</th><th>Logo</th></tr>${sps.map((s, i) => `<tr class="click" data-sp="${i}"><td><b>${esc(s.name)}</b></td><td class="hide-m dim">${esc(s.link_url || "")}</td><td>${s.logo_original_url ? `<img src="${esc(s.logo_original_url)}" alt="" style="height:22px;max-width:90px;object-fit:contain;${s.display === "white" ? "filter:brightness(0) invert(1)" : ""}">` : ""}</td></tr>`).join("")}</table></div>` : `<div class="card empty">No sponsors yet.</div>`}
     <div class="bar" style="margin-top:8px"><button class="btn pri" id="sp-add">+ Add sponsor</button></div>`;
+  api(`billing?profile_id=eq.${p.id}&select=*`).then(([b]) => {
+    const ST = { active:"Paying", trialing:"Free trial (waiting for a requested championship)", past_due:"Payment failed", canceled:"Cancelled", incomplete:"Checkout not finished", unpaid:"Unpaid" };
+    $("#p-bill").innerHTML = !b || !b.status ? "No subscription." : `<b>${esc(ST[b.status] || b.status)}</b>${b.current_period_end ? ` · renews ${esc(fmtD(b.current_period_end.slice(0,10)))}` : ""}${b.cancel_at ? ` · ends ${esc(fmtD(b.cancel_at.slice(0,10)))}` : ""}${b.stripe_customer_id ? ` · <a href="https://dashboard.stripe.com/test/customers/${esc(b.stripe_customer_id)}" target="_blank" rel="noopener">Open in Stripe ↗</a>` : ""}`;
+  }).catch(() => { $("#p-bill").textContent = "—"; });
   $("#p-edit").onclick = () => editProfile(p);
   $("#en-add").onclick = () => editEntry(p);
   $("#sp-add").onclick = () => editSponsor(p, null, sps.length);

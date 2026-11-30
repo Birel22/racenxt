@@ -549,6 +549,34 @@
       await upd("profiles", p.id, { ...r, updated_at: new Date().toISOString() });
     }, "Profile saved");
   }
+  // ---------- subscription (Stripe Checkout and Customer Portal, through the billing function) ----------
+  let BILL_ON = false;
+  api("rpc/billing_on", { method: "POST", body: "{}" }).then(v => { BILL_ON = v === true; }).catch(() => {});
+  async function billingCall(body) {
+    const t = await token();
+    const r = await fetch(`${C.url}/functions/v1/billing`, { method: "POST", headers: { apikey: C.key, Authorization: `Bearer ${t}`, "Content-Type": "application/json" }, body: JSON.stringify({ profile_id: R.profile.id, return_url: location.origin + location.pathname, ...body }) });
+    const j = await r.json().catch(() => ({}));
+    if (j.url) { location.href = j.url; return true; }
+    alert("Couldn't open the payment page: " + (j.error || r.status)); return false;
+  }
+  async function billingRow() { try { return (await api(`billing?profile_id=eq.${R.profile.id}&select=status,trial_end,current_period_end,cancel_at,commitment_end`))[0] || null; } catch (e) { return null; } }
+  const LIVE_SUB = ["active", "trialing", "past_due"];
+  const dl = d => d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "";
+  async function billingSheet() {
+    const b = await billingRow();
+    if (b && LIVE_SUB.includes(b.status)) {
+      const line = b.status === "trialing" ? "Free until your requested championship is live on your page. Nothing is charged before." : b.status === "past_due" ? "Your last payment didn't go through. Update your card to keep your page." : b.cancel_at ? `Cancelled: your page stays until ${dl(b.cancel_at)}.` : `Renews on ${dl(b.current_period_end)}.`;
+      const go = await sheet("Your subscription", `<div class="rx-help" style="font-size:15px;color:#d5d6d9"><b>Race Hub Standard</b> · 9.90 USD a month</div><div class="rx-help">${esc(line)}</div>
+        <div class="rx-help">Change your card, see your invoices or cancel on the secure Stripe page. ${b.commitment_end ? `Your plan runs 12 months, until ${esc(dl(b.commitment_end))}.` : ""}</div>`, { ok: "Manage subscription" });
+      if (go) billingCall({ action: "portal" });
+      return;
+    }
+    const go = await sheet("Subscribe", `<div class="rx-help" style="font-size:15px;color:#d5d6d9"><b>Race Hub Standard</b> · 9.90 USD a month, 12 months</div>
+      <div class="rx-help">Your page, with calendars, timetables and where to watch updated automatically all season. You pay on Stripe's secure page; your invoices are emailed to you.</div>`, { ok: "Subscribe" });
+    if (go) billingCall({ action: "checkout" });
+  }
+  // back from Stripe
+  try { const q = new URLSearchParams(location.search).get("billing"); if (q) { history.replaceState(null, "", location.pathname + location.hash); setTimeout(() => { busy(true); busy(false, q === "done" ? "Thanks! Your subscription is set up." : "No payment made."); }, 900); } } catch (e) {}
   let DISC = [];
   async function loadLists() {
     if (!SERIES.length) [SERIES, VEH, DISC] = await Promise.all([api("series?select=id,slug,name,short_name,aliases,sport,logo_url,classes&order=name"), api("vehicles?select=*&order=name"), api("disciplines?select=key,name&order=sort,name").catch(() => [])]);
@@ -569,8 +597,9 @@
     if (!r) return;
     if (r.__request !== undefined) {
       const q = await rnxRequestChamp(r.__request); if (!q) return;
-      try { await ins("championship_requests", { profile_id: R.profile.id, name: q.name, website_url: q.website_url, notes: q.notes }); }
+      let saved; try { [saved] = await ins("championship_requests", { profile_id: R.profile.id, name: q.name, website_url: q.website_url, notes: q.notes }); }
       catch (e) { return alert("Couldn't send the request: " + e.message); }
+      if (BILL_ON && saved?.id) { const b = await billingRow(); if (!b || !LIVE_SUB.includes(b.status)) { alert(`Thanks! Last step: add your card. Nothing is charged until ${q.name} is live on your page.`); return billingCall({ action: "checkout", request_id: saved.id }); } }
       return alert(`Thanks! We'll add ${q.name} within 24 hours. It will appear on your page by itself, with its calendar.`);
     }
     const pick = await pickRounds(r, null);
@@ -1261,6 +1290,7 @@
         <button role="menuitem" data-a="partners">${STAR}Partners</button>
         <button role="menuitem" data-a="preview">${EYE}Preview as a fan</button>
         <button role="menuitem" data-a="copy">${LINK}Copy page link</button>
+        ${BILL_ON ? `<button role="menuitem" data-a="billing">${STAR}Subscription</button>` : ""}
         ${document.querySelector(".lang [data-lang]") ? `<div class="rx-mlang"><span>${GLOBE}Page language</span><span class="rx-lseg" role="group" aria-label="Page language">${[...document.querySelectorAll(".lang [data-lang]")].map(l => `<button type="button" data-lang="${l.dataset.lang}" aria-pressed="${l.getAttribute("aria-pressed")}">${esc(l.textContent)}</button>`).join("")}</span></div>` : ""}
         <hr>${others.length ? `<div class="rx-menu-l">Your other pages</div>${others.map(x => `<button role="menuitem" data-slug="${esc(x.profiles.slug)}" data-id="${x.profiles.id}">${USER}${esc(x.profiles.display_name)}</button>`).join("")}` : ""}
         <button role="menuitem" data-a="new">${PLUS}Create another page</button>
@@ -1278,6 +1308,7 @@
         if (a === "profile") editProfile();
         if (["season", "events", "partners"].includes(a)) $("#rx-" + a).scrollIntoView({ behavior: "smooth", block: "center" });
         if (a === "preview") preview(true);
+        if (a === "billing") billingSheet();
         if (a === "copy") { try { await navigator.clipboard.writeText(url); busy(true); busy(false, "Link copied"); } catch (er) { prompt("Your page link:", url); } }
         if (a === "new") location.href = (window.RNX_BASE || "/") + "app.html?new=1";
         if (a === "pw") { if (!window.rnxSetPassword) await new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = (window.RNX_BASE || "/") + "rnx-auth.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }); window.rnxSecurity({ getToken: token, onSession: s2 => S.set(s2), email: ME.email }); }

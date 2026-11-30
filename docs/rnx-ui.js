@@ -452,3 +452,26 @@
     window.rnxReveal = el => setTimeout(() => el && el.isConnected && el.scrollIntoView({ block: "nearest", behavior: "smooth" }), 60);
   })();
 })();
+
+/* Keep phone/password-manager autofill bars off ordinary text boxes (names, notes, search...).
+   Sign-in fields (email, password, codes) and fields that ask for autofill on purpose are left alone. */
+(function () {
+  const KEEP = /^(email|username|current-password|new-password|one-time-code|tel)$/;
+  const quiet = el => {
+    if (el.dataset.rxAf) return;
+    el.dataset.rxAf = "1";
+    const t = (el.type || "").toLowerCase(), ac = (el.getAttribute("autocomplete") || "").toLowerCase();
+    if (t === "email" || t === "password" || t === "tel" || KEEP.test(ac)) return;
+    if (el.closest("form[data-allow-autofill]")) return;
+    el.setAttribute("autocomplete", "off");
+    el.setAttribute("autocorrect", el.tagName === "TEXTAREA" ? "on" : "off");
+    el.setAttribute("data-form-type", "other");
+    el.setAttribute("data-1p-ignore", "");
+    el.setAttribute("data-lpignore", "true");
+    el.setAttribute("data-bwignore", "");
+  };
+  const SEL = 'input:not([type]),input[type=text],input[type=search],input[type=url],input[type=number],textarea';
+  const scan = root => { if (root.matches?.(SEL)) quiet(root); root.querySelectorAll?.(SEL).forEach(quiet); };
+  const start = () => { scan(document); new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => n.nodeType === 1 && scan(n)))).observe(document.body, { childList: true, subtree: true }); };
+  document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", start) : start();
+})();

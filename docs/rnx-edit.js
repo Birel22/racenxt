@@ -370,6 +370,7 @@
   .rx-chips-t button{min-width:0;padding:9px 12px;display:block}
   .rx-clash{display:inline-flex;align-items:center;vertical-align:middle;margin:-4px 0 -2px 8px;padding:3px 10px;min-height:26px;border-radius:999px;border:1px solid #f2b20f;background:rgba(242,178,15,.12);color:#f2b20f;font:600 12px Barlow,system-ui,sans-serif;letter-spacing:0;text-transform:none;cursor:pointer}
 .rx-clashnote{display:block;width:100%;margin-top:12px;padding:12px 14px;border-radius:12px;border:1px solid rgba(242,178,15,.45);background:rgba(242,178,15,.08);color:#f2b20f;font:600 14px Barlow,system-ui,sans-serif;text-align:left;cursor:pointer}
+.rx-cal-f{display:flex;gap:8px;justify-content:flex-end;margin-top:12px} .rx-cal-f .rx-b{min-height:44px} .rx-cal-f .rx-b[disabled]{opacity:.45;cursor:default}
 .rx-evpen{display:inline-grid;place-items:center;vertical-align:middle;width:30px;height:30px;margin:-6px 0 -4px 2px;padding:0;border:0;border-radius:50%;background:none;color:#FF5A1F;cursor:pointer;-webkit-tap-highlight-color:transparent}
   .rx-evpen svg{width:16px;height:16px}
   .rx-evpen:hover,.rx-evpen:focus-visible{background:rgba(255,90,31,.14)}
@@ -833,7 +834,8 @@
         <div class="rx-cal-ms">${MONTHS.map((t, i) => `<button type="button" data-m="${i}" aria-pressed="${i === m}" class="${has(i) ? "dot" : ""}">${t}</button>`).join("")}</div></div>
         <div class="rx-cal-h"><button type="button" class="rx-cal-nav" data-nav="-1" aria-label="Previous month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><b>${MONTHS_L[m]} ${y}</b><button type="button" class="rx-cal-nav" data-nav="1" aria-label="Next month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>
         <div class="rx-cal-g">${["M", "T", "W", "T", "F", "S", "S"].map(w => `<i>${w}</i>`).join("")}${cells}</div>
-        <div class="rx-cal-hint">${!st.start ? "Tap the first day" : st.picking ? "Tap the last day, or" : "Tap a day to choose again"}${st.start ? ` <button type="button" class="rx-link" data-done="1">Done</button>` : ""}</div>`;
+        <div class="rx-cal-hint">${!st.start ? "Tap the first day" : st.picking ? "Tap the last day (or confirm a single day)" : "Tap a day to choose again"}</div>
+        <div class="rx-cal-f"><button type="button" class="rx-b" data-cancel="1">Cancel</button><button type="button" class="rx-b pri" data-done="1"${st.start ? "" : " disabled"}>Confirm dates</button></div>`;
       const ms = box.querySelector('.rx-cal-ms [aria-pressed="true"]'); if (ms) ms.parentNode.scrollLeft = ms.offsetLeft - ms.parentNode.clientWidth / 2 + ms.clientWidth / 2;
     };
     box.onclick = e => {
@@ -938,9 +940,13 @@
           // dates
           const cal = rangeCal($("#rx-cal"), D);
           const dText = () => { $("#rx-dtx").textContent = D.start ? rangeText(D.start, D.end) : "Choose the dates"; const n = daysOf(D.start, D.end || D.start).length; $("#rx-dn").textContent = n ? `${n} day${n > 1 ? "s" : ""}` : ""; $("#rx-dbtn").classList.toggle("empty", !D.start); $("#rx-es").value = D.start; $("#rx-ee").value = D.end || D.start; };
-          const openCal = on => { $("#rx-cal").hidden = !on; $("#rx-dbtn").setAttribute("aria-expanded", on); $("#rx-dbtn").classList.toggle("open", on); if (on) { cal.show(D.start); window.rnxReveal?.($("#rx-cal")); } };
-          D.onChange = () => { dText(); if (comp !== null && comp < 0) comp = null; drawSched(); if (!D.picking) setTimeout(() => openCal(false), 380); };
-          $("#rx-cal").addEventListener("click", e => { if (e.target.closest("[data-done]")) { D.picking = false; openCal(false); $("#rx-dbtn").focus(); } });
+          let before = null;
+          const openCal = on => { $("#rx-cal").hidden = !on; $("#rx-f").hidden = on; $("#rx-dbtn").setAttribute("aria-expanded", on); $("#rx-dbtn").classList.toggle("open", on); if (on) { before = { start: D.start, end: D.end }; cal.show(D.start); window.rnxReveal?.($("#rx-cal")); } };
+          D.onChange = () => { dText(); if (comp !== null && comp < 0) comp = null; drawSched(); };
+          $("#rx-cal").addEventListener("click", e => {
+            if (e.target.closest("[data-done]")) { D.picking = false; if (D.start && !D.end) D.end = D.start; dText(); drawSched(); openCal(false); $("#rx-dbtn").focus(); }
+            else if (e.target.closest("[data-cancel]")) { if (before) { D.start = before.start; D.end = before.end; } D.picking = false; dText(); drawSched(); openCal(false); $("#rx-dbtn").focus(); }
+          });
           $("#rx-dbtn").onclick = () => openCal($("#rx-cal").hidden);
           dText();
           // location

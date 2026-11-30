@@ -12,7 +12,7 @@
   :root{--acc:#FF5A1F;--ink:#F4F4F2;--bg:#0B0C0F;--dim:#A9ABB2;--line:#26282e}
   *{box-sizing:border-box}
   body{margin:0;min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;text-align:center;padding:40px 20px calc(28px + env(safe-area-inset-bottom))}
-  .logo{font:800 italic clamp(58px,15vw,120px)/1 'Barlow Condensed',sans-serif;letter-spacing:-2px}
+  .logo{font:700 clamp(34px,9.5vw,76px)/1 'Space Grotesk',sans-serif;letter-spacing:-.035em}
   .logo .x{background:linear-gradient(90deg,var(--acc) 50%,var(--ink) 50%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;padding-right:4px}
   .tag{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:14px;font:600 clamp(13px,3.2vw,18px) 'Barlow Condensed';letter-spacing:.32em;text-transform:uppercase;color:var(--dim);white-space:nowrap}
   @media (max-width:420px){.tag{letter-spacing:.2em;gap:10px}.tag i{width:20px}}
@@ -28,12 +28,16 @@
   .lnk:hover{color:var(--ink)}
   footer{margin-top:36px;font-size:13px;color:#6e7179}
   footer a{color:#6e7179;text-decoration:none} footer a:hover{color:var(--dim)}
+  /* whatsthelink logo: whats[the]link, brackets in orange */
+  .wtl{font-family:'Space Grotesk',system-ui,sans-serif;font-weight:700;font-style:normal;letter-spacing:-.035em;text-transform:none;white-space:nowrap}
+  .wtl i{font-style:normal;font-weight:500;color:#FF5A1F}
 </style>
-<script src="config.js?v=20261130-234507"></script>
-<script src="rnx-auth.js?v=20261130-234507"></script>
+<script src="config.js?v=20261201-005404"></script>
+<script src="rnx-auth.js?v=20261201-005404"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 </head>
 <body>
-  <div class="logo" role="img" aria-label="Racenxt">RACEN<span class="x">X</span>T</div>
+  <div class="logo wtl" role="img" aria-label="whatsthelink">whats<i>[</i>the<i>]</i>link</div>
   <div class="tag"><i></i>Everything in one place<i></i></div>
   <main class="box" id="box"></main>
 <script>

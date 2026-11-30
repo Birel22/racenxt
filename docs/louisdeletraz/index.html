@@ -575,7 +575,7 @@
   /* "by RACENXT" attached right after "Hub", like a trademark, so it always moves with the title */
   .hero-nw{white-space:nowrap}
   .hero-sup{display:inline-flex;align-items:center;gap:4px;vertical-align:top;margin:.3em 0 0 .04em;line-height:1;font:600 8.5px Barlow,system-ui,sans-serif;font-style:normal;letter-spacing:.14em;text-transform:uppercase;color:rgba(244,244,242,.62);-webkit-text-fill-color:currentColor}
-  .hero-sup .rnx{font-size:12px;letter-spacing:.02em;text-decoration:none}
+  .hero-sup .rnx{font-size:12px;letter-spacing:-.02em;text-decoration:none}
   .hero-sup .rnx:hover{filter:brightness(1.15)}
   .hero-sup .rnx:focus-visible{outline:2px solid var(--lm);outline-offset:3px;border-radius:3px}
   @media (max-width:620px){.hero-sup{font-size:8px}.hero-sup .rnx{font-size:11px}}
@@ -585,12 +585,16 @@
   .u-sw button{border:0;background:none;color:var(--muted);font:600 12px Barlow,system-ui,sans-serif;letter-spacing:.02em;padding:5px 11px;border-radius:999px;cursor:pointer}
   .u-sw button[aria-pressed="true"]{background:var(--text);color:var(--bg)}
   .u-sw button:focus-visible{outline:2px solid var(--lm);outline-offset:2px}
+  /* whatsthelink logo: whats[the]link, brackets in orange */
+  .wtl{font-family:'Space Grotesk',system-ui,sans-serif;font-weight:700;font-style:normal;letter-spacing:-.035em;text-transform:none;white-space:nowrap}
+  .wtl i{font-style:normal;font-weight:500;color:#FF5A1F}
 </style>
-<script src="config.js?v=20261130-234507"></script>
-<script src="rnx-social.js?v=20261130-234507"></script>
-<script src="rnx-ui.js?v=20261130-234507"></script>
-<script src="rnx-edit.js?v=20261130-234507"></script>
-<script src="rnx-data.js?v=20261130-234507"></script>
+<script src="config.js?v=20261201-005404"></script>
+<script src="rnx-social.js?v=20261201-005404"></script>
+<script src="rnx-ui.js?v=20261201-005404"></script>
+<script src="rnx-edit.js?v=20261201-005404"></script>
+<script src="rnx-data.js?v=20261201-005404"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 </head>
 <body>
 <div class="wrap">
@@ -629,7 +633,7 @@
     <button type="button" class="sub-link" id="sub-open"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></g></svg><span><b data-i18n="subscribe">Subscribe to the calendar</b><small data-i18n="subNote">All race weekends and schedules, updated automatically on your phone.</small></span></button>
     <div data-i18n="disclaimer">Dates are provisional and subject to change.</div>
   </footer>
-  <div class="powered"><span data-i18n="poweredBy">Powered by</span><span class="rnx" role="img" aria-label="Racenxt">RACEN<span class="x">X</span>T</span></div>
+  <div class="powered"><span data-i18n="poweredBy">Powered by</span><span class="rnx wtl" role="img" aria-label="whatsthelink">whats<i>[</i>the<i>]</i>link</span></div>
 </div>
 
 <div class="page-cue" id="page-cue" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg><span data-i18n="moreRaces">More races</span></div>
@@ -1204,7 +1208,7 @@ pageCue();
 /* keep "by RACENXT" glued to the last word of the title, whatever the name or language */
 (function(){
   var h=document.querySelector(".hero h1"); if(!h) return;
-  var SUP='<sup class="hero-sup">by <a class="rnx" href="https://louisdeletraz.app/" aria-label="Racenxt">RACEN<span class="x">X</span>T</a></sup>';
+  var SUP='<sup class="hero-sup">by <a class="rnx wtl" href="https://louisdeletraz.app/" aria-label="whatsthelink">whats<i>[</i>the<i>]</i>link</a></sup>';
   function glue(){
     if(h.querySelector(".hero-sup")) return;
     var w=document.createTreeWalker(h,NodeFilter.SHOW_TEXT,null), t, last=null;

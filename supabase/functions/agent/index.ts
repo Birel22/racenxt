@@ -1097,17 +1097,40 @@ async function checkEvent(ev: any, series: any, src: any, runId: string, kind = 
   const k1 = (x: any) => String(x.local_start).replace("T", " ").slice(0, 16) + (withCls ? " " + (x.category || "") : "");
   const key = (l: any[]) => JSON.stringify(l.map(k1).sort());
   const curBy = new Map<string, any>(current.map((x: any) => [k1(x), x]));
-  // Never downgrade what we have. Only an official timetable that is complete may move or remove sessions;
-  // a news article, another site or a partial timetable can only ADD sessions we don't have yet.
+  // Never downgrade what we have:
+  // - a complete official timetable may move, add and remove sessions (it replaces the list);
+  // - any other OFFICIAL source (a news article on the official site, a partial official timetable) may MOVE a session
+  //   we have (e.g. "race moved to 15:00") and add missing ones, never remove or merge sessions;
+  // - another site (press, fans…) may only add sessions we don't have.
   // A known session length is never replaced by an estimate.
+  const nl = (t: unknown) => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
   const rules = (list: any[], o: any) => {
     const info = sourceInfo(o, series, src);
     let l = list.map((x: any) => { const c = curBy.get(k1(x)); return c && x.end_estimated ? { ...x, duration_min: c.duration_min, end_estimated: false } : x; });
     let note = "";
     if (current.length && !(info.trusted && o.complete !== false)) {
-      const adds = l.filter((x: any) => !curBy.has(k1(x)));
-      l = adds.length ? [...current.map((c: any) => ({ ...c, local_start: String(c.local_start).replace("T", " ").slice(0, 16) })), ...adds].sort((a: any, b: any) => String(a.local_start).localeCompare(String(b.local_start))) : [];
-      note = adds.length ? ` (adds ${adds.length} session${adds.length > 1 ? "s" : ""} only: a ${info.trusted ? "partial timetable" : info.label.toLowerCase()} can't change or remove the sessions you already have)` : "";
+      const newKeys = new Set(l.map(k1));
+      // sessions we have that this source no longer shows at their time: a new time for one of them may be a move
+      const free = current.filter((c: any) => !newKeys.has(k1(c)));
+      const moved = new Map<any, any>(), adds: any[] = [];
+      for (const x of l.filter((x: any) => !curBy.has(k1(x)))) {
+        const same = free.filter((c: any) => !moved.has(c) && (c.type || "other") === (x.type || "other") && (!withCls || (c.category || "") === (x.category || "")));
+        const named = same.filter((c: any) => nl(c.label) && (nl(c.label) === nl(x.label) || nl(c.label).includes(nl(x.label)) || nl(x.label).includes(nl(c.label))));
+        const c = named.length === 1 ? named[0] : same.length === 1 ? same[0] : null;
+        if (c) moved.set(c, x);          // the same session at a new time
+        else if (!same.length) adds.push(x);   // a session we don't have at all
+        // several possible matches: unclear, left alone
+      }
+      const canMove = info.official;
+      const kept = current.map((c: any) => {
+        const x = canMove ? moved.get(c) : null;
+        return x ? { ...c, local_start: String(x.local_start).replace("T", " ").slice(0, 16), duration_min: x.end_estimated ? c.duration_min : (x.duration_min || c.duration_min) }
+                 : { ...c, local_start: String(c.local_start).replace("T", " ").slice(0, 16) };
+      });
+      const nMoved = canMove ? moved.size : 0;
+      l = nMoved || adds.length ? [...kept, ...adds].sort((a: any, b: any) => String(a.local_start).localeCompare(String(b.local_start))) : [];
+      const what = [nMoved && `moves ${nMoved} session${nMoved > 1 ? "s" : ""}`, adds.length && `adds ${adds.length} session${adds.length > 1 ? "s" : ""}`].filter(Boolean).join(" and ");
+      note = what ? ` (${what} only: ${canMove ? "an official source that isn't the complete timetable can't remove or merge sessions" : `a ${info.label.toLowerCase()} can only add sessions you don't have`})` : "";
     } else if (current.length && l.length < current.length) note = ` (the official timetable has ${current.length - l.length} session${current.length - l.length > 1 ? "s" : ""} fewer than now)`;
     return { list: l, note, info };
   };

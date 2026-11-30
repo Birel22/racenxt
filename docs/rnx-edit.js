@@ -582,14 +582,16 @@
     const b = await billingRow();
     if (b && LIVE_SUB.includes(b.status)) return true;
     if (await api("rpc/page_active", { method: "POST", body: JSON.stringify({ p: R.profile.id }) }).catch(() => false) === true && R.profile.billing_exempt) return true;   // exempt page
+    if (document.querySelector(".rxe.on")) { gateSoon(15000); return false; }   // never on top of something they're doing
+    const pend = (await api(`championship_requests?profile_id=eq.${R.profile.id}&status=in.(pending,adding)&select=name&order=created_at.asc&limit=1`).catch(() => []))[0];
     window.rnxThumbBtn && window.rnxThumbBtn("", "rx-gate-css", "");   // shared sheet styles
     const TICK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#FF5A1F" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
     const ov = document.createElement("div"); ov.className = "rxe"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "Subscribe");
     ov.innerHTML = `<div class="rxe-back"></div><div class="rxe-box">
       <div class="rxe-h"><div><small>Your page is ready</small><b>Subscribe to keep it running</b></div></div>
       <div class="rxe-b">
-        <div style="display:grid;gap:10px;font-size:15.5px;color:#d5d6d9">${["Calendars and timetables updated automatically, all season", "Where to watch and live timing for every race", "Your car, team and partners, one link to share with fans"].map(t => `<div style="display:flex;gap:10px;align-items:flex-start">${TICK}<span>${t}</span></div>`).join("")}</div>
-        <div style="padding:14px 16px;border-radius:14px;background:#17191e;border:1px solid #2a2d34"><div style="font:700 26px 'Barlow Condensed',sans-serif;color:#f2f2ef">9.90 USD <span style="font:500 15px Barlow,sans-serif;color:#9a9ca3">a month · 12 months</span></div><div style="color:#9a9ca3;font-size:13.5px;margin-top:4px">Pay on Stripe's secure page. Invoices are emailed to you.</div></div>
+        <div style="display:grid;gap:10px;font-size:15.5px;color:#d5d6d9">${["Calendars and interactive timetables, updated automatically all season", "Broadcast and live timing for every race", "Your car, team and races: one link to share with partners, fans, family and friends"].map(t => `<div style="display:flex;gap:10px;align-items:flex-start">${TICK}<span>${t}</span></div>`).join("")}</div>
+        <div style="padding:14px 16px;border-radius:14px;background:#17191e;border:1px solid #2a2d34"><div style="font:700 26px 'Barlow Condensed',sans-serif;color:#f2f2ef">9.90 USD <span style="font:500 15px Barlow,sans-serif;color:#9a9ca3">a month · 12 months</span></div><div style="color:#9a9ca3;font-size:13.5px;margin-top:4px">${pend ? `Nothing is charged until ${esc(pend.name)} is live on your page.` : "Pay on Stripe's secure page. Invoices are emailed to you."}</div></div>
       </div>
       <div class="rxe-f"><button type="button" id="rx-gate-later">Give me a minute</button><button type="button" class="pri" id="rx-gate-go">Subscribe</button></div>
       <button type="button" class="rx-gate-out" id="rx-gate-out">Log out</button></div>`;
@@ -599,12 +601,13 @@
     ov.querySelector("#rx-gate-later").onclick = () => {
       ov.classList.remove("on"); setTimeout(() => ov.remove(), 300);
       gateBar(true);
-      clearTimeout(window.__rxGateT); window.__rxGateT = setTimeout(() => { if (!document.querySelector(".rxe.on")) billingGate(); else window.__rxGateT = setTimeout(billingGate, 15000); }, 60000);
+      gateSoon(60000);
     };
     ov.querySelector("#rx-gate-go").onclick = async e => { e.target.disabled = true; e.target.textContent = "Opening…"; if (!(await billingCall({ action: "checkout" }))) { e.target.disabled = false; e.target.textContent = "Subscribe"; } };
     ov.querySelector("#rx-gate-go").focus();
     return false;
   }
+  function gateSoon(ms) { clearTimeout(window.__rxGateT); window.__rxGateT = setTimeout(billingGate, ms); }
   // the reminder bar while they explore before subscribing
   function gateBar(on) {
     document.getElementById("rx-gatebar")?.remove();
@@ -645,7 +648,6 @@
       const q = await rnxRequestChamp(r.__request); if (!q) return;
       let saved; try { [saved] = await ins("championship_requests", { profile_id: R.profile.id, name: q.name, website_url: q.website_url, notes: q.notes }); }
       catch (e) { return alert("Couldn't send the request: " + e.message); }
-      if (BILL_ON && saved?.id) { const b = await billingRow(); if (!b || !LIVE_SUB.includes(b.status)) { alert(`Thanks! Last step: add your card. Nothing is charged until ${q.name} is live on your page.`); return billingCall({ action: "checkout", request_id: saved.id }); } }
       return alert(`Thanks! We'll add ${q.name} within 24 hours. It will appear on your page by itself, with its calendar.`);
     }
     const pick = await pickRounds(r, null);
@@ -1363,7 +1365,8 @@
       setTimeout(() => document.addEventListener("click", function off(e3) { if (!m.contains(e3.target)) { closeMenu(); document.removeEventListener("click", off); } }), 0);
     };
     let tourDue = false; try { tourDue = localStorage.getItem("rnx_tour") === p.id; } catch (e) {}
-    if (tourDue) setTimeout(() => tour(async () => { if ((await billingGate()) && !R.entries.length) addChampionship(); }), 700);
+    // right after the tutorial: 10 seconds on their new page first, then the subscribe screen
+    if (tourDue) setTimeout(() => tour(async () => { if (!R.entries.length) addChampionship(); if (await BILL_P) gateSoon(10000); }), 700);
     else setTimeout(async () => { if ((await billingGate()) && !R.entries.length) addChampionship(); }, 500);
   }
 

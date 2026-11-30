@@ -7,10 +7,10 @@
 <title>Racenxt · Your Race Hub</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
-<script src="config.js?v=20261130-161433"></script>
-<script src="rnx-social.js?v=20261130-161433"></script>
-<script src="rnx-auth.js?v=20261130-161433"></script>
-<script src="rnx-ui.js?v=20261130-161433"></script>
+<script src="config.js?v=20261130-163224"></script>
+<script src="rnx-social.js?v=20261130-163224"></script>
+<script src="rnx-auth.js?v=20261130-163224"></script>
+<script src="rnx-ui.js?v=20261130-163224"></script>
 <style>
   :root{--bg:#0b0c0f;--panel:#15161b;--panel2:#1b1c22;--field:#0d0e11;--line:#2a2c33;--line2:#3b3e47;--text:#f4f4f2;--dim:#a9abb2;--mute:#7d808a;--acc:#FF5A1F;--good:#5fcf6e;--warn:#f2b20f;--bad:#e8352f}
   *{box-sizing:border-box}
@@ -507,10 +507,7 @@ function obStep(){
       for (const r of OB.requests || []){ if (r.saved) continue; const [x] = await ins("championship_requests", { profile_id:id, name:r.name, website_url:r.website_url, notes:r.notes }); r.saved = x?.id || true; }
       localStorage.setItem(CUR, id);
       try { localStorage.setItem("rnx_tour", id); } catch(e){}
-      // a championship we don't have yet: card saved now, nothing charged until it's live (billing on only)
-      const firstReq = (OB.requests || []).find(r => typeof r.saved === "string");
-      if (firstReq){ let on = false; try { on = await rpc("billing_on"); } catch(e){}
-        if (on === true){ try { const t = await token(); const r = await fetch(`${C.url}/functions/v1/billing`, { method:"POST", headers:{ apikey:C.key, Authorization:`Bearer ${t}`, "Content-Type":"application/json" }, body: JSON.stringify({ action:"checkout", profile_id:id, request_id:firstReq.saved, return_url: PAGE_BASE + OB.slug }) }); const j = await r.json(); if (j.url){ location.replace(j.url); return; } } catch(e){} } }   // first visit: guided tour of the editor
+      // first visit: guided tour of the editor; the subscribe screen follows it
       location.replace(PAGE_BASE + OB.slug);
     } catch(err){ alert("Couldn't create the page: " + err.message); $("#o-next").disabled = false; $("#o-next").textContent = "Create my Race Hub"; }
   };

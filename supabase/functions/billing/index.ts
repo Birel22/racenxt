@@ -114,7 +114,9 @@ async function checkout(user: any, b: any) {
   const ok = new URL(ret); ok.searchParams.set("billing", "done");
   const back = new URL(ret); back.searchParams.set("billing", "cancelled");
   const tax = await stripe("GET", "tax/settings").then(t => t.status === "active").catch(() => false);
-  const reqId = /^[0-9a-f-]{36}$/i.test(b.request_id || "") ? b.request_id : null;
+  let reqId = /^[0-9a-f-]{36}$/i.test(b.request_id || "") ? b.request_id : null;
+  // a championship still being added: nothing is charged until it's live (the trial ends then)
+  if (!reqId) { const [r] = await db(`championship_requests?profile_id=eq.${pid}&status=in.(pending,adding)&select=id&order=created_at.asc&limit=1`).catch(() => []); reqId = r?.id || null; }
   const s = await stripe("POST", "checkout/sessions", {
     mode: "subscription", customer: await customerFor(pid, user), client_reference_id: pid,
     line_items: [{ price: await secret("stripe_price_standard"), quantity: 1 }],

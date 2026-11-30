@@ -551,7 +551,7 @@
   }
   let DISC = [];
   async function loadLists() {
-    if (!SERIES.length) [SERIES, VEH, DISC] = await Promise.all([api("series?select=id,slug,name,short_name,sport,logo_url,classes&order=name"), api("vehicles?select=*&order=name"), api("disciplines?select=key,name&order=sort,name").catch(() => [])]);
+    if (!SERIES.length) [SERIES, VEH, DISC] = await Promise.all([api("series?select=id,slug,name,short_name,aliases,sport,logo_url,classes&order=name"), api("vehicles?select=*&order=name"), api("disciplines?select=key,name&order=sort,name").catch(() => [])]);
   }
   async function addChampionship() {
     await loadLists();
@@ -560,11 +560,19 @@
     const groups = Object.keys(SP).map(k => [k, SERIES.filter(s => s.sport === k)]).filter(g => g[1].length);
     const r = await sheet("Add a championship", `<div><label class="rx-f" for="rx-q">Search</label><input id="rx-q" type="search" autocomplete="off"></div>
       <div id="rx-list" style="display:grid;gap:8px">${groups.map(([k, l]) => `<div class="rx-grp" data-g>${SP[k]}</div>${l.map(s => `<button class="rx-pick" data-s="${s.id}" data-k="${k}"><div class="rx-lg">${lg(s)}</div><div>${esc(s.name)}<small>${esc(s.short_name !== s.name ? s.short_name : "")}</small></div></button>`).join("")}`).join("")}</div>
-      <div class="rx-help" style="text-align:center">Can't find yours? Write to us and we'll add it.</div>`, { footer: false, after() {
-        $("#rx-q").oninput = e => { const q = e.target.value.trim().toLowerCase(); $$("#rx-list .rx-pick").forEach(b => { const s = SERIES.find(x => x.id === b.dataset.s); b.hidden = q && !(s.name + " " + s.short_name).toLowerCase().includes(q); }); $$("#rx-list [data-g]").forEach(g => { let n = g.nextElementSibling, any = false; while (n && !n.matches("[data-g]")) { if (!n.hidden) any = true; n = n.nextElementSibling; } g.hidden = !any; }); };
+      <div class="rx-help" id="rx-none" hidden style="text-align:center;font-size:15px;color:#d5d6d9">We don't have it yet.</div>
+      <div class="rx-help" style="text-align:center">Can't find yours? <button type="button" class="rx-link" id="rx-req">Request it</button> and we'll add it within 24 hours.</div>`, { footer: false, after() {
+        $("#rx-q").oninput = e => { const q = e.target.value.trim().toLowerCase(); $$("#rx-list .rx-pick").forEach(b => { const s = SERIES.find(x => x.id === b.dataset.s); b.hidden = q && !rnxSeriesMatch(s, q); }); $("#rx-none").hidden = !q || $$("#rx-list .rx-pick").some(b => !b.hidden); $$("#rx-list [data-g]").forEach(g => { let n = g.nextElementSibling, any = false; while (n && !n.matches("[data-g]")) { if (!n.hidden) any = true; n = n.nextElementSibling; } g.hidden = !any; }); };
         $$("#rx-list .rx-pick").forEach(b => b.onclick = () => closeSheet(SERIES.find(x => x.id === b.dataset.s)));
+        $("#rx-req").onclick = () => closeSheet({ __request: $("#rx-q").value.trim() });
       } });
     if (!r) return;
+    if (r.__request !== undefined) {
+      const q = await rnxRequestChamp(r.__request); if (!q) return;
+      try { await ins("championship_requests", { profile_id: R.profile.id, name: q.name, website_url: q.website_url, notes: q.notes }); }
+      catch (e) { return alert("Couldn't send the request: " + e.message); }
+      return alert(`Thanks! We'll add ${q.name} within 24 hours. It will appear on your page by itself, with its calendar.`);
+    }
     const pick = await pickRounds(r, null);
     if (!pick) return;
     editEntry({ series_id: r.id, series: r, year: pick.year, hide: pick.hide, category: pick.category || null, color: COLORS.find(c => !R.entries.some(e => (e.color || "").toUpperCase() === c)) || COLORS[0] });

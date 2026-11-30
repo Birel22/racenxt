@@ -476,3 +476,82 @@
   const start = () => { scan(document); new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => n.nodeType === 1 && scan(n)))).observe(document.body, { childList: true, subtree: true }); };
   document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", start) : start();
 })();
+
+/* "We don't have your championship yet": the request sheet (sign-up and editor).
+   rnxRequestChamp(name) → Promise<{name, website_url, notes} | null>. Saving is up to the caller
+   (during sign-up the page doesn't exist yet, so the request is filed when it's created). */
+(function () {
+  const CSS = `
+  .rqc-pitch{display:grid;gap:6px}
+  .rqc-pitch b{font:700 22px/1.15 'Barlow Condensed',sans-serif;text-transform:uppercase;color:#f2f2ef}
+  .rqc-pitch p{margin:0;color:#b9bbc1;font-size:15px;line-height:1.45}
+  .rqc-auto{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:4px 0 2px}
+  .rqc-auto div{display:grid;justify-items:center;gap:6px;padding:10px 4px;border-radius:12px;background:#17191e;border:1px solid #262930;text-align:center}
+  .rqc-auto svg{width:22px;height:22px;color:#FF5A1F}
+  .rqc-auto span{font:600 11.5px/1.15 Barlow,system-ui,sans-serif;color:#d5d6d9}
+  .rqc-free{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:rgba(95,207,110,.08);border:1px solid rgba(95,207,110,.3);color:#bfe8c7;font-size:14px}
+  .rqc-free svg{width:18px;height:18px;flex:none;color:#7ddf9a}
+  .rqc-f{display:grid;gap:6px} .rqc-f label{font:600 13px Barlow,system-ui,sans-serif;color:#c9cbd0}
+  .rqc-f input,.rqc-f textarea{width:100%;box-sizing:border-box;min-height:46px;padding:11px 13px;border-radius:12px;border:1px solid #3b3e47;background:#0f1013;color:#f2f2ef;font:16px Barlow,system-ui,sans-serif}
+  .rqc-f textarea{min-height:70px;resize:vertical}
+  .rqc-f small{color:#8d9097;font-size:12.5px;line-height:1.35}
+  .rqc-err{color:#ff8a7a;font-size:13px}
+  @media (max-width:420px){.rqc-auto{gap:5px}.rqc-auto div{padding:9px 2px}.rqc-auto span{font-size:10.5px}}`;
+  let styled = false;
+  const style = () => { if (styled) return; styled = true; const s = document.createElement("style"); s.textContent = CSS; document.head.appendChild(s); };
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const I = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const AUTO = [
+    ["Calendar", I('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>')],
+    ["Timetables", I('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>')],
+    ["Where to watch", I('<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6M12 17v4"/>')],
+    ["Live timing", I('<path d="M4 18h3l2-6 3 9 3-13 2 10h3"/>')],
+    ["Cars & classes", I('<path d="M5 15l1.6-4.4A2 2 0 0 1 8.5 9.3h7a2 2 0 0 1 1.9 1.3L19 15"/><rect x="3.5" y="15" width="17" height="4" rx="1.5"/><circle cx="7.5" cy="19.5" r="1"/><circle cx="16.5" cy="19.5" r="1"/>')]
+  ];
+  const X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  window.rnxRequestChamp = function (name) {
+    style(); window.rnxThumbBtn && window.rnxThumbBtn("", "rqc-none", "");   // loads the shared sheet styles
+    return new Promise(res => {
+      const ov = document.createElement("div"); ov.className = "rxe"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "Request a championship");
+      ov.innerHTML = `<div class="rxe-back"></div><div class="rxe-box">
+        <div class="rxe-h"><div><small>Request a championship</small><b>${esc(name || "Your championship")}</b></div><button type="button" class="rxe-x" aria-label="Close">${X}</button></div>
+        <div class="rxe-b">
+          <div class="rqc-pitch"><b>We don't have it yet. We'll add it within 24 hours.</b>
+            <p>Once it's in, everything runs by itself, all season:</p></div>
+          <div class="rqc-auto">${AUTO.map(([l, i]) => `<div>${i}<span>${l}</span></div>`).join("")}</div>
+          <div class="rqc-free">${I('<path d="M5 12.5l4.5 4.5L19 7.5"/>')}<span>You don't pay anything until it's live on your page.</span></div>
+          <div class="rqc-f"><label for="rqc-n">Championship name</label><input id="rqc-n" value="${esc(name || "")}" autocomplete="off" autocapitalize="words"></div>
+          <div class="rqc-f"><label for="rqc-u">Its official website</label><input id="rqc-u" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. europeanlemansseries.com">
+            <small>We can only add championships that publish their calendar on an official website: that's where everything is read from.</small></div>
+          <div class="rqc-f"><label for="rqc-t">Your class or anything that helps <span style="color:#8d9097;font-weight:500">· optional</span></label><textarea id="rqc-t" maxlength="500"></textarea></div>
+          <div class="rqc-err" id="rqc-e" hidden></div>
+        </div>
+        <div class="rxe-f"><button type="button" id="rqc-no">Cancel</button><button type="button" class="pri" id="rqc-ok">Request it</button></div></div>`;
+      document.body.appendChild(ov); requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add("on")));
+      const $ = q => ov.querySelector(q);
+      const close = v => { ov.classList.remove("on"); document.removeEventListener("keydown", key, true); setTimeout(() => ov.remove(), 300); res(v); };
+      const key = e => { if (e.key === "Escape") { e.stopPropagation(); close(null); } };
+      document.addEventListener("keydown", key, true);
+      $(".rxe-x").onclick = () => close(null); $("#rqc-no").onclick = () => close(null);
+      const err = m => { $("#rqc-e").textContent = m; $("#rqc-e").hidden = !m; };
+      $("#rqc-ok").onclick = () => {
+        const n = $("#rqc-n").value.trim(); let u = $("#rqc-u").value.trim();
+        if (n.length < 2) { $("#rqc-n").focus(); return err("Add the championship's name."); }
+        if (u && !/^https?:\/\//i.test(u)) u = "https://" + u;
+        let ok = false; try { const x = new URL(u); ok = /\.[a-z]{2,}$/i.test(x.hostname) && !/(facebook|instagram|tiktok|x|twitter|youtube)\.com$/i.test(x.hostname.replace(/^www\./, "")); } catch (e) {}
+        if (!ok) { $("#rqc-u").focus(); return err("Add the championship's official website (not a social media page)."); }
+        close({ name: n, website_url: u, notes: $("#rqc-t").value.trim() || null });
+      };
+      setTimeout(() => (name ? $("#rqc-u") : $("#rqc-n")).focus(), 250);
+    });
+  };
+  // championship search: full name, short name and the other names it goes by ("WEC", "GT World Challenge")
+  window.rnxSeriesMatch = function (s, q) {
+    q = String(q || "").trim().toLowerCase(); if (!q) return 0;
+    const names = [s.name, s.short_name, ...(s.aliases || [])].filter(Boolean).map(x => String(x).toLowerCase());
+    if (names.some(x => x === q)) return 3;
+    if (names.some(x => x.startsWith(q))) return 2;
+    if (names.some(x => x.includes(q))) return 1;
+    return 0;
+  };
+})();

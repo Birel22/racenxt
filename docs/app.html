@@ -7,10 +7,10 @@
 <title>Racenxt · Your Race Hub</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
-<script src="config.js?v=20261130-154519"></script>
-<script src="rnx-social.js?v=20261130-154519"></script>
-<script src="rnx-auth.js?v=20261130-154519"></script>
-<script src="rnx-ui.js?v=20261130-154519"></script>
+<script src="config.js?v=20261130-161735"></script>
+<script src="rnx-social.js?v=20261130-161735"></script>
+<script src="rnx-auth.js?v=20261130-161735"></script>
+<script src="rnx-ui.js?v=20261130-161735"></script>
 <style>
   :root{--bg:#0b0c0f;--panel:#15161b;--panel2:#1b1c22;--field:#0d0e11;--line:#2a2c33;--line2:#3b3e47;--text:#f4f4f2;--dim:#a9abb2;--mute:#7d808a;--acc:#FF5A1F;--good:#5fcf6e;--warn:#f2b20f;--bad:#e8352f}
   *{box-sizing:border-box}
@@ -226,6 +226,12 @@
   .tile[aria-checked="true"]{border-color:var(--acc);background:rgba(255,90,31,.08)}
   .tile[aria-checked="true"]::after{content:"✓";position:absolute;top:8px;right:9px;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;font-size:13px;line-height:22px;font-weight:700}
 .ob-lgrow{display:grid;grid-template-columns:auto 1fr;column-gap:14px;row-gap:6px;align-items:center}.ob-lgbox{grid-column:1;grid-row:1}.ob-lgbtns{grid-column:2;grid-row:1;display:grid;gap:8px;justify-self:start;width:132px}.ob-lgbtns .btn{width:100%}.ob-lgx{grid-column:1;grid-row:2;justify-self:center;background:none;border:0;padding:0;color:#FF5A1F;font:600 13px Barlow,system-ui,sans-serif;cursor:pointer}
+  .oc-none{display:grid;gap:8px;justify-items:start;padding:16px;border-radius:14px;background:#15171c;border:1px dashed #3b3e47}
+  .oc-none b{font-size:15.5px;color:#f2f2ef} .oc-none span{color:#b9bbc1;font-size:14px;line-height:1.4}
+  .oc-reqrow{display:block;width:100%;text-align:left;padding:12px 14px;border:0;border-top:1px solid #24262d;background:none;color:#FF8A5C;font:600 14px Barlow,system-ui,sans-serif;cursor:pointer}
+  .oc-reqline{font-size:14px;text-align:center;color:#9a9ca3}
+  .oc-reqbtn{border:0;background:none;padding:0;color:#FF8A5C;font:600 14px Barlow,system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+  .oc-adding{color:#FFB08C !important}
 </style>
 </head>
 <body>
@@ -403,11 +409,11 @@ async function heroPhoto(file){
   cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
   return await new Promise(r => cv.toBlob(r, "image/jpeg", .88));
 }
-const OB = { step:1, first:"", last:"", slug:"", touched:false, avail:false, photo:null, photoUrl:"", pos:null, logo:null, socials:{}, website:"", email:"", picked:new Set(), det:{} };
+const OB = { step:1, first:"", last:"", slug:"", touched:false, avail:false, photo:null, photoUrl:"", pos:null, logo:null, socials:{}, website:"", email:"", picked:new Set(), det:{}, requests:[] };
 let FRAMER = null;
 async function onboarding(another){
-  if (another) Object.assign(OB, { step:1, first:"", last:"", slug:"", touched:false, avail:false, photo:null, photoUrl:"", pos:null, logo:null, socials:{}, website:"", email:"", picked:new Set() });
-  if (!ST.series.length) try { ST.series = await api("series?select=id,slug,name,short_name,sport,logo_url,classes,class_format&order=name"); } catch(e){}
+  if (another) Object.assign(OB, { step:1, first:"", last:"", slug:"", touched:false, avail:false, photo:null, photoUrl:"", pos:null, logo:null, socials:{}, website:"", email:"", picked:new Set(), requests:[] });
+  if (!ST.series.length) try { ST.series = await api("series?select=id,slug,name,short_name,aliases,sport,logo_url,classes,class_format&order=name"); } catch(e){}
   try { const ds = await api("disciplines?select=key,name,icon_svg&order=sort,name"); if (ds.length) SPORT = Object.fromEntries(ds.map(d => [d.key, { l:d.name, i:d.icon_svg }])); } catch(e){}
   OB.another = another;
   // new pages can be closed for now (admin setting); the database refuses them anyway
@@ -443,7 +449,7 @@ function obStep(){
         <div id="o-sug" class="oc-list oc-sug" role="listbox" hidden></div></div>
       <div id="o-mine"></div>
       <div id="o-all"></div>
-      <div class="muted" style="font-size:14px;text-align:center">Can't find yours? Write to us and we'll add it.</div>`;
+      <div class="oc-reqline">Can't find yours? <button type="button" class="oc-reqbtn" id="o-req">Request it</button> and we'll add it within 24 hours.</div>`;
   }
   const next = n < 3 ? `<button class="btn pri block" id="o-next">Continue</button>` : `<button class="btn pri block" id="o-next">${nextLabel()}</button>`;
   shell(`<div class="ob">${head}<div class="ob-body">${body}</div><div class="ob-foot">${n > 1 ? `<button class="btn ghost" id="o-back">Back</button>` : OB.another ? `<button class="btn ghost" id="o-back">Cancel</button>` : ""}${next}</div></div>`);
@@ -498,6 +504,7 @@ function obStep(){
         if (d.photo) { try { car_photo_url = await upload(await carPic(d.photo), `cars/${id}-${Date.now()}.jpg`); } catch(e){} }
         await ins("entries", { profile_id:id, series_id:sid, year:yr, category: d.category || null, vehicle_id, car_number: d.car_number || null, team: d.team || null, teammates: d.teammates || [], car_photo_url, color: COLORS[ci++ % COLORS.length] }); OB.savedEntries.add(sid);
       }
+      for (const r of OB.requests || []){ if (r.saved) continue; await ins("championship_requests", { profile_id:id, name:r.name, website_url:r.website_url, notes:r.notes }); r.saved = true; }
       localStorage.setItem(CUR, id);
       try { localStorage.setItem("rnx_tour", id); } catch(e){}   // first visit: guided tour of the editor
       location.replace(PAGE_BASE + OB.slug);
@@ -518,7 +525,7 @@ function obLogo(){
 }
 // ---------- "Your championships": search with suggestions, your picks, popular, then A–Z ----------
 let POP = null, VEHS = null;
-const nextLabel = () => OB.picked.size ? `Create my Race Hub<span class="ob-cnt" aria-label="${OB.picked.size} championship${OB.picked.size > 1 ? "s" : ""}">${OB.picked.size}</span>` : "Create my Race Hub";
+const nextLabel = () => { const n = OB.picked.size + (OB.requests || []).length; return n ? `Create my Race Hub<span class="ob-cnt" aria-label="${n} championship${n > 1 ? "s" : ""}">${n}</span>` : "Create my Race Hub"; };
 const lgMini = s => `<span class="oc-lg">${s.logo_url ? `<img src="${esc(s.logo_url)}" alt="">` : `<span>${esc((s.short_name || s.name).slice(0, 5))}</span>`}</span>`;
 function detLine(id){
   const d = OB.det[id] || {}, bits = [d.category, d.vehicle?.name || d.newCar, d.car_number ? "#" + d.car_number : "", d.team].filter(Boolean);
@@ -534,15 +541,17 @@ async function obChamps(){
     for (const s of byName) { const l = (s.name[0] || "#").toUpperCase(); if (l !== last) { az += `<div class="oc-l" aria-hidden="true">${esc(l)}</div>`; last = l; } az += ocRow(s); }
     $("#o-all").innerHTML = `<div class="oc-h">Popular</div><div class="oc-list">${fav.map(ocRow).join("")}</div><div class="oc-h">All championships · A–Z</div><div class="oc-list">${az}</div>`;
     const mine = byName.filter(s => OB.picked.has(s.id));
-    $("#o-mine").innerHTML = mine.length ? `<div class="oc-h">Your championships</div><div class="oc-list">${mine.map(s => `<div class="oc-mine">${lgMini(s)}<span class="oc-t"><b>${esc(s.name)}</b><small>${esc(detLine(s.id) || "Tap Edit to add your class, car and number")}</small></span><button type="button" class="btn sm" data-ed="${s.id}">Edit</button><button type="button" class="oc-x" data-rm="${s.id}" aria-label="Remove ${esc(s.name)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`).join("")}</div>` : "";
+    const reqs = OB.requests.map((r, i) => `<div class="oc-mine"><span class="oc-lg"><span>NEW</span></span><span class="oc-t"><b>${esc(r.name)}</b><small class="oc-adding">Being added · on your page within 24 hours</small></span><button type="button" class="oc-x" data-rq="${i}" aria-label="Remove the request for ${esc(r.name)}">×</button></div>`).join("");
+    $("#o-mine").innerHTML = mine.length || reqs ? `<div class="oc-h">Your championships</div><div class="oc-list">${reqs}${mine.map(s => `<div class="oc-mine">${lgMini(s)}<span class="oc-t"><b>${esc(s.name)}</b><small>${esc(detLine(s.id) || "Tap Edit to add your class, car and number")}</small></span><button type="button" class="btn sm" data-ed="${s.id}">Edit</button><button type="button" class="oc-x" data-rm="${s.id}" aria-label="Remove ${esc(s.name)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`).join("")}</div>` : "";
     bind();
   };
   const drawSug = () => {
     const q = $("#o-q").value.trim().toLowerCase(), box = $("#o-sug");
     if (!q) { box.hidden = true; box.innerHTML = ""; $("#o-all").hidden = false; return; }
-    const hits = byName.filter(s => (s.name + " " + (s.short_name || "")).toLowerCase().includes(q))
-      .sort((a, b) => ((b.short_name || "").toLowerCase().startsWith(q) || b.name.toLowerCase().startsWith(q)) - ((a.short_name || "").toLowerCase().startsWith(q) || a.name.toLowerCase().startsWith(q)));
-    box.innerHTML = hits.length ? hits.slice(0, 12).map(ocRow).join("") : `<div class="oc-none">No championship called “${esc($("#o-q").value.trim())}” yet. Write to us and we'll add it.</div>`;
+    const hits = byName.map(s => [s, rnxSeriesMatch(s, q)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+    const typed = $("#o-q").value.trim();
+    box.innerHTML = hits.length ? hits.slice(0, 12).map(ocRow).join("") + `<button type="button" class="oc-reqrow" data-req="1">Not in the list? Request “${esc(typed)}”</button>`
+      : `<div class="oc-none"><b>We don't have “${esc(typed)}” yet.</b><span>Request it: we'll add it within 24 hours, with its calendar, timetables and where to watch, all automatic.</span><button type="button" class="btn pri sm" data-req="1">Request it</button></div>`;
     box.hidden = false; $("#o-all").hidden = true; bind();
   };
   const toggle = async id => {
@@ -555,7 +564,12 @@ async function obChamps(){
     $$("[data-s]").forEach(b => b.onclick = () => toggle(b.dataset.s));
     $$("[data-ed]").forEach(b => b.onclick = () => toggle(b.dataset.ed));
     $$("[data-rm]").forEach(b => b.onclick = () => { OB.picked.delete(b.dataset.rm); delete OB.det[b.dataset.rm]; drawAll(); $("#o-next").innerHTML = nextLabel(); });
+    $$("[data-rq]").forEach(b => b.onclick = () => { OB.requests.splice(+b.dataset.rq, 1); drawAll(); $("#o-next").innerHTML = nextLabel(); });
+    $$("[data-req]").forEach(b => b.onclick = askFor);
   }
+  // not in the list: request it (filed when the page is created)
+  const askFor = async () => { const r = await rnxRequestChamp($("#o-q")?.value.trim() || ""); if (!r) return; OB.requests.push(r); $("#o-q").value = ""; drawSug(); drawAll(); $("#o-next").innerHTML = nextLabel(); };
+  if ($("#o-req")) $("#o-req").onclick = askFor;
   $("#o-q").oninput = drawSug;
   $("#o-q").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("#o-sug [data-s]")?.click(); } };
   drawAll();

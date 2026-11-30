@@ -7,9 +7,9 @@
 <title>Racenxt Admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
-<script src="config.js?v=20261130-154519"></script>
-<script src="rnx-auth.js?v=20261130-154519"></script>
-<script src="rnx-ui.js?v=20261130-154519"></script>
+<script src="config.js?v=20261130-161735"></script>
+<script src="rnx-auth.js?v=20261130-161735"></script>
+<script src="rnx-ui.js?v=20261130-161735"></script>
 <style>
   :root{--bg:#0b0c0f;--side:#101115;--panel:#15161b;--panel2:#1b1c22;--line:#26282e;--line2:#33363d;--text:#f4f4f2;--dim:#a9abb2;--mute:#7d808a;--acc:#FF5A1F;--good:#5fcf6e;--warn:#f2b20f;--bad:#e8352f;--side-w:232px}
   *{box-sizing:border-box}
@@ -307,6 +307,10 @@
 .ck{margin:0 0 10px}
 .spc-list{display:grid;gap:6px;max-height:46vh;overflow:auto} .spc{display:flex;gap:8px;align-items:center;font-size:14px} .spc .muted{margin-left:auto;font-size:12px}
 .own-cars{margin-top:28px} .own-cars summary{cursor:pointer;font:600 15px Barlow;padding:10px 0;list-style-position:inside} .own-cars .tbl{margin-top:8px}
+  .rv-kind{font:700 17px/1.2 'Barlow Condensed',Barlow,sans-serif !important;letter-spacing:.04em;text-transform:uppercase}
+  .rv-kind.k-cal{color:#FF8A5C} .rv-kind.k-tt{color:#7fb2ff} .rv-kind.k-tv{color:#7ddf9a} .rv-kind.k-id{color:#c7a3ff} .rv-kind.k-bad{color:#ff8a7a}
+  .rv-what{font-size:15.5px;font-weight:600;color:var(--text);line-height:1.25}
+  .due-soon{color:#FFB08C;font-weight:600} .due-late{color:#ff8a7a;font-weight:700}
 </style>
 </head>
 <body>
@@ -538,7 +542,7 @@ async function loadDisciplines(){
 }
 async function loadRef(){
   [D.series, D.venues, D.vehicles] = await Promise.all([
-    api("series?select=id,slug,name,short_name,sport,watch_url,stream_url,broadcasters_url,timing_url,website_url,logo_url,logo_src_url,logo_mode,weekend_format,classes,class_format&order=name"),
+    api("series?select=id,slug,name,short_name,aliases,sport,watch_url,stream_url,broadcasters_url,timing_url,website_url,logo_url,logo_src_url,logo_mode,weekend_format,classes,class_format&order=name"),
     api("venues?select=*&order=name"), api("vehicles?select=*&order=name"), loadDisciplines()
   ]);
 }
@@ -585,6 +589,7 @@ window.addEventListener("hashchange", route);
 // ---------- Dashboard ----------
 async function dashboard(){
   const in7 = new Date(Date.now() + 7*864e5).toISOString().slice(0,10);
+  const reqs = await api(`championship_requests?status=eq.pending&select=id,name,created_at&order=created_at`).catch(() => []);
   const [soon, errs, props, pendVeh, pages, thisYr, nextYr] = await Promise.all([
     api(`event_overview?series_id=not.is.null&end_date=gte.${TODAY}&start_date=lte.${in7}&or=(session_count.eq.0,watch_status.eq.missing)&select=id,series_id,name,start_date,end_date,session_count,watch_status&order=start_date`),
     api(`series_overview?last_check_result=eq.error&select=id,slug,short_name,name,last_check_at`),
@@ -605,6 +610,7 @@ async function dashboard(){
   const items = [
     ...soon.map(e => ({ lvl:"warn", when:e.start_date, html:`<b>${esc(ser[e.series_id]?.name)} ${esc(e.name)}</b> <span class="muted">${fmtRange(e.start_date, e.end_date)}</span>`, tag:[e.session_count ? "" : "No schedule", e.watch_status === "missing" ? "No where to watch" : ""].filter(Boolean).join(" · "), href:`#/championships/${ser[e.series_id]?.slug}/${e.id}/${e.session_count ? "watch" : "schedule"}` })),
     ...errs.map(s => ({ lvl:"bad", html:`<b>${esc(s.name)}</b> agent check failed <span class="muted">${ago(s.last_check_at)}</span>`, tag:"Agent error", href:`#/championships/${s.slug}` })),
+    ...reqs.map(r => ({ lvl:"bad", html:`<b>${esc(r.name)}</b> <span class="muted">requested ${ago(r.created_at)} · add within 24 h</span>`, tag:"Championship request", href:"#/review" })),
     ...props.map(p => ({ lvl:"warn", html:`<b>${esc(ser[p.series_id]?.name || "")} ${esc(p.events?.name || "")}</b> <span class="muted">${ago(p.created_at)}</span>`, tag:"Proposal to review", href: ser[p.series_id]?.slug ? `#/review/${ser[p.series_id].slug}` : "#/review" })),
     ...pendVeh.map(v => ({ lvl:"", html:`<b>${esc(v.name)}</b> suggested by a user`, tag:"Vehicle to review", href:"#/vehicles" }))
   ];
@@ -1142,21 +1148,25 @@ function sameSeriesGuard(selfId){
 }
 const dupMsg = e => /already in (Racenxt|the library)|series_same/i.test(e.message || "") ? e.message.replace(/^.*?(This (championship|circuit|car) is already)/, "$1") + ". Open it instead of adding it again." : e.message;
 
-async function addSeries(){
+async function addSeries(req){
   const sp = sportPicker(""), dg = sameSeriesGuard(null);
-  const r = await drawer("Add championship", [
+  const r = await drawer(req ? `Add ${req.name}` : "Add championship", [
     { section:"Championship", sub:"The AI finds the rest", items:[
       { k:"name", l:"Full championship name", req:true },
       { k:"short_name", l:"Short name", help:"Optional: only a short name racing really uses (F1, WEC, IMSA). Leave it empty and the full name is used everywhere." },
+      ...(req ? [{ k:"website_url", l:"Official website", help:"From the request: check it's the championship's own site." }] : []),
       { html: dg.html } ] },
     { section:"Discipline", items:[{ html: sp.html }] }
-  ], {}, { ok:"Add and find with AI", after(){ sp.after(); dg.after(); }, validate: dg.validate });
+  ], req ? { name: req.name, website_url: req.website_url } : {}, { ok:"Add and find with AI", after(){ sp.after(); dg.after(); }, validate: dg.validate });
   if (!r) return;
-  if (!sp.st.v){ alert("Choose a discipline."); return addSeries(); }
+  if (!sp.st.v){ alert("Choose a discipline."); return addSeries(req); }
   const row = { name:r.name, short_name:(r.short_name || "").trim() || r.name, sport:sp.st.v, slug: slugify(r.short_name && r.short_name !== r.name ? r.short_name : r.name).slice(0, 40) };
   if (D.series.some(x => x.slug === row.slug)) row.slug = (row.slug + "-" + Date.now().toString(36).slice(-3)).slice(0, 44);
+  if (req && (r.website_url || "").trim()) row.website_url = r.website_url.trim();
   let n;
   try { [n] = await ins("series", row); await loadRef(); } catch(e){ return alert("Couldn't add it: " + dupMsg(e)); }
+  // the request follows: when its races are approved, the championship goes on the user's page by itself
+  if (req) { try { await upd("championship_requests", req.id, { status:"adding", series_id:n.id }); } catch(e){} }
   aiSetup(n);
 }
 // Full-screen progress while the AI sets up a new championship, then straight to review
@@ -1198,6 +1208,7 @@ async function editSeries(s, src){
     { section:"Championship", items:[
       { k:"name", l:"Full championship name", req:true },
       { k:"short_name", l:"Short name", help:"Optional: only a short name racing really uses (F1, WEC, IMSA). Leave it empty and the full name is used everywhere." },
+      { k:"aliases_txt", l:"Also known as", help:"Other names people search for, separated by commas: WEC, World Endurance Championship. Shown nowhere, only used by search." },
       { html: dg.html } ] },
     { section:"Logo", items:[{ html: lp.html }] },
     { section:"Discipline", items:[{ html: sp.html }] },
@@ -1216,7 +1227,7 @@ async function editSeries(s, src){
       { k:"timing_url", l:"Live timing", type:"url", help:"The official live timing page (the championship's own, or its official timing provider's). Fans see it in Where to watch, and as a shortcut during the race weekend." },
       { html:`<button type="button" class="btn sm ai" id="f-links"${aiBusy("links-" + s.id) ? " disabled" : ""}>Find with AI</button>` } ] },
     { html:`<details class="fs"><summary style="cursor:pointer;font:700 13px Barlow;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)">AI settings</summary><div style="display:grid;gap:14px;margin-top:14px">${fieldHtml({ k:"website_url", l:"Official website", type:"url" }, s.website_url)}${fieldHtml({ k:"urls", l:"Official pages the AI reads (one per line)", type:"textarea" }, (src?.urls || []).map(u => u.url).join("\n"))}${fieldHtml({ k:"instr", l:"Instructions for this championship", type:"textarea", help:"For example: where the timetable PDF is on the race page." }, src?.agent_instructions || "")}</div></details>` }
-  ], { ...s, short_name: s.short_name && s.short_name !== s.name ? s.short_name : "", class_format: s.class_format || "none", classes_txt: (s.classes || []).join(", "), fmt_practice: s.weekend_format?.practice ?? "", fmt_qualifying: s.weekend_format?.qualifying ?? "", fmt_race: s.weekend_format?.race ?? "" }, { onDelete:true, deleteText:"Delete this championship, all its races and every user's entry in it?", ok:"Save",
+  ], { ...s, aliases_txt: (s.aliases || []).join(", "), short_name: s.short_name && s.short_name !== s.name ? s.short_name : "", class_format: s.class_format || "none", classes_txt: (s.classes || []).join(", "), fmt_practice: s.weekend_format?.practice ?? "", fmt_qualifying: s.weekend_format?.qualifying ?? "", fmt_race: s.weekend_format?.race ?? "" }, { onDelete:true, deleteText:"Delete this championship, all its races and every user's entry in it?", ok:"Save",
     validate: dg.validate,
     after(){ lp.after(); sp.after(); dg.after(); if ($("#f-cls")) $("#f-cls").onclick = () => { runAgent({ action:"classes", series_id:s.id }, `Classes ${s.name}`, "cls-" + s.id); $("#f-cls").disabled = true; $("#f-cls").textContent = "Checking… results go to the Review queue"; }; $("#f-cfmt").onclick = () => { runAgent({ action:"class_format", series_id:s.id }, `Classes ${s.name}`, "cfmt-" + s.id); $("#f-cfmt").disabled = true; $("#f-cfmt").textContent = "Checking… results go to the Review queue"; }; $("#f-cars").onclick = () => { runAgent({ action:"cars", series_id:s.id }, `Cars ${s.name}`, "cars-" + s.id); $("#f-cars").disabled = true; $("#f-cars").textContent = "Searching… results go to the Review queue"; }; $("#f-links").onclick = () => { runAgent({ action:"links", series_id:s.id }, `Where to watch ${s.name}`, "links-" + s.id); $("#f-links").disabled = true; $("#f-links").textContent = "Searching… results go to the Review queue"; }; },
     collect(){ return { website_url: ($("#f_website_url")?.value || "").trim() || null, urls: $("#f_urls")?.value || "", instr: $("#f_instr")?.value || "" }; }
@@ -1224,7 +1235,8 @@ async function editSeries(s, src){
   if (!r) return;
   if (r.__delete) return guard(async () => { await del("series", s.id); location.hash = "#/championships"; route(); }, "Championship deleted");
   if (!sp.st.v){ alert("Choose a discipline."); return editSeries(s, src); }
-  const { urls, instr, fmt_practice, fmt_qualifying, fmt_race, classes_txt, ...row } = r;
+  const { urls, instr, fmt_practice, fmt_qualifying, fmt_race, classes_txt, aliases_txt, ...row } = r;
+  row.aliases = [...new Set((aliases_txt || "").split(",").map(x => x.trim()).filter(Boolean))];
   const cls = [...new Set((classes_txt || "").split(",").map(x => x.trim()).filter(Boolean))];
   row.classes = cls.length > 1 ? cls : null;
   if (row.class_format !== "none" && !row.classes){ alert("List at least two classes, or choose One class."); return editSeries(s, src); }
@@ -1255,7 +1267,7 @@ function rvHead(p, kind, title, sub){
   const s = D.series.find(x => x.id === p.series_id);
   const part = p.kind === "timetable" ? "/schedule" : p.kind === "watch_link" ? "/watch" : "";
   const open = s ? (p.event_id ? `<a class="rv-open" href="#/championships/${esc(s.slug)}/${p.event_id}${part}" style="margin-left:8px;white-space:nowrap">Open race ↗</a>` : `<a class="rv-open" href="#/championships/${esc(s.slug)}" style="margin-left:8px;white-space:nowrap">Open championship ↗</a>`) : "";
-  return `<div class="rv-h"><a class="rv-lg" href="${s ? `#/championships/${esc(s.slug)}` : "#/review"}" title="Open the championship">${rvLogo(s)}</a><div class="rv-t"><b>${title}</b><small>${sub}${open}</small></div><span class="rv-k t-${KIND_TONE[p.kind] || "id"}">${esc(kind)}</span></div>`;
+  return `<div class="rv-h"><a class="rv-lg" href="${s ? `#/championships/${esc(s.slug)}` : "#/review"}" title="Open the championship">${rvLogo(s)}</a><div class="rv-t"><b class="rv-kind k-${KIND_TONE[p.kind] || "id"}">${esc(kind)}</b><span class="rv-what">${title}</span><small>${sub}${open}</small></div></div>`;
 }
 const rvWho = p => `${p.check_runs ? `Found by the agent · ${esc(p.check_runs.kind)} check` : "Added by hand"} · ${ago(p.created_at)}`;
 function rvSource(p){
@@ -1297,6 +1309,7 @@ const evKV = (o, base) => `<div class="kv">${EVK.map(([k, l]) => `<span>${l}</sp
 async function review(slug){
   let only = slug ? D.series.find(x => x.slug === slug) : null;
   const ps = await api(`proposals?status=eq.pending${only ? `&series_id=eq.${only.id}` : ""}&select=*,events(name,start_date,venues(name,timezone)),check_runs(kind,ran_at)&order=created_at`);
+  const reqs = only ? [] : await api("championship_requests?status=eq.pending&select=*,profiles(display_name,slug)&order=created_at").catch(() => []);
   const ser = Object.fromEntries(D.series.map(s => [s.id, s]));
   const KIND = { logo:"Logo", new_event:"New race", event_change:"Race change", event_cancelled:"Race cancelled", timetable:"Timetable", watch_link:"Race links", new_season:"New season", series_links:"Where to watch (championship)", classes:"Classes", cars:"Cars", class_format:"Class format", series_status:"Championship status" };
   // the same where-to-watch link for several races of a championship: one card, approved or rejected together
@@ -1328,6 +1341,25 @@ async function review(slug){
       return `<div class="card rv" data-p="${p.id}">${rvHead(p, KIND[p.kind] || p.kind, title, sub)}
       <div class="rv-b">${rvSource(p)}${body}</div>${rvFoot(p.kind === "logo" ? "Adjust" : "Edit")}</div>`; }).join("")
     : `<div class="card empty">Nothing to review. Agents' findings will appear here for approval.</div>`);
+  if (reqs.length){
+    const due = r => { const h = 24 - (Date.now() - new Date(r.created_at)) / 36e5; return h > 0 ? `<span class="${h < 4 ? "due-soon" : ""}">${Math.ceil(h)} h left of the 24</span>` : `<span class="due-late">${Math.floor(-h)} h late</span>`; };
+    $(".ph").insertAdjacentHTML("afterend", reqs.map(r => `<div class="card rv" data-rq="${r.id}">
+      <div class="rv-h"><span class="rv-lg"><span>NEW</span></span><div class="rv-t"><b class="rv-kind k-cal">New championship request</b><span class="rv-what">${esc(r.name)}</span>
+        <small>${r.profiles ? `by <a href="#/users/${esc(r.profile_id)}">${esc(r.profiles.display_name)}</a> · ` : ""}${ago(r.created_at)} · ${due(r)}</small></div></div>
+      <div class="rv-b"><div class="kv"><span>Official website</span><b>${linkHtml(r.website_url)}</b>${r.notes ? `<span>From the user</span><b style="font-weight:500">${esc(r.notes)}</b>` : ""}</div>
+        <p class="dim" style="font-size:12.5px;margin:10px 0 0">Add it: the AI sets up its calendar, logo and links for review. When you approve its races, it goes on their page by itself. Decline only if there's no official website publishing the calendar.</p></div>
+      <div class="rv-f"><button class="btn bad" data-act="decline">Decline</button><button class="btn good" data-act="add">Add championship</button></div></div>`).join(""));
+    $(".card.empty")?.remove();
+    for (const r of reqs){
+      const box = document.querySelector(`[data-rq="${r.id}"]`);
+      box.querySelector('[data-act="add"]').onclick = () => addSeries(r);
+      box.querySelector('[data-act="decline"]').onclick = async () => {
+        const d = await drawer(`Decline ${r.name}`, [{ k:"reason", l:"Why? (for your records)", type:"textarea", help:"For example: no official website with a calendar; already in the app as …" }], {}, { ok:"Decline request" });
+        if (!d) return;
+        guard(async () => { await upd("championship_requests", r.id, { status:"declined", reason:(d.reason || "").trim() || null, decided_at:new Date().toISOString() }); route(); }, "Request declined");
+      };
+    }
+  }
   grouped.forEach((g, gi) => {
     const box = document.querySelector(`[data-g="${gi}"]`);
     box.querySelector('[data-act="approve"]').onclick = () => guard(async () => { for (const p of g) await rpc("apply_proposal", { p_id:p.id }); route(); }, `Approved for ${g.length} races`);

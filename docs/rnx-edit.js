@@ -375,7 +375,32 @@
   .rx-cust:hover{background:rgba(255,90,31,.18);border-color:#FF5A1F}
   .rx-cust svg{width:14px;height:14px;flex:none}
   .rx-cust:focus-visible{outline:2px solid #FF5A1F;outline-offset:2px}
-  .rx-cust-cd{position:absolute;top:12px;right:52px;margin:0;z-index:2}
+  /* Next event card: a small corner tab joined to the share corner (same shape) */
+  .rx-cust-cd{position:absolute;top:-1px;right:36px;margin:0;z-index:2;width:38px;height:32px;min-height:0;padding:0 0 1px;justify-content:center;border-radius:0 0 0 12px;border:1px solid var(--line,#26282e);border-right:0;background:linear-gradient(225deg,rgba(255,90,31,.12),rgba(255,90,31,.04));color:#FF7A45}
+  .rx-cust-cd span{display:none}
+  .rx-cust-cd svg{width:14px;height:14px}
+  .rx-cust-cd:hover{background:linear-gradient(225deg,rgba(255,90,31,.22),rgba(255,90,31,.08));border-color:#3a3d45}
+  .countdown:has(.rx-cust-cd) .cd-share{border-bottom-left-radius:0}
+  /* Customize sheet: compact rows, like the Schedule popup */
+  .rx-cu-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
+  .rx-cu-h .rx-f{margin:0}
+  .rx-cu-add{display:inline-flex;align-items:center;gap:4px;border:0;background:none;padding:4px 2px;color:#FF7A45;font:600 13px Barlow,system-ui,sans-serif;cursor:pointer}
+  .rx-cu-add:hover{color:#FF5A1F} .rx-cu-add svg{width:14px;height:14px}
+  .rx-cu .rx-sday{margin-top:10px;gap:0}
+  .rx-cu .rx-sday-h b{font:700 13px 'Barlow Condensed',Barlow,sans-serif;letter-spacing:.08em;color:#8e919b}
+  .rx-cu .rx-srow2{display:grid;grid-template-columns:60px 1fr auto;gap:10px;align-items:center;min-height:38px;padding:6px 0;background:none;border:0;border-bottom:1px solid #26282e;border-radius:0;font-size:14.5px}
+  .rx-cu .rx-srow2 .tm{min-width:0;font-weight:600;display:block}
+  .rx-cu .rx-srow2 .lb{font-weight:500}
+  .rx-cu .rx-srow2 .lb small{display:inline;margin:0 0 0 6px;font-size:11.5px;font-weight:600;color:#FF7A45}
+  .rx-cu .rx-cu-off .lb small{color:#8e919b}
+  .rx-cu .rx-srow2 .rx-chev{width:16px;height:16px}
+  .rx-cu .rx-cu-eye{width:30px;height:30px;margin:-4px -4px -4px 0} .rx-cu .rx-cu-eye svg{width:16px;height:16px}
+  .rx-cu .rx-lrow{grid-template-columns:24px 1fr auto}
+  .rx-cu .rx-lrow + .rx-lrow{margin-top:0}
+  .rx-cu .rx-lrow .lic{width:24px;height:24px} .rx-cu .rx-lrow .lic svg{width:13px;height:13px}
+  .rx-cu .rx-lrow .lb{display:flex;align-items:baseline;gap:8px;min-width:0}
+  .rx-cu .rx-lrow .lb small{margin:0;color:#8e919b;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rx-cu .rx-comp{margin-top:10px}
   .rx-cust-c{position:absolute;right:-1px;bottom:-1px;margin:0;z-index:2;width:38px;min-height:0;height:32px;padding:0;justify-content:center;border-radius:12px 0 10px 0}
   .rx-cust-c span{display:none}
   .rx-cust-c svg{width:15px;height:15px}
@@ -1226,8 +1251,8 @@
     const host = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return u; } };
     const bad = el => { el.classList.remove("rx-shake"); void el.offsetWidth; el.classList.add("rx-shake"); el.focus(); };
     const r = await sheet(nm, `
-      <div><label class="rx-f">Schedule</label><div id="rx-cuS"></div></div>
-      <div><label class="rx-f">Links</label><div id="rx-cuL"></div></div>`,
+      <div class="rx-cu" id="rx-cuS"></div>
+      <div class="rx-cu" id="rx-cuL"></div>`,
       { ok: "Save", label: "Customize race",
         after() {
           function drawS() {
@@ -1235,8 +1260,9 @@
               ...S.map((x, i) => ({ i, ...x }))].sort((a, b) => (a.day + a.start).localeCompare(b.day + b.start));
             const ds = [...new Set([...days, ...rows.map(x => x.day)])].sort();
             let h = ds.filter(d => rows.some(x => x.day === d)).map(d => `<div class="rx-sday"><div class="rx-sday-h"><b>${dayLbl(d)}</b></div>${rows.filter(x => x.day === d && !(x.i !== undefined && x.i === comp)).map(x => x.o
-              ? `<div class="rx-srow2 rx-cu-off${HID.has(x.o.id) ? " is-hid" : ""}"><span class="tm">${esc(HM(x.start))}<small>– ${esc(HM(x.end))}</small></span><span class="lb">${esc(x.label)}<small>${HID.has(x.o.id) ? "Hidden" : "Official"}</small></span><button type="button" class="rx-cu-eye" data-h="${x.o.id}" aria-pressed="${HID.has(x.o.id)}" aria-label="${HID.has(x.o.id) ? "Show" : "Hide"} ${esc(x.label)}" title="${HID.has(x.o.id) ? "Show" : "Hide"}">${HID.has(x.o.id) ? EYE_OFF : EYE}</button></div>`
-              : `<button type="button" class="rx-srow2" data-e="${x.i}"><span class="tm">${esc(HM(x.start))}<small>– ${esc(HM(x.end))}</small></span><span class="lb">${esc(x.label)}<small>Yours</small></span>${CHEV}</button>`).join("")}</div>`).join("");
+              ? `<div class="rx-srow2 rx-cu-off${HID.has(x.o.id) ? " is-hid" : ""}"><span class="tm">${esc(HM(x.start))}</span><span class="lb">${esc(x.label)}${HID.has(x.o.id) ? "<small>Hidden</small>" : ""}</span><button type="button" class="rx-cu-eye" data-h="${x.o.id}" aria-pressed="${HID.has(x.o.id)}" aria-label="${HID.has(x.o.id) ? "Show" : "Hide"} ${esc(x.label)}" title="${HID.has(x.o.id) ? "Show" : "Hide"}">${HID.has(x.o.id) ? EYE_OFF : EYE}</button></div>`
+              : `<button type="button" class="rx-srow2" data-e="${x.i}"><span class="tm">${esc(HM(x.start))}</span><span class="lb">${esc(x.label)}<small>Yours</small></span>${CHEV}</button>`).join("")}</div>`).join("");
+            h = `<div class="rx-cu-h"><label class="rx-f">Schedule</label>${comp === null ? `<button type="button" class="rx-cu-add" id="rx-son">${PLUS} Add your own</button>` : ""}</div>` + h;
             if (!rows.length) h += `<div class="rx-help">No official times yet.</div>`;
             if (comp !== null) {
               const x = comp >= 0 ? S[comp] : { day: days[0], start: "10:00", end: "11:00", label: "" };
@@ -1245,7 +1271,7 @@
                 <label class="rx-cl">What<input id="rx-cw" value="${esc(x.label)}" placeholder="e.g. Autograph session" maxlength="60" autocomplete="off" enterkeyhint="done" data-form-type="other" data-1p-ignore></label>
                 <div class="rx-c2"><label class="rx-cl">Starts <small class="rx-lt">local</small><select id="rx-cs">${opts(x.start, "Choose")}</select></label><label class="rx-cl">Ends<select id="rx-ce">${opts(x.end, "Choose")}</select></label></div>
                 <div class="rx-comp-f">${comp >= 0 ? `<button type="button" class="rx-link bad" id="rx-crm">Remove</button>` : ""}<span style="flex:1"></span><button type="button" class="rx-b" id="rx-ccx">Cancel</button><button type="button" class="rx-b pri" id="rx-cok">${comp >= 0 ? "Save time" : "Add time"}</button></div></div>`;
-            } else h += `<button type="button" class="rx-b rx-add-s" id="rx-son">${PLUS.replace("<svg", '<svg width="16" height="16"')} Add your own</button>`;
+            }
             h += rep ? `<div class="rx-comp" id="rx-rep"><b class="rx-comp-t">Report a wrong time</b><label class="rx-cl">What's wrong?<textarea id="rx-rept" maxlength="500" rows="2" placeholder="e.g. Qualifying is at 15:10, not 14:10"></textarea></label>
                 <div class="rx-comp-f"><span style="flex:1"></span><button type="button" class="rx-b" id="rx-repx">Cancel</button><button type="button" class="rx-b pri" id="rx-repok">Send</button></div></div>`
               : OFF.length ? `<button type="button" class="rx-rep" id="rx-repon">Report a wrong time</button>` : "";
@@ -1279,14 +1305,14 @@
             };
           }
           function drawL() {
-            let h = LK.map((l, i) => i === lcomp ? "" : `<button type="button" class="rx-srow2 rx-lrow" data-l="${i}"><span class="lic">${LI.link}</span><span class="lb">${esc(l.label)}<small>${esc(host(l.url))}</small></span>${CHEV}</button>`).join("");
+            let h = `<div class="rx-cu-h"><label class="rx-f">Links</label>${lcomp === null && LK.length < 8 ? `<button type="button" class="rx-cu-add" id="rx-lon">${PLUS} Add link</button>` : ""}</div>` + LK.map((l, i) => i === lcomp ? "" : `<button type="button" class="rx-srow2 rx-lrow" data-l="${i}"><span class="lic">${LI.link}</span><span class="lb">${esc(l.label)}<small>${esc(host(l.url))}</small></span>${CHEV}</button>`).join("");
             if (lcomp !== null) {
               const l = lcomp >= 0 ? LK[lcomp] : { label: "", url: "" };
               h += `<div class="rx-comp" id="rx-lcomp"><b class="rx-comp-t">${lcomp >= 0 ? "Change link" : "New link"}</b>
                 <label class="rx-cl">Button text<input id="rx-lname" value="${esc(l.label)}" maxlength="30" placeholder="e.g. Team live stream, Onboard, Tickets" autocomplete="off" autocorrect="off" enterkeyhint="next" data-form-type="other" data-1p-ignore></label>
                 <label class="rx-cl">Link<input id="rx-lurl" type="url" value="${esc(l.url)}" inputmode="url" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="https://" enterkeyhint="done" data-form-type="other" data-1p-ignore></label>
                 <div class="rx-comp-f">${lcomp >= 0 ? `<button type="button" class="rx-link bad" id="rx-lrm">Remove</button>` : ""}<span style="flex:1"></span><button type="button" class="rx-b" id="rx-lcx">Cancel</button><button type="button" class="rx-b pri" id="rx-lok">${lcomp >= 0 ? "Save link" : "Add link"}</button></div></div>`;
-            } else if (LK.length < 8) h += `<button type="button" class="rx-b rx-add-s" id="rx-lon">${PLUS.replace("<svg", '<svg width="16" height="16"')} ${LK.length ? "Add another link" : "Add a link"}</button>`;
+            }
             $("#rx-cuL").innerHTML = h;
             if ($("#rx-lon")) $("#rx-lon").onclick = () => { lcomp = -1; drawL(); $("#rx-lname").focus(); window.rnxReveal?.($("#rx-lcomp")); };
             $$("#rx-cuL [data-l]").forEach(b => b.onclick = () => { lcomp = +b.dataset.l; drawL(); window.rnxReveal?.($("#rx-lcomp")); });

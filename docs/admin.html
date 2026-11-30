@@ -306,6 +306,7 @@
   .sw input{width:auto;min-height:0}
 .ck{margin:0 0 10px}
 .spc-list{display:grid;gap:6px;max-height:46vh;overflow:auto} .spc{display:flex;gap:8px;align-items:center;font-size:14px} .spc .muted{margin-left:auto;font-size:12px}
+.own-cars{margin-top:28px} .own-cars summary{cursor:pointer;font:600 15px Barlow;padding:10px 0;list-style-position:inside} .own-cars .tbl{margin-top:8px}
 </style>
 </head>
 <body>
@@ -1799,13 +1800,21 @@ async function specsChoice(cars){
 }
 async function vehicles(){
   const rank = v => v.status === "approved" ? 1 : v.suggested ? 0 : 2;
-  const rows = [...D.vehicles].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  // the library (and cars users suggested for it) on top; users' own cars apart at the bottom, folded
+  const rows = D.vehicles.filter(v => rank(v) < 2).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  const own = D.vehicles.filter(v => rank(v) === 2).sort((a, b) => a.name.localeCompare(b.name));
   listPage("Vehicles", rows, [
     { l:"Vehicle", f:v => `<b>${esc(v.name)}</b>${(v.classes || []).length ? `<div class="vcls">${v.classes.map(c => `<span>${esc(c)}</span>`).join("")}</div>` : ""}` },
     { l:"Type", f:v => { const k = rnxVehKind(v, ""), t = RNX_VK[k]; return `<span class="vk${v.kind ? "" : " guess"}" title="${v.kind ? "" : "Guessed from its classes: open it to set the type"}">${t.svg}<small>${t.l}</small></span>`; } },
     { l:"Specs", f:v => { if (v.status !== "approved" && !v.suggested) return '<span class="muted">—</span>'; const m = specsMissing(v); return v.specs_pending ? '<span class="chip warn">To review</span>' : m.length ? `<span class="chip" title="Missing: ${esc(m.join(", "))}">${m.length} missing${v.specs_by === "claude" ? " · for Claude" : v.specs_by === "agent" ? " · agent" : ""}</span>` : '<span class="chip good">Complete</span>'; } },
     { l:"Status", f:v => v.status === "approved" ? '<span class="chip good">In catalogue</span>' : v.suggested ? '<span class="chip warn">Suggested by a user · to review</span>' : '<span class="chip">A user\'s own car</span>' }
   ], () => editVehicle(), editVehicle, "+ Add vehicle");
+  if (own.length) {
+    $("#main").insertAdjacentHTML("beforeend", `<details class="own-cars"><summary>Users' own cars <span class="muted">${own.length} · not in the library</span></summary>
+      <div class="tbl"><table><tr><th>Vehicle</th><th>Type</th><th class="hide-m">Added</th></tr>${own.map((v, i) => { const t = RNX_VK[rnxVehKind(v, "")]; return `<tr class="click" data-o="${i}"><td><b>${esc(v.name)}</b></td><td><span class="vk guess">${t.svg}<small>${t.l}</small></span></td><td class="hide-m muted">${v.created_at ? ago(v.created_at) : ""}</td></tr>`; }).join("")}</table></div></details>`);
+    $$("tr[data-o]").forEach(tr => tr.onclick = () => editVehicle(own[+tr.dataset.o]));
+    $("#l-q").addEventListener("input", e => { const q = e.target.value.toLowerCase(); $$("tr[data-o]").forEach(tr => tr.hidden = !tr.textContent.toLowerCase().includes(q)); if (q) $(".own-cars").open = true; });
+  }
   // specs: looked up by themselves when a car joins the library (retried weekly, 3 tries); this runs it now
   // specs the agent found: nothing is on fans' pages until approved here
   const pend = D.vehicles.filter(v => v.specs_pending);

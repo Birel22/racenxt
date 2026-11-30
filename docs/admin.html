@@ -7,9 +7,9 @@
 <title>Racenxt Admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
-<script src="config.js?v=20261130-213209"></script>
-<script src="rnx-auth.js?v=20261130-213209"></script>
-<script src="rnx-ui.js?v=20261130-213209"></script>
+<script src="config.js?v=20261130-214329"></script>
+<script src="rnx-auth.js?v=20261130-214329"></script>
+<script src="rnx-ui.js?v=20261130-214329"></script>
 <style>
   :root{--bg:#0b0c0f;--side:#101115;--panel:#15161b;--panel2:#1b1c22;--line:#26282e;--line2:#33363d;--text:#f4f4f2;--dim:#a9abb2;--mute:#7d808a;--acc:#FF5A1F;--good:#5fcf6e;--warn:#f2b20f;--bad:#e8352f;--side-w:232px}
   *{box-sizing:border-box}
@@ -573,7 +573,16 @@ function shell(){
 }
 async function route(){
   closeDrawer(null);
-  try { PENDING = (await api("proposals?status=eq.pending&select=id")).length; } catch(e){}
+  try {
+    const n = await Promise.all([
+      api("proposals?status=eq.pending&select=id"),
+      api("vehicles?specs_pending=not.is.null&select=id").catch(() => []),
+      api("vehicles?status=eq.pending&suggested=eq.true&select=id").catch(() => []),
+      api("championship_requests?status=eq.pending&select=id").catch(() => []),
+      api("time_reports?status=eq.open&select=id").catch(() => [])
+    ]);
+    PENDING = n.reduce((a, x) => a + x.length, 0);
+  } catch(e){}
   shell();
   const [page, a, b, c] = location.hash.slice(2).split("/");
   try {
@@ -589,12 +598,9 @@ window.addEventListener("hashchange", route);
 // ---------- Dashboard ----------
 async function dashboard(){
   const in7 = new Date(Date.now() + 7*864e5).toISOString().slice(0,10);
-  const reqs = await api(`championship_requests?status=eq.pending&select=id,name,created_at&order=created_at`).catch(() => []);
-  const [soon, errs, props, pendVeh, pages, thisYr, nextYr] = await Promise.all([
+  const [soon, errs, pages, thisYr, nextYr] = await Promise.all([
     api(`event_overview?series_id=not.is.null&end_date=gte.${TODAY}&start_date=lte.${in7}&or=(session_count.eq.0,watch_status.eq.missing)&select=id,series_id,name,start_date,end_date,session_count,watch_status&order=start_date`),
     api(`series_overview?last_check_result=eq.error&select=id,slug,short_name,name,last_check_at`),
-    api(`proposals?status=eq.pending&select=id,kind,series_id,created_at,events(name)&order=created_at&limit=8`),
-    api(`vehicles?status=eq.pending&suggested=eq.true&select=id,name`),
     api(`profiles?select=id&limit=1`, { headers:{ Prefer:"count=exact", Range:"0-0" }, withCount:true }),
     api(`events?series_id=not.is.null&year=eq.${YEAR}&select=id&limit=1`, { headers:{ Prefer:"count=exact", Range:"0-0" }, withCount:true }),
     api(`events?series_id=not.is.null&year=eq.${YEAR+1}&select=id&limit=1`, { headers:{ Prefer:"count=exact", Range:"0-0" }, withCount:true })
@@ -610,9 +616,6 @@ async function dashboard(){
   const items = [
     ...soon.map(e => ({ lvl:"warn", when:e.start_date, html:`<b>${esc(ser[e.series_id]?.name)} ${esc(e.name)}</b> <span class="muted">${fmtRange(e.start_date, e.end_date)}</span>`, tag:[e.session_count ? "" : "No schedule", e.watch_status === "missing" ? "No where to watch" : ""].filter(Boolean).join(" · "), href:`#/championships/${ser[e.series_id]?.slug}/${e.id}/${e.session_count ? "watch" : "schedule"}` })),
     ...errs.map(s => ({ lvl:"bad", html:`<b>${esc(s.name)}</b> agent check failed <span class="muted">${ago(s.last_check_at)}</span>`, tag:"Agent error", href:`#/championships/${s.slug}` })),
-    ...reqs.map(r => ({ lvl:"bad", html:`<b>${esc(r.name)}</b> <span class="muted">requested ${ago(r.created_at)} · add within 24 h</span>`, tag:"Championship request", href:"#/review" })),
-    ...props.map(p => ({ lvl:"warn", html:`<b>${esc(ser[p.series_id]?.name || "")} ${esc(p.events?.name || "")}</b> <span class="muted">${ago(p.created_at)}</span>`, tag:"Proposal to review", href: ser[p.series_id]?.slug ? `#/review/${ser[p.series_id].slug}` : "#/review" })),
-    ...pendVeh.map(v => ({ lvl:"", html:`<b>${esc(v.name)}</b> suggested by a user`, tag:"Vehicle to review", href:"#/vehicles" }))
   ];
   const col = { warn:"var(--warn)", bad:"var(--bad)", "":"var(--mute)" };
   $("#main").innerHTML = `<div class="ph"><h1>Dashboard</h1></div>
@@ -621,7 +624,7 @@ async function dashboard(){
       <div class="kpi"><b>${thisYr.total}</b><span>Races ${YEAR}</span></div>
       <div class="kpi"><b>${nextYr.total}</b><span>Races ${YEAR+1}</span></div>
       <div class="kpi"><b>${pages.total}</b><span>User pages</span></div>
-      <div class="kpi"><b>${PENDING}</b><span>To review</span></div>
+      <a class="kpi" href="#/review" style="text-decoration:none;color:inherit"><b>${PENDING}</b><span>To review</span></a>
     </div>
     <h3>Next 7 days <span class="muted" style="font:500 14px Barlow;text-transform:none;letter-spacing:0">${wk.length} race weekend${wk.length === 1 ? "" : "s"}</span></h3>
     ${wk.length ? `<div class="tbl"><table class="wk"><tr><th></th><th>Event</th><th>Schedule</th><th class="hide-m">Classes</th><th>Watch</th><th class="hide-m">Athletes</th><th class="hide-m">Last check</th></tr>${wk.map(e => {
@@ -1305,6 +1308,63 @@ const EVK = [["date", "Date"], ["name", "Name"], ["len", "Length"], ["circuit", 
 const evObj = e => ({ date: e.start_date ? `${fmtRange(e.start_date, e.end_date || e.start_date)} ${String(e.start_date).slice(0, 4)}` : "", name: e.name || "", len: e.duration_label || "", circuit: e.venues?.name || e.circuit?.name || "" });
 const evKV = (o, base) => `<div class="kv">${EVK.map(([k, l]) => `<span>${l}</span>${o[k] ? `<b class="${base && base[k] !== o[k] ? "chg" : ""}">${esc(o[k])}</b>` : `<b class="un">${base ? "unchanged" : "–"}</b>`}`).join("")}</div>`;
 
+// specs the agent found: shown only in the Review queue; nothing is on fans' pages until approved
+function reviewSpecs(){
+  const pend = D.vehicles.filter(v => v.specs_pending);
+  if (pend.length) {
+    const host = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch(e){ return ""; } };
+    const src = (sp, f) => f && sp?.sources?.[f] ? ` <a class="spk-src" href="${esc(sp.sources[f])}" target="_blank" rel="noopener" title="${esc(sp.sources[f])}">${esc(host(sp.sources[f]))} ↗</a>` : "";
+    const line = (l, val, req, sp, f) => `<span>${l}${req ? " *" : ""}</span>${val ? `<b>${esc(val)}${src(sp, f)}</b>` : `<b class="un">${req ? "not found" : "—"}</b>`}`;
+    $(".ph").insertAdjacentHTML("afterend", `<div class="spr-grid">${pend.map(v => { const sp = v.specs_pending, k = sp.kind || rnxVehKind(v, ""); return `<div class="card rv" data-spv="${v.id}">
+        <div class="rv-h"><span class="rv-lg vk">${RNX_VK[k].svg}</span><div class="rv-t"><b>${esc(v.name)}</b><small>${esc([(v.classes || []).join(" · "), sp.found_at ? ago(sp.found_at) : ""].filter(Boolean).join(" · "))}</small></div><span class="rv-k t-id">Specs</span></div>
+        <div class="rv-b">
+          ${sp.suggested_name && sp.suggested_name !== v.name ? `<div class="rv-src"><span class="rv-lbl">Name</span><span>The agent thinks the real model name is <b>${esc(sp.suggested_name)}</b>: change it in Edit if right.</span></div>` : ""}
+          <div class="kv spk">
+            ${line("Type", sp.kind ? RNX_VK[sp.kind].l + (v.kind && v.kind !== sp.kind ? ` (now ${RNX_VK[v.kind].l})` : "") : "", true)}
+            ${line("Engine", fmtSpec.engine(sp), true, sp, "engine")}
+            ${line("Hybrid", sp.hybrid, false, sp, "hybrid")}
+            ${line("Power", fmtSpec.power(sp), true, sp, "power")}
+            ${(sp.kind || v.kind) === "bike" ? "" : line("Drivetrain", sp.drivetrain ? DRIVE[sp.drivetrain] : "", true)}
+            ${line("Gearbox", fmtSpec.gearbox(sp), false, sp, "gearbox")}
+            ${line("Weight", fmtSpec.weight(sp), true, sp, "weight")}
+            ${line("Top speed", fmtSpec.top(sp), false, sp, "top_speed")}
+            ${line("Dimensions", fmtSpec.dimensions({ kind: sp.kind || v.kind, ...sp }) || [sp.length_mm, sp.width_mm, sp.height_mm].map(x => x ? nf(x) : "?").join(" × ").replace(/^\? × \? × \?$/, ""), (sp.kind || v.kind) !== "bike", sp, "dimensions")}
+            ${line("BoP", sp.bop === true ? "Yes · note at the bottom of the specs" : sp.bop === false ? "No" : "", false)}
+          </div>
+          ${(sp.missing || []).length ? `<div class="rv-src"><span class="rv-lbl">Missing</span><span class="muted">${esc(sp.missing.join(", "))}${v.specs_attempts < 3 ? " · looked for again in a week" : ""}</span></div>` : ""}
+          ${sp.notes ? `<div class="rv-src"><span class="rv-lbl">Notes</span><span class="muted">${esc(sp.notes)}</span></div>` : ""}
+          ${Object.keys(sp.sources || {}).length ? "" : `<div class="rv-src"><span class="rv-lbl">Source</span><span class="muted">none given: check before approving</span></div>`}</div>
+        <div class="rv-f"><span class="rv-hint"></span><button class="btn bad" data-sa="reject">Reject</button><button class="btn" data-sa="edit">Edit</button><button class="btn good" data-sa="approve">Approve</button></div></div>`; }).join("")}</div>`);
+    $(".card.empty")?.remove();
+    $$("[data-spv]").forEach(card => {
+      const v = pend.find(x => x.id === card.dataset.spv), sp = v.specs_pending;
+      // what the agent found replaces the car's figures; what it didn't find stays as it was
+      const fields = () => { const row = { specs_pending: null }; for (const f of SPEC_COLS) if (sp[f] != null && sp[f] !== "") row[f] = sp[f];
+        if (sp.kind) row.kind = sp.kind; if (typeof sp.bop === "boolean") row.bop = sp.bop; if (sp.manufacturer && !v.manufacturer) row.manufacturer = sp.manufacturer;
+        if (Object.keys(sp.sources || {}).length) row.spec_sources = { ...(v.spec_sources || {}), ...sp.sources }; return row; };
+      card.querySelector('[data-sa="approve"]').onclick = () => guard(async () => { await upd("vehicles", v.id, fields()); await loadRef(); route(); }, "Specs published");
+      card.querySelector('[data-sa="reject"]').onclick = () => guard(async () => { await upd("vehicles", v.id, { specs_pending: null }); await loadRef(); route(); }, "Specs rejected");
+      card.querySelector('[data-sa="edit"]').onclick = () => editVehicle({ ...v, ...fields(), __pending: true });
+    });
+  }
+}
+// a car a user suggested for the library: shown only in the Review queue
+function reviewSuggested(){
+  const sug = D.vehicles.filter(v => v.status === "pending" && v.suggested);
+  if (!sug.length) return;
+  $(".ph").insertAdjacentHTML("afterend", sug.map(v => { const k = rnxVehKind(v, ""); return `<div class="card rv" data-sv="${v.id}">
+    <div class="rv-h"><span class="rv-lg vk">${RNX_VK[k].svg}</span><div class="rv-t"><b class="rv-kind">Car suggested by a user</b><span class="rv-what">${esc(v.name)}</span>
+      <small>${esc([(v.classes || []).join(" · "), v.created_at ? ago(v.created_at) : ""].filter(Boolean).join(" · "))}</small></div></div>
+    <div class="rv-b"><p class="dim" style="font-size:12.5px;margin:0">Approve adds it to the library: every user can pick it. Reject keeps it as that user's own car.</p></div>
+    <div class="rv-f"><span class="rv-hint"></span><button class="btn bad" data-sva="reject">Reject</button><button class="btn" data-sva="edit">Edit</button><button class="btn good" data-sva="approve">Approve</button></div></div>`; }).join(""));
+  $(".card.empty")?.remove();
+  for (const v of sug){
+    const card = document.querySelector(`[data-sv="${v.id}"]`);
+    card.querySelector('[data-sva="approve"]').onclick = () => guard(async () => { await upd("vehicles", v.id, { status:"approved" }); await loadRef(); route(); }, "Added to the library");
+    card.querySelector('[data-sva="reject"]').onclick = () => guard(async () => { await upd("vehicles", v.id, { suggested:false }); await loadRef(); route(); }, "Kept as the user's own car");
+    card.querySelector('[data-sva="edit"]').onclick = () => editVehicle(v);
+  }
+}
 // ---------- Review queue ----------
 async function review(slug){
   let only = slug ? D.series.find(x => x.slug === slug) : null;
@@ -1342,6 +1402,7 @@ async function review(slug){
       return `<div class="card rv" data-p="${p.id}">${rvHead(p, KIND[p.kind] || p.kind, title, sub)}
       <div class="rv-b">${rvSource(p)}${body}</div>${rvFoot(p.kind === "logo" ? "Adjust" : "Edit")}</div>`; }).join("")
     : `<div class="card empty">Nothing to review. Agents' findings will appear here for approval.</div>`);
+  if (!only) { reviewSpecs(); reviewSuggested(); }
   if (reqs.length){
     const due = r => { const h = 24 - (Date.now() - new Date(r.created_at)) / 36e5; return h > 0 ? `<span class="${h < 4 ? "due-soon" : ""}">${Math.ceil(h)} h left of the 24</span>` : `<span class="due-late">${Math.floor(-h)} h late</span>`; };
     $(".ph").insertAdjacentHTML("afterend", reqs.map(r => `<div class="card rv" data-rq="${r.id}">
@@ -1882,8 +1943,8 @@ async function vehicles(){
   listPage("Vehicles", rows, [
     { l:"Vehicle", f:v => `<b>${esc(v.name)}</b>${(v.classes || []).length ? `<div class="vcls">${v.classes.map(c => `<span>${esc(c)}</span>`).join("")}</div>` : ""}` },
     { l:"Type", f:v => { const k = rnxVehKind(v, ""), t = RNX_VK[k]; return `<span class="vk${v.kind ? "" : " guess"}" title="${v.kind ? "" : "Guessed from its classes: open it to set the type"}">${t.svg}<small>${t.l}</small></span>`; } },
-    { l:"Specs", f:v => { if (v.status !== "approved" && !v.suggested) return '<span class="muted">—</span>'; const m = specsMissing(v); return v.specs_pending ? '<span class="chip warn">To review</span>' : m.length ? `<span class="chip" title="Missing: ${esc(m.join(", "))}">${m.length} missing${v.specs_by === "claude" ? " · for Claude" : v.specs_by === "agent" ? " · agent" : ""}</span>` : '<span class="chip good">Complete</span>'; } },
-    { l:"Status", f:v => v.status === "approved" ? '<span class="chip good">In catalogue</span>' : v.suggested ? '<span class="chip warn">Suggested by a user · to review</span>' : '<span class="chip">A user\'s own car</span>' }
+    { l:"Specs", f:v => { if (v.status !== "approved" && !v.suggested) return '<span class="muted">—</span>'; const m = specsMissing(v); return v.specs_pending ? '<span class="chip warn">In review queue</span>' : m.length ? `<span class="chip" title="Missing: ${esc(m.join(", "))}">${m.length} missing${v.specs_by === "claude" ? " · for Claude" : v.specs_by === "agent" ? " · agent" : ""}</span>` : '<span class="chip good">Complete</span>'; } },
+    { l:"Status", f:v => v.status === "approved" ? '<span class="chip good">In catalogue</span>' : v.suggested ? '<span class="chip warn">Suggested · in review queue</span>' : '<span class="chip">A user\'s own car</span>' }
   ], () => editVehicle(), editVehicle, "+ Add vehicle");
   if (own.length) {
     $("#main").insertAdjacentHTML("beforeend", `<details class="own-cars"><summary>Users' own cars <span class="muted">${own.length} · not in the library</span></summary>
@@ -1892,44 +1953,6 @@ async function vehicles(){
     $("#l-q").addEventListener("input", e => { const q = e.target.value.toLowerCase(); $$("tr[data-o]").forEach(tr => tr.hidden = !tr.textContent.toLowerCase().includes(q)); if (q) $(".own-cars").open = true; });
   }
   // specs: looked up by themselves when a car joins the library (retried weekly, 3 tries); this runs it now
-  // specs the agent found: nothing is on fans' pages until approved here
-  const pend = D.vehicles.filter(v => v.specs_pending);
-  if (pend.length) {
-    const host = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch(e){ return ""; } };
-    const src = (sp, f) => f && sp?.sources?.[f] ? ` <a class="spk-src" href="${esc(sp.sources[f])}" target="_blank" rel="noopener" title="${esc(sp.sources[f])}">${esc(host(sp.sources[f]))} ↗</a>` : "";
-    const line = (l, val, req, sp, f) => `<span>${l}${req ? " *" : ""}</span>${val ? `<b>${esc(val)}${src(sp, f)}</b>` : `<b class="un">${req ? "not found" : "—"}</b>`}`;
-    $(".ph").insertAdjacentHTML("afterend", `<section class="spr"><h3>Specs to review <span class="muted" style="font:500 14px Barlow;text-transform:none;letter-spacing:0">${pend.length} car${pend.length > 1 ? "s" : ""} · found by the agent, not on fans' pages until you approve</span></h3>
-      <div class="spr-grid">${pend.map(v => { const sp = v.specs_pending, k = sp.kind || rnxVehKind(v, ""); return `<div class="card rv" data-spv="${v.id}">
-        <div class="rv-h"><span class="rv-lg vk">${RNX_VK[k].svg}</span><div class="rv-t"><b>${esc(v.name)}</b><small>${esc([(v.classes || []).join(" · "), sp.found_at ? ago(sp.found_at) : ""].filter(Boolean).join(" · "))}</small></div><span class="rv-k t-id">Specs</span></div>
-        <div class="rv-b">
-          ${sp.suggested_name && sp.suggested_name !== v.name ? `<div class="rv-src"><span class="rv-lbl">Name</span><span>The agent thinks the real model name is <b>${esc(sp.suggested_name)}</b>: change it in Edit if right.</span></div>` : ""}
-          <div class="kv spk">
-            ${line("Type", sp.kind ? RNX_VK[sp.kind].l + (v.kind && v.kind !== sp.kind ? ` (now ${RNX_VK[v.kind].l})` : "") : "", true)}
-            ${line("Engine", fmtSpec.engine(sp), true, sp, "engine")}
-            ${line("Hybrid", sp.hybrid, false, sp, "hybrid")}
-            ${line("Power", fmtSpec.power(sp), true, sp, "power")}
-            ${(sp.kind || v.kind) === "bike" ? "" : line("Drivetrain", sp.drivetrain ? DRIVE[sp.drivetrain] : "", true)}
-            ${line("Gearbox", fmtSpec.gearbox(sp), false, sp, "gearbox")}
-            ${line("Weight", fmtSpec.weight(sp), true, sp, "weight")}
-            ${line("Top speed", fmtSpec.top(sp), false, sp, "top_speed")}
-            ${line("Dimensions", fmtSpec.dimensions({ kind: sp.kind || v.kind, ...sp }) || [sp.length_mm, sp.width_mm, sp.height_mm].map(x => x ? nf(x) : "?").join(" × ").replace(/^\? × \? × \?$/, ""), (sp.kind || v.kind) !== "bike", sp, "dimensions")}
-            ${line("BoP", sp.bop === true ? "Yes · note at the bottom of the specs" : sp.bop === false ? "No" : "", false)}
-          </div>
-          ${(sp.missing || []).length ? `<div class="rv-src"><span class="rv-lbl">Missing</span><span class="muted">${esc(sp.missing.join(", "))}${v.specs_attempts < 3 ? " · looked for again in a week" : ""}</span></div>` : ""}
-          ${sp.notes ? `<div class="rv-src"><span class="rv-lbl">Notes</span><span class="muted">${esc(sp.notes)}</span></div>` : ""}
-          ${Object.keys(sp.sources || {}).length ? "" : `<div class="rv-src"><span class="rv-lbl">Source</span><span class="muted">none given: check before approving</span></div>`}</div>
-        <div class="rv-f"><span class="rv-hint"></span><button class="btn bad" data-sa="reject">Reject</button><button class="btn" data-sa="edit">Edit</button><button class="btn good" data-sa="approve">Approve</button></div></div>`; }).join("")}</div></section>`);
-    $$("[data-spv]").forEach(card => {
-      const v = pend.find(x => x.id === card.dataset.spv), sp = v.specs_pending;
-      // what the agent found replaces the car's figures; what it didn't find stays as it was
-      const fields = () => { const row = { specs_pending: null }; for (const f of SPEC_COLS) if (sp[f] != null && sp[f] !== "") row[f] = sp[f];
-        if (sp.kind) row.kind = sp.kind; if (typeof sp.bop === "boolean") row.bop = sp.bop; if (sp.manufacturer && !v.manufacturer) row.manufacturer = sp.manufacturer;
-        if (Object.keys(sp.sources || {}).length) row.spec_sources = { ...(v.spec_sources || {}), ...sp.sources }; return row; };
-      card.querySelector('[data-sa="approve"]').onclick = () => guard(async () => { await upd("vehicles", v.id, fields()); await loadRef(); route(); }, "Specs published");
-      card.querySelector('[data-sa="reject"]').onclick = () => guard(async () => { await upd("vehicles", v.id, { specs_pending: null }); await loadRef(); route(); }, "Specs rejected");
-      card.querySelector('[data-sa="edit"]').onclick = () => editVehicle({ ...v, ...fields(), __pending: true });
-    });
-  }
   const undecided = specsUndecided(), forClaude = D.vehicles.filter(v => v.specs_by === "claude" && !v.specs_pending && specsMissing(v).length);
   if (undecided.length) { $("#l-add").insertAdjacentHTML("beforebegin", `<button class="btn ai" id="v-specs" title="Choose who looks up their specs: the agent, or you ask Claude">Missing specs · ${undecided.length}</button>`);
     $("#v-specs").onclick = async () => { await specsChoice(undecided); route(); }; }

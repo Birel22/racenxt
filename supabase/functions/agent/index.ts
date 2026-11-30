@@ -1512,6 +1512,9 @@ async function tick(secret: string) {
     const r = await fetch(`${SB}/functions/v1/agent`, { method: "POST", headers: { Authorization: `Bearer ${SRK}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
     started.push({ ...d, status: r.status });
   }
+  // a cars search waiting its turn whose predecessor died: start it
+  const [carsBusy] = await db(`check_runs?kind=eq.cars&result=eq.running&ran_at=gte.${new Date(Date.now() - 15 * 60000).toISOString()}&select=id&limit=1`).catch(() => [null]);
+  if (!carsBusy) await nextCars();
   // car specs: a new car or a weekly retry (cars_needing_specs decides), when no specs run is going
   const [busy] = await db(`check_runs?kind=eq.specs&result=eq.running&ran_at=gte.${new Date(Date.now() - 15 * 60000).toISOString()}&select=id&limit=1`).catch(() => [null]);
   const [need] = busy ? [null] : await db("rpc/cars_needing_specs", { method: "POST", body: JSON.stringify({ p_limit: 1 }) }).catch(() => [null]);
@@ -1525,19 +1528,45 @@ async function startJob(b: any) {
   return json(await r.json().catch(() => ({})), r.status);
 }
 
-// background jobs with their own time budget (cars, class structure), started by the calendar agent or by an admin
+// background jobs with their own time budget (cars, class structure), started by the calendar agent or by an admin.
+// Cars searches run ONE AT A TIME: in parallel they can't see each other's new cars and add the same model twice
+// under different names. A search asked while another runs waits its turn ("queued"), then starts by itself.
 async function bgStart(kind: "cars" | "class_format", seriesId: string) {
   if (!/^[0-9a-f-]{36}$/i.test(seriesId || "")) return json({ error: "bad id" }, 400);
   const [series] = await db(`series?id=eq.${seriesId}&select=*`);
   if (!series) return json({ error: "not found" }, 404);
+  if (kind === "cars") {
+    const [busy] = await db(`check_runs?kind=eq.cars&result=eq.running&ran_at=gte.${new Date(Date.now() - 15 * 60000).toISOString()}&select=id&limit=1`).catch(() => [null]);
+    if (busy) { const [q] = await ins("check_runs", { series_id: series.id, kind, result: "queued", pages: [] }); return json({ run_id: q.id, queued: true }); }
+  }
   const [run] = await ins("check_runs", { series_id: series.id, kind, result: "running", pages: [] });
+  bgRun(kind, series, run.id);
+  return json({ run_id: run.id });
+}
+function bgRun(kind: "cars" | "class_format", series: any, runId: string) {
   const job = (async () => {
-    try { const r = kind === "cars" ? await carsJob(series, run.id) : await classFormatJob(series, run.id, (await db(`series_sources?series_id=eq.${series.id}&select=agent_instructions`))[0] || null); await patch("check_runs", `id=eq.${run.id}`, { result: r.result, summary: r.summary, usage: r.usage, pages: r.pages, trace: (r as any).trace || null, finished_at: new Date().toISOString() }); }
-    catch (e) { await patch("check_runs", `id=eq.${run.id}`, { result: "error", error: String((e as Error).message || e).slice(0, 500), finished_at: new Date().toISOString() }); }
+    try { const r = kind === "cars" ? await carsJob(series, runId) : await classFormatJob(series, runId, (await db(`series_sources?series_id=eq.${series.id}&select=agent_instructions`))[0] || null); await patch("check_runs", `id=eq.${runId}`, { result: r.result, summary: r.summary, usage: r.usage, pages: r.pages || [], trace: (r as any).trace || null, finished_at: new Date().toISOString() }); }
+    catch (e) { await patch("check_runs", `id=eq.${runId}`, { result: "error", error: String((e as Error).message || e).slice(0, 500), finished_at: new Date().toISOString() }); }
+    if (kind === "cars") await nextCars();
   })();
   // @ts-ignore EdgeRuntime is provided by Supabase
-  if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(job); else await job;
-  return json({ run_id: run.id });
+  if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(job);
+}
+// start the oldest waiting cars search (its own invocation, so it gets the full time budget)
+async function nextCars() {
+  const [q] = await db(`check_runs?kind=eq.cars&result=eq.queued&select=id&order=ran_at&limit=1`).catch(() => [null]);
+  if (!q) return;
+  const [row] = await db(`agent_secrets?key=eq.cron&select=value`).catch(() => [null]);
+  if (!row) return;
+  await fetch(`${SB}/functions/v1/agent`, { method: "POST", headers: { "x-cron-secret": row.value, "Content-Type": "application/json" }, body: JSON.stringify({ action: "cars_run", run_id: q.id }) }).catch(() => {});
+}
+async function carsRun(runId: string) {
+  const [run] = await db(`check_runs?id=eq.${runId}&result=eq.queued`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ result: "running", ran_at: new Date().toISOString() }) }).catch(() => [null]);
+  if (!run) return json({ ok: false });
+  const [series] = await db(`series?id=eq.${run.series_id}&select=*`);
+  if (!series) { await patch("check_runs", `id=eq.${runId}`, { result: "error", error: "championship deleted", finished_at: new Date().toISOString() }); await nextCars(); return json({ ok: false }); }
+  bgRun("cars", series, runId);
+  return json({ ok: true });
 }
 
 // ---------- entry ----------
@@ -1548,7 +1577,7 @@ Deno.serve(async (req) => {
   if (cron) {
     // with the cron secret, the full test run can also be started from the database (no admin sign-in needed)
     const b = await req.json().catch(() => ({}));
-    if (!["test_all", "test_one", "classes", "links", "check_event", "cars", "class_format", "specs"].includes(b.action)) return tick(cron);
+    if (!["test_all", "test_one", "classes", "links", "check_event", "cars", "cars_run", "class_format", "specs"].includes(b.action)) return tick(cron);
     const [row] = await db(`agent_secrets?key=eq.cron&select=value`);
     if (!row || row.value !== cron) return json({ error: "bad secret" }, 403);
     if (!AKEY) return json({ error: "ANTHROPIC_API_KEY is not set" }, 500);
@@ -1557,6 +1586,7 @@ Deno.serve(async (req) => {
     if (b.action === "classes" || b.action === "links" || b.action === "check_event") return startJob(b);
     if (b.action === "specs") return specsStart();
     if (b.action === "cars" || b.action === "class_format") return bgStart(b.action, b.series_id);
+    if (b.action === "cars_run") return carsRun(String(b.run_id || ""));
     if (b.action === "test_one") {
       // one test per call, so each has the function's full time limit
       const job = runTest(b.case_id, b.run_id).catch(e => patch("agent_test_runs", `id=eq.${b.run_id}`, { status: "error", error: ((stage ? stage + ": " : "") + String((e as Error).message || e)).slice(0, 500), finished_at: new Date().toISOString() }));

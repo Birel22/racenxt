@@ -464,7 +464,8 @@
     if (t === "email" || t === "password" || t === "tel" || KEEP.test(ac)) return;
     if (el.closest("form[data-allow-autofill]")) return;
     el.setAttribute("autocomplete", "off");
-    el.setAttribute("autocorrect", el.tagName === "TEXTAREA" ? "on" : "off");
+    // no word suggestions in short boxes (names, numbers, search): autocorrect + spellcheck off is what makes Safari drop them; notes keep them
+    if (el.tagName !== "TEXTAREA") { el.setAttribute("autocorrect", "off"); el.setAttribute("spellcheck", "false"); }
     el.setAttribute("data-form-type", "other");
     el.setAttribute("data-1p-ignore", "");
     el.setAttribute("data-lpignore", "true");

@@ -543,12 +543,24 @@
     .cd-btns{gap:6px}
     .watch{padding:6px 10px}
   }
+  /* phones: another ~2.5 mm off the Next event card, same layout */
+  @media (max-width:620px){
+    .countdown{padding:9px 13px;gap:9px}
+    .cd-label small{font-size:10.5px}
+    .cd-label b{font-size:19px}
+    .cd-label span{font-size:12.5px}
+    .cd-right{gap:7px}
+    .cd-units div{padding:3px 4px}
+    .cd-units b{font-size:18px}
+    .cd-btns{gap:5px}
+    .watch{padding:5px 10px}
+  }
 </style>
-<script src="config.js?v=20261130-193625"></script>
-<script src="rnx-social.js?v=20261130-193625"></script>
-<script src="rnx-ui.js?v=20261130-193625"></script>
-<script src="rnx-edit.js?v=20261130-193625"></script>
-<script src="rnx-data.js?v=20261130-193625"></script>
+<script src="config.js?v=20261130-193840"></script>
+<script src="rnx-social.js?v=20261130-193840"></script>
+<script src="rnx-ui.js?v=20261130-193840"></script>
+<script src="rnx-edit.js?v=20261130-193840"></script>
+<script src="rnx-data.js?v=20261130-193840"></script>
 </head>
 <body>
 <div class="wrap">
@@ -1127,9 +1139,9 @@ function fitHero(force){
   if (window.innerWidth > 620) { hero.style.minHeight = ""; return; }
   const below = cd.getBoundingClientRect().bottom - hero.getBoundingClientRect().bottom;
   const top = hero.getBoundingClientRect().top + window.scrollY;
-  const cueSpace = (cue.offsetHeight || 32) + 2 + 10;
+  const cueSpace = (cue.offsetHeight || 32) + 2 + 10 + 31; // + a bit of air under the Next event card (photo ~2.5 mm shorter)
   // phones keep the tall photo: never less than about half the screen (on screens tall enough), whatever the language
-  const floor = window.innerHeight >= 700 ? window.innerHeight * 0.52 : 200;
+  const floor = window.innerHeight >= 700 ? window.innerHeight * 0.50 : 200;
   const h = Math.round(Math.max(floor, Math.min(560, window.innerHeight - top - below - cueSpace)));
   hero.style.minHeight = h + "px";
   pageCue();

@@ -373,6 +373,15 @@
   .rx-cust svg{width:14px;height:14px;flex:none}
   .rx-cust:focus-visible{outline:2px solid #FF5A1F;outline-offset:2px}
   .rx-cust-cd{position:absolute;top:12px;right:52px;margin:0;z-index:2}
+  .rx-cust-c{position:absolute;right:-1px;bottom:-1px;margin:0;z-index:2;width:38px;min-height:0;height:32px;padding:0;justify-content:center;border-radius:12px 0 10px 0}
+  .rx-cust-c span{display:none}
+  .rx-cust-c svg{width:15px;height:15px}
+  body.rx-edit:not(.rx-view) .ev.ev2 .ev-actions{padding-right:34px}
+  .rx-rep{display:block;margin:10px 0 0;padding:4px 0;border:0;background:none;color:#FF7A45;font:600 12px Barlow,system-ui,sans-serif;cursor:pointer;opacity:.85}
+  .rx-rep:hover{opacity:1;text-decoration:underline;text-underline-offset:3px}
+  .rx-rep.is-done{cursor:default;color:#8e919b;text-decoration:none}
+  #tt-body .rx-rep{margin-top:14px}
+  .rx-lt{font-weight:500;color:#8e919b;text-transform:none;letter-spacing:0}
   .rx-cu-off{cursor:default}
   .rx-cu-off .lb small,.rx-srow2 .lb small{display:block;font-size:12px;font-weight:500;color:#8e919b;margin-top:1px}
   .rx-cu-off.is-hid .tm,.rx-cu-off.is-hid .lb{opacity:.45}
@@ -1166,7 +1175,7 @@
           if (!need("#rx-en", "Give the event a name.")) return null;
           if (!D.start) { alert("Choose the dates."); $("#rx-dbtn").focus(); return null; }
           const days = daysOf(D.start, D.end || D.start);
-          if ($("#rx-lcomp")) { alert("Add or cancel the link you're editing first."); window.rnxReveal?.($("#rx-lcomp")); return null; }
+          if ($("#rx-lcomp")) { alert("Save or cancel the open link first."); window.rnxReveal?.($("#rx-lcomp")); return null; }
           if ($("#rx-comp")) { alert("Add or cancel the time you're editing in the schedule first."); $("#rx-comp").scrollIntoView({ block: "nearest" }); return null; }
           const times = S.filter(x => days.includes(x.day));
           if (times.length && !loc) { alert("Add the location, so the times are in the right local time."); $("#rx-eq")?.focus(); return null; }
@@ -1214,9 +1223,8 @@
     const host = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return u; } };
     const bad = el => { el.classList.remove("rx-shake"); void el.offsetWidth; el.classList.add("rx-shake"); el.focus(); };
     const r = await sheet(nm, `
-      <div class="rx-help" style="margin:0">Only on your page: other drivers in this race don't see your changes. Official times stay automated.</div>
       <div><label class="rx-f">Schedule</label><div id="rx-cuS"></div></div>
-      <div><label class="rx-f">Your links</label><div id="rx-cuL"></div></div>`,
+      <div><label class="rx-f">Links</label><div id="rx-cuL"></div></div>`,
       { ok: "Save", label: "Customize race",
         after() {
           function drawS() {
@@ -1224,21 +1232,20 @@
               ...S.map((x, i) => ({ i, ...x }))].sort((a, b) => (a.day + a.start).localeCompare(b.day + b.start));
             const ds = [...new Set([...days, ...rows.map(x => x.day)])].sort();
             let h = ds.filter(d => rows.some(x => x.day === d)).map(d => `<div class="rx-sday"><div class="rx-sday-h"><b>${dayLbl(d)}</b></div>${rows.filter(x => x.day === d && !(x.i !== undefined && x.i === comp)).map(x => x.o
-              ? `<div class="rx-srow2 rx-cu-off${HID.has(x.o.id) ? " is-hid" : ""}"><span class="tm">${esc(x.start)}<small>– ${esc(x.end)}</small></span><span class="lb">${esc(x.label)}<small>${HID.has(x.o.id) ? "Hidden from your page" : "Official"}</small></span><button type="button" class="rx-cu-eye" data-h="${x.o.id}" aria-pressed="${HID.has(x.o.id)}" aria-label="${HID.has(x.o.id) ? "Show" : "Hide"} ${esc(x.label)}" title="${HID.has(x.o.id) ? "Show on your page" : "Hide from your page"}">${HID.has(x.o.id) ? EYE_OFF : EYE}</button></div>`
+              ? `<div class="rx-srow2 rx-cu-off${HID.has(x.o.id) ? " is-hid" : ""}"><span class="tm">${esc(x.start)}<small>– ${esc(x.end)}</small></span><span class="lb">${esc(x.label)}<small>${HID.has(x.o.id) ? "Hidden" : "Official"}</small></span><button type="button" class="rx-cu-eye" data-h="${x.o.id}" aria-pressed="${HID.has(x.o.id)}" aria-label="${HID.has(x.o.id) ? "Show" : "Hide"} ${esc(x.label)}" title="${HID.has(x.o.id) ? "Show" : "Hide"}">${HID.has(x.o.id) ? EYE_OFF : EYE}</button></div>`
               : `<button type="button" class="rx-srow2" data-e="${x.i}"><span class="tm">${esc(x.start)}<small>– ${esc(x.end)}</small></span><span class="lb">${esc(x.label)}<small>Yours</small></span>${CHEV}</button>`).join("")}</div>`).join("");
-            if (!rows.length) h += `<div class="rx-help">No official times yet. They appear here by themselves when the championship publishes them.</div>`;
+            if (!rows.length) h += `<div class="rx-help">No official times yet.</div>`;
             if (comp !== null) {
               const x = comp >= 0 ? S[comp] : { day: days[0], start: "10:00", end: "11:00", label: "" };
-              h += `<div class="rx-comp" id="rx-comp"><b class="rx-comp-t">${comp >= 0 ? "Change your time" : "Add your own time"}</b>
+              h += `<div class="rx-comp" id="rx-comp"><b class="rx-comp-t">${comp >= 0 ? "Edit" : "Add your own"}</b>
                 ${days.length > 1 ? `<div class="rx-chips" role="radiogroup" aria-label="Day">${days.map(d => `<button type="button" role="radio" data-day="${d}" aria-checked="${d === x.day}">${dayLbl(d).replace(/ \w+$/, "")}<small>${MONTHS[+d.slice(5, 7) - 1]}</small></button>`).join("")}</div>` : ""}
                 <label class="rx-cl">What<input id="rx-cw" value="${esc(x.label)}" placeholder="e.g. Autograph session" maxlength="60" autocomplete="off" enterkeyhint="done" data-form-type="other" data-1p-ignore></label>
-                <div class="rx-c2"><label class="rx-cl">Starts<select id="rx-cs">${opts(x.start, "Choose")}</select></label><label class="rx-cl">Ends<select id="rx-ce">${opts(x.end, "Choose")}</select></label></div>
+                <div class="rx-c2"><label class="rx-cl">Starts <small class="rx-lt">local</small><select id="rx-cs">${opts(x.start, "Choose")}</select></label><label class="rx-cl">Ends<select id="rx-ce">${opts(x.end, "Choose")}</select></label></div>
                 <div class="rx-comp-f">${comp >= 0 ? `<button type="button" class="rx-link bad" id="rx-crm">Remove</button>` : ""}<span style="flex:1"></span><button type="button" class="rx-b" id="rx-ccx">Cancel</button><button type="button" class="rx-b pri" id="rx-cok">${comp >= 0 ? "Save time" : "Add time"}</button></div></div>`;
-            } else h += `<button type="button" class="rx-b rx-add-s" id="rx-son">${PLUS.replace("<svg", '<svg width="16" height="16"')} Add your own time</button>`;
-            h += `<div class="rx-help">Local time at the circuit. Autograph session, team presentation, pit walk… Fans see them with the official times.</div>`;
-            h += rep ? `<div class="rx-comp" id="rx-rep"><b class="rx-comp-t">Report a wrong time</b><label class="rx-cl">What's wrong?<textarea id="rx-rept" maxlength="500" rows="3" placeholder="e.g. Qualifying is at 15:10, not 14:10"></textarea></label>
+            } else h += `<button type="button" class="rx-b rx-add-s" id="rx-son">${PLUS.replace("<svg", '<svg width="16" height="16"')} Add your own</button>`;
+            h += rep ? `<div class="rx-comp" id="rx-rep"><b class="rx-comp-t">Report a wrong time</b><label class="rx-cl">What's wrong?<textarea id="rx-rept" maxlength="500" rows="2" placeholder="e.g. Qualifying is at 15:10, not 14:10"></textarea></label>
                 <div class="rx-comp-f"><span style="flex:1"></span><button type="button" class="rx-b" id="rx-repx">Cancel</button><button type="button" class="rx-b pri" id="rx-repok">Send</button></div></div>`
-              : OFF.length ? `<button type="button" class="rx-link" id="rx-repon" style="margin-top:2px">Report a wrong official time</button>` : "";
+              : OFF.length ? `<button type="button" class="rx-rep" id="rx-repon">Report a wrong time</button>` : "";
             $("#rx-cuS").innerHTML = h;
             $$("#rx-cuS [data-h]").forEach(b => b.onclick = () => { const id = b.dataset.h; HID.has(id) ? HID.delete(id) : HID.add(id); drawS(); });
             $$("#rx-cuS [data-e]").forEach(b => b.onclick = () => { comp = +b.dataset.e; drawS(); window.rnxReveal?.($("#rx-comp")); });
@@ -1249,7 +1256,7 @@
               $("#rx-repok").onclick = async () => {
                 const t = $("#rx-rept").value.trim(); if (t.length < 2) return bad($("#rx-rept"));
                 $("#rx-repok").disabled = true; $("#rx-repok").textContent = "Sending…";
-                try { await ins("time_reports", { profile_id: R.profile.id, event_id: eid, message: t }); rep = false; drawS(); $("#rx-repon")?.replaceWith(Object.assign(document.createElement("div"), { className: "rx-help", textContent: "Thanks. We'll check it against the official timetable." })); }
+                try { await ins("time_reports", { profile_id: R.profile.id, event_id: eid, message: t }); rep = false; drawS(); $("#rx-repon")?.replaceWith(Object.assign(document.createElement("div"), { className: "rx-rep is-done", textContent: "Sent. Thanks!" })); }
                 catch (e) { $("#rx-repok").disabled = false; $("#rx-repok").textContent = "Send"; alert("Couldn't send: " + e.message); }
               };
             }
@@ -1277,7 +1284,6 @@
                 <label class="rx-cl">Link<input id="rx-lurl" type="url" value="${esc(l.url)}" inputmode="url" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="https://" enterkeyhint="done" data-form-type="other" data-1p-ignore></label>
                 <div class="rx-comp-f">${lcomp >= 0 ? `<button type="button" class="rx-link bad" id="rx-lrm">Remove</button>` : ""}<span style="flex:1"></span><button type="button" class="rx-b" id="rx-lcx">Cancel</button><button type="button" class="rx-b pri" id="rx-lok">${lcomp >= 0 ? "Save link" : "Add link"}</button></div></div>`;
             } else if (LK.length < 8) h += `<button type="button" class="rx-b rx-add-s" id="rx-lon">${PLUS.replace("<svg", '<svg width="16" height="16"')} ${LK.length ? "Add another link" : "Add a link"}</button>`;
-            h += `<div class="rx-help">Shown with Broadcast and Live timing on this race.</div>`;
             $("#rx-cuL").innerHTML = h;
             if ($("#rx-lon")) $("#rx-lon").onclick = () => { lcomp = -1; drawL(); $("#rx-lname").focus(); window.rnxReveal?.($("#rx-lcomp")); };
             $$("#rx-cuL [data-l]").forEach(b => b.onclick = () => { lcomp = +b.dataset.l; drawL(); window.rnxReveal?.($("#rx-lcomp")); });
@@ -1298,8 +1304,8 @@
           drawS(); drawL();
         },
         collect() {
-          if ($("#rx-comp")) { alert("Add or cancel the time you're editing first."); window.rnxReveal?.($("#rx-comp")); return null; }
-          if ($("#rx-lcomp")) { alert("Add or cancel the link you're editing first."); window.rnxReveal?.($("#rx-lcomp")); return null; }
+          if ($("#rx-comp")) { alert("Save or cancel the open time first."); window.rnxReveal?.($("#rx-comp")); return null; }
+          if ($("#rx-lcomp")) { alert("Save or cancel the open link first."); window.rnxReveal?.($("#rx-lcomp")); return null; }
           return { ok: true };
         } });
     if (!r) return;
@@ -1406,7 +1412,7 @@
     const custCards = () => document.querySelectorAll("#list article.ev").forEach(a => {
       if (a.querySelector(".rx-cust")) return;
       const ev = (R.events || []).find(x => "race-" + x.id === a.id); if (!champEv(ev)) return;
-      a.querySelector(".ev-name")?.appendChild(custBtn(ev));
+      const b = custBtn(ev); b.classList.add("rx-cust-c"); b.title = "Customize"; a.appendChild(b);
     });
     const custCd = () => ["cd", "cd2"].forEach(id => {
       const box = document.getElementById(id); if (!box || box.querySelector(".rx-cust")) return;
@@ -1416,6 +1422,26 @@
       const b = custBtn(ev); b.classList.add("rx-cust-cd"); box.appendChild(b);
     });
     custCards(); custCd();
+    // Schedule popup: a small "Report a wrong time" at the bottom (only when official times exist)
+    async function reportTime(ev) {
+      const nm = typeof ev.name === "object" ? (ev.name.en || "") : (ev.name || "");
+      const r = await sheet("Report a wrong time", `<label class="rx-f" for="rx-rept2">What's wrong?</label><textarea id="rx-rept2" maxlength="500" rows="3" placeholder="e.g. Qualifying is at 15:10, not 14:10"></textarea>`,
+        { ok: "Send", label: nm, after() { setTimeout(() => $("#rx-rept2")?.focus(), 80); },
+          collect() { const t = $("#rx-rept2").value.trim(); if (t.length < 2) { $("#rx-rept2").focus(); return null; } return { t }; } });
+      if (!r) return;
+      busy(true);
+      try { await ins("time_reports", { profile_id: R.profile.id, event_id: ev.uuid, message: r.t }); busy(false, "Sent. Thanks!"); }
+      catch (e) { busy(false); alert("Couldn't send: " + e.message); }
+    }
+    const ttRep = () => {
+      const body = document.getElementById("tt-body"); if (!body || body.querySelector(".rx-rep")) return;
+      let i = null; try { i = ttOpenIdx; } catch (e) {}
+      if (typeof i !== "number") return;
+      const ev = (R.events || [])[i]; if (!champEv(ev) || !body.querySelector(".tt-day")) return;
+      const b = document.createElement("button"); b.type = "button"; b.className = "rx-rep rx-only"; b.textContent = "Report a wrong time";
+      b.onclick = () => reportTime(ev); body.appendChild(b);
+    };
+    { const body = document.getElementById("tt-body"); if (body) new MutationObserver(ttRep).observe(body, { childList: true }); }
     if (lst) new MutationObserver(custCards).observe(lst, { childList: true, subtree: true });
     ["cd", "cd2"].forEach(id => { const box = document.getElementById(id); if (box) new MutationObserver(custCd).observe(box, { childList: true }); });
     { const host = document.getElementById("cd")?.parentNode; if (host) new MutationObserver(custCd).observe(host, { childList: true }); }

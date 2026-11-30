@@ -1473,7 +1473,12 @@ async function tick(secret: string) {
   const [cfg] = await db(`app_settings?key=eq.auto_checks&select=value`);
   const due = await db("rpc/due_checks", { method: "POST", body: JSON.stringify({ p_limit: Math.min(6, +(cfg?.value?.per_tick) || 3) }) });
   const started = [];
+  const seen = new Set<string>();
   for (const d of due || []) {
+    // one check per race (or championship) per round: e.g. a "daily" and an "initial" check due at the same time run once
+    const k = d.event_id ? "e" + d.event_id : "s" + d.series_id;
+    if (seen.has(k)) continue;
+    seen.add(k);
     const body = d.event_id ? { action: "check_event", event_id: d.event_id, kind: d.kind } : { action: "discover", series_id: d.series_id, kind: d.kind };
     const r = await fetch(`${SB}/functions/v1/agent`, { method: "POST", headers: { Authorization: `Bearer ${SRK}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
     started.push({ ...d, status: r.status });
@@ -1602,6 +1607,15 @@ Deno.serve(async (req) => {
   const [src] = await db(`series_sources?series_id=eq.${series.id}&select=*`);
 
   const kind = body.action === "classes" ? "classes" : ["monthly", "weekly", "daily", "final", "initial"].includes(body.kind) ? body.kind : (body.action === "discover" ? "discover" : "manual");
+  // never two searches for the same race (or championship calendar) at once: a check already running is joined, never repeated.
+  // Scheduled checks also wait an hour after the last real check; a check started by hand only waits for one that's still running.
+  if (body.action === "check_event" || body.action === "discover") {
+    const f = ev ? `event_id=eq.${ev.id}` : `series_id=eq.${series.id}&event_id=is.null&kind=in.(discover,monthly,weekly,daily,initial,final,manual)`;
+    const scheduled = ["monthly", "weekly", "daily", "final", "initial"].includes(body.kind);
+    const since = new Date(Date.now() - (scheduled ? 60 : 15) * 60000).toISOString();
+    const [dup] = await db(`check_runs?${f}&ran_at=gte.${since}&result=not.in.(error,skipped_unchanged)&select=id,result&order=ran_at.desc&limit=1`).catch(() => [null]) || [];
+    if (dup && (dup.result === "running" || scheduled)) return json({ run_id: dup.id, skipped: "already being checked" });
+  }
   const [run] = await ins("check_runs", { series_id: series.id, event_id: ev?.id || null, kind, result: "running", pages: [] });
   const job = (async () => {
     try {

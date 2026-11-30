@@ -1562,9 +1562,9 @@
     try { localStorage.removeItem("rnx_tour"); } catch (e) {}
     const steps = [
       { el: ".rx-edit-b", t: "Your profile", d: "Your photo, name, logo and social links. Tap Edit profile any time to change them." },
-      { el: "#rx-share", t: "Share your page", d: "Your page link. Copy it and share with everyone." },
+      { el: "#rx-share", t: "Share your page", d: "Your page link. Copy it in one tap for your bio, or to share." },
       { el: "#rx-season", t: "Your season", d: "The championships you race in, with your car and race number. Races, schedules, broadcast and live timing are automated." },
-      { el: "#rx-events", t: "Custom events", d: "Add your fully personalised events: dates, schedule, links and more." },
+      { el: "#rx-events", t: "Custom events", d: "Add your fully personalized events: dates, schedules, links and more." },
       { el: "#rx-partners", t: "Your partners", d: "Add your partners' logos." },
       { el: ".rx-mode", t: "See it as a fan", d: "Switch to Fan view to check your page exactly as fans see it, then come back to editing." },
     ].filter(x => document.querySelector(x.el));

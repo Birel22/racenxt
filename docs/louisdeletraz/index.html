@@ -530,23 +530,51 @@
 .ff-none{text-align:center;color:var(--muted);padding:40px 16px;font-size:15px}
 @media (prefers-reduced-motion:reduce){.ff-search{animation:none}}
   /* controls above the photo, not on it */
-  .topbar{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-height:40px;margin:0 0 10px}
-  .topbar .page-share,.topbar .lang{position:static;top:auto;right:auto}
-  .topbar .page-share{width:38px;height:38px}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;margin:0 0 10px}
+  .topbar .rx-top{margin-left:auto}
+  /* language: globe button + small menu */
+  .lang-m{position:relative}
+  .lang-b{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 12px 0 11px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:#e9e9e6;font:700 13px 'Barlow Condensed',sans-serif;letter-spacing:.12em;cursor:pointer;transition:background .15s,border-color .15s}
+  .lang-b:hover,.lang-b[aria-expanded="true"]{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.24)}
+  .lang-b:focus-visible{outline:2px solid var(--lm);outline-offset:2px}
+  .lang-b > svg:first-child{width:17px;height:17px;flex:none;opacity:.9}
+  .lang-b .lang-cv{width:13px;height:13px;flex:none;opacity:.55;transition:transform .2s}
+  .lang-b[aria-expanded="true"] .lang-cv{transform:rotate(180deg)}
+  .lang-m .lang{position:absolute;top:calc(100% + 8px);left:0;right:auto;z-index:60;display:grid;gap:2px;min-width:184px;padding:6px;border-radius:16px;border:1px solid #2c2f37;background:rgba(22,24,29,.96);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 18px 44px rgba(0,0,0,.5);transform-origin:top left;animation:langIn .16s cubic-bezier(.2,.85,.25,1)}
+  .lang-m .lang[hidden]{display:none}
+  @keyframes langIn{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){.lang-m .lang{animation:none}}
+  .lang-m .lang button{display:flex;align-items:center;gap:11px;height:42px;padding:0 12px;border:0;border-radius:11px;background:none;color:#e9e9e6;font:500 15px 'Barlow',sans-serif;letter-spacing:0;text-align:left;cursor:pointer}
+  .lang-m .lang button:hover{background:rgba(255,255,255,.06)}
+  .lang-m .lang button[aria-pressed="true"]{background:rgba(255,255,255,.06);color:#fff;font-weight:600}
+  .lang-m .lang .lang-fl{font-size:19px;line-height:1}
+  .lang-m .lang .lang-ck{width:16px;height:16px;margin-left:auto;color:var(--lm);opacity:0}
+  .lang-m .lang button[aria-pressed="true"] .lang-ck{opacity:1}
+  /* phones: a tighter Next event card */
+  @media (max-width:620px){
+    .countdown{padding:12px 13px;gap:10px}
+    .cd-label small{font-size:11px}
+    .cd-label b{font-size:20px}
+    .cd-label span{font-size:13px}
+    .cd-right{gap:8px}
+    .cd-units{gap:6px}
+    .cd-units div{padding:5px 4px}
+    .cd-units b{font-size:19px}
+    .cd-units small{font-size:9.5px}
+    .cd-btns{gap:6px}
+    .watch{padding:7px 10px;font-size:13px}
+  }
 </style>
-<script src="config.js?v=20261130-190640"></script>
-<script src="rnx-social.js?v=20261130-190640"></script>
-<script src="rnx-ui.js?v=20261130-190640"></script>
-<script src="rnx-edit.js?v=20261130-190640"></script>
-<script src="rnx-data.js?v=20261130-190640"></script>
+<script src="config.js?v=20261130-191350"></script>
+<script src="rnx-social.js?v=20261130-191350"></script>
+<script src="rnx-ui.js?v=20261130-191350"></script>
+<script src="rnx-edit.js?v=20261130-191350"></script>
+<script src="rnx-data.js?v=20261130-191350"></script>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <div class="topbar"><button type="button" class="page-share" id="page-share" data-i18n-aria="sharePage" aria-label="Share this page"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M8 7.5l4-4 4 4"/><path d="M6 11.5v7a1.5 1.5 0 0 0 1.5 1.5h9a1.5 1.5 0 0 0 1.5-1.5v-7"/></g></svg></button><div class="lang" role="group" aria-label="Language / Langue">
-        <button data-lang="en" aria-pressed="true">EN</button>
-        <button data-lang="fr" aria-pressed="false">FR</button>
-      </div></div>
+    <div class="topbar"><div class="lang-m"><button type="button" class="lang-b" id="lang-b" aria-haspopup="menu" aria-expanded="false" aria-controls="lang-menu" aria-label="Language / Langue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z"/></svg><span id="lang-cur">EN</span><svg class="lang-cv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="lang" id="lang-menu" role="menu" aria-label="Language / Langue" hidden><button type="button" role="menuitemradio" data-lang="en" aria-pressed="true"><span class="lang-fl" aria-hidden="true">🇬🇧</span>English<svg class="lang-ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button><button type="button" role="menuitemradio" data-lang="fr" aria-pressed="false"><span class="lang-fl" aria-hidden="true">🇫🇷</span>Français<svg class="lang-ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></div></div></div>
     <div class="hero">
       <img class="photo" id="rnx-photo" src="" alt="" data-i18n-alt="photoAlt">
       <img class="logo" id="rnx-logo" src="" alt="" hidden>
@@ -1139,7 +1167,7 @@ pageCue();
   var ua=navigator.userAgent, ios=/iPhone|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
   var standalone=window.navigator.standalone||matchMedia("(display-mode: standalone)").matches;
   // iPhone Safari's floating address bar covers the bottom of the page; elsewhere just keep a small gap
-  var reserve=ios&&!standalone?92:20, lastW=0, H=0;
+  var reserve=ios&&!standalone?-6:16, lastW=0, H=0;
   function fit(force){
     if(innerWidth>620){ hero.style.removeProperty("min-height"); lastW=innerWidth; return; }
     if(!force&&innerWidth===lastW) return;              // ignore the bar showing/hiding while scrolling
@@ -1155,6 +1183,19 @@ pageCue();
   addEventListener("resize",function(){ if(innerWidth!==lastW){ H=0; fit(true); } });
   addEventListener("orientationchange",function(){ H=0; setTimeout(function(){fit(true)},250); });
   addEventListener("load",soon); soon();
+})();
+</script>
+<script>
+/* language menu */
+(function(){
+  var b=document.getElementById("lang-b"), m=document.getElementById("lang-menu"), cur=document.getElementById("lang-cur"); if(!b||!m) return;
+  function sync(){ cur.textContent=(document.documentElement.lang||"en").slice(0,2).toUpperCase(); }
+  function open(on){ m.hidden=!on; b.setAttribute("aria-expanded",String(on)); if(on){ var s=m.querySelector('[aria-pressed="true"]')||m.querySelector("button"); s&&s.focus(); } }
+  b.addEventListener("click",function(e){ e.stopPropagation(); open(m.hidden); });
+  m.querySelectorAll("button").forEach(function(x){ x.addEventListener("click",function(){ open(false); b.focus(); setTimeout(sync,0); }); });
+  document.addEventListener("click",function(e){ if(!m.hidden&&!e.target.closest(".lang-m")) open(false); });
+  document.addEventListener("keydown",function(e){ if(m.hidden) return; if(e.key==="Escape"){ open(false); b.focus(); } else if(e.key==="ArrowDown"||e.key==="ArrowUp"){ e.preventDefault(); var l=[].slice.call(m.querySelectorAll("button")), i=l.indexOf(document.activeElement); l[(i+(e.key==="ArrowDown"?1:l.length-1))%l.length].focus(); } });
+  new MutationObserver(sync).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]}); sync();
 })();
 </script>
 </body>

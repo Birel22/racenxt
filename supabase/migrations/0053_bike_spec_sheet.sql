@@ -1,0 +1,2 @@
+-- Bikes (decided 30 Nov 2026): see the version applied to the project (same content).
+-- top_speed_kmh / top_speed text, power_approx ("≈ 300 hp"), bike-aware spec text and required figures.

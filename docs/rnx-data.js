@@ -7,7 +7,7 @@
   // Car specs: the fixed list from the admin library (old free-form lists still work)
   const DRIVE = { awd: "All-wheel drive (AWD)", rwd: "Rear-wheel drive (RWD)", fwd: "Front-wheel drive (FWD)" };
   const carSpecs = v => {
-    const list = [["Engine", v.engine], ["Hybrid system", v.hybrid], ["Power", v.power], ["Drivetrain", DRIVE[v.drivetrain] || ""], ["Gearbox", v.gearbox], ["Weight", v.weight], ["Dimensions", v.dimensions]].filter(x => x[1]);
+    const list = [["Engine", v.engine], ["Hybrid system", v.hybrid], ["Power", v.power], ["Drivetrain", DRIVE[v.drivetrain] || ""], ["Gearbox", v.gearbox], ["Weight", v.weight], ["Top speed", v.top_speed], ["Dimensions", v.dimensions]].filter(x => x[1]);
     return list.length ? list : (v.specs || []).map(x => [x.label, x.value]);
   };
   const get = p => fetch(C.url + "/rest/v1/" + p, { headers: H }).then(r => { if (!r.ok) throw new Error(r.status + " " + p); return r.json(); });

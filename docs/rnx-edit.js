@@ -141,6 +141,14 @@
   .rx-edit-b.rx-corner:hover{background:rgba(255,90,31,.28);border-color:#FF5A1F}
   @media (max-width:620px){.rx-edit-b.rx-corner{right:12px;bottom:12px;width:40px;height:40px}}
   .rx-edit-b.rx-alone{margin:0 0 10px}
+  .rx-menu .rx-mlb .rx-mlcur{margin-left:auto;color:#8e919b;font-size:14px}
+  .rx-mlist{display:grid;gap:2px;margin:2px 0 4px 30px}
+  .rx-mlist[hidden]{display:none}
+  .rx-menu .rx-mlist button{padding:9px 10px;gap:10px}
+  .rx-mlist .rx-fl{font-size:18px;line-height:1}
+  .rx-mlist .rx-ck{margin-left:auto;width:16px;height:16px}
+  .rx-mlist [aria-checked="true"]{background:#202228;font-weight:600}
+  .rx-mlist [aria-checked="true"] .rx-ck::after{content:"";display:block;width:5px;height:10px;margin:1px 0 0 5px;border:solid #FF7A45;border-width:0 2px 2px 0;transform:rotate(45deg)}
   .rx-mlang{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 10px}
   .rx-mlang span{display:flex;align-items:center;gap:12px;color:#f4f4f2}
   .rx-mlang svg{width:18px;height:18px;color:#a9abb2;flex:none}
@@ -1548,11 +1556,12 @@
         <button role="menuitem" data-a="season">${FLAG}Your season</button>
         <button role="menuitem" data-a="events">${CAL}Custom events</button>
         <button role="menuitem" data-a="partners">${STAR}Partners</button>
-        <button role="menuitem" data-a="preview">${EYE}Preview as a fan</button>
         <button role="menuitem" data-a="open">${GLOBE}Open my fan page</button>
         <button role="menuitem" data-a="copy">${LINK}Copy page link</button>
         ${BILL_ON ? `<button role="menuitem" data-a="billing">${STAR}Subscription</button>` : ""}
-        ${document.querySelector(".lang [data-lang]") ? `<div class="rx-mlang"><span>${GLOBE}Page language</span><span class="rx-lseg" role="group" aria-label="Page language">${[...document.querySelectorAll(".lang [data-lang]")].map(l => `<button type="button" data-lang="${l.dataset.lang}" aria-pressed="${l.getAttribute("aria-pressed")}">${esc(l.dataset.lang.toUpperCase())}</button>`).join("")}</span></div>` : ""}
+        ${document.querySelector(".lang [data-lang]") ? (() => { const LN = { en: ["🇬🇧", "English"], fr: ["🇫🇷", "Français"] }, ls = [...document.querySelectorAll(".lang [data-lang]")], cur = ls.find(l => l.getAttribute("aria-pressed") === "true") || ls[0];
+          return `<button role="menuitem" data-a="lang" aria-expanded="false" class="rx-mlb">${GLOBE}Language<span class="rx-mlcur">${esc((LN[cur.dataset.lang] || [""])[1] || cur.dataset.lang.toUpperCase())}</span></button>
+          <div class="rx-mlist" hidden>${ls.map(l => { const [f, n] = LN[l.dataset.lang] || ["", l.dataset.lang.toUpperCase()]; return `<button type="button" role="menuitemradio" data-lang="${l.dataset.lang}" aria-checked="${l === cur}"><span class="rx-fl" aria-hidden="true">${f}</span>${esc(n)}<i class="rx-ck" aria-hidden="true"></i></button>`; }).join("")}</div>`; })() : ""}
         <hr>${others.length ? `<div class="rx-menu-l">Your other pages</div>${others.map(x => `<button role="menuitem" data-slug="${esc(x.profiles.slug)}" data-id="${x.profiles.id}">${USER}${esc(x.profiles.display_name)}</button>`).join("")}` : ""}
         <button role="menuitem" data-a="new">${PLUS}Create another page</button>
         <hr><button role="menuitem" data-a="pw">${KEY}Security</button>
@@ -1562,7 +1571,8 @@
       m.querySelector("button")?.focus();
       m.onclick = async e2 => {
         const b = e2.target.closest("button"); if (!b) return;
-        if (b.dataset.lang) { document.querySelector(`.lang [data-lang="${b.dataset.lang}"]`)?.click(); m.querySelectorAll("[data-lang]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); return; }
+        if (b.dataset.a === "lang") { const l = m.querySelector(".rx-mlist"), on = l.hidden; l.hidden = !on; b.setAttribute("aria-expanded", String(on)); if (on) (l.querySelector('[aria-checked="true"]') || l.querySelector("button"))?.focus(); return; }
+        if (b.dataset.lang) { document.querySelector(`.lang [data-lang="${b.dataset.lang}"]`)?.click(); m.querySelectorAll("[data-lang]").forEach(x => x.setAttribute("aria-checked", String(x === b))); m.querySelector(".rx-mlcur").textContent = b.textContent.trim(); m.querySelector(".rx-mlist").hidden = true; m.querySelector(".rx-mlb").setAttribute("aria-expanded", "false"); return; }
         closeMenu();
         if (b.dataset.slug) { localStorage.setItem("rnx_profile", b.dataset.id); location.href = editUrl(b.dataset.slug); return; }
         const a = b.dataset.a;

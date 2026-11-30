@@ -581,6 +581,7 @@
     if (new URLSearchParams(location.search).get("billing") === "done") return true;   // just paid: Stripe's notice may still be on its way
     const b = await billingRow();
     if (b && LIVE_SUB.includes(b.status)) return true;
+    if (await api("rpc/page_active", { method: "POST", body: JSON.stringify({ p: R.profile.id }) }).catch(() => false) === true && R.profile.billing_exempt) return true;   // exempt page
     window.rnxThumbBtn && window.rnxThumbBtn("", "rx-gate-css", "");   // shared sheet styles
     const TICK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#FF5A1F" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
     const ov = document.createElement("div"); ov.className = "rxe"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "Subscribe");

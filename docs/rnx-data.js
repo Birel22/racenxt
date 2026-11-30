@@ -110,6 +110,12 @@
     try {
       const [prof] = await get(`profiles?slug=eq.${encodeURIComponent(slug)}&select=*`);
       if (!prof) { message("Page not found", "This Race Hub doesn’t exist."); return null; }
+      // no subscription yet: fans see a short notice; the athlete and their team still open the page (the editor asks them to subscribe)
+      const active = await fetch(C.url + "/rest/v1/rpc/page_active", { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ p: prof.id }) }).then(r => r.ok ? r.json() : true).catch(() => true);
+      if (active === false) {
+        const mine = sess ? await get(`profile_members?profile_id=eq.${prof.id}&select=role`).catch(() => []) : [];
+        if (!mine.length) { message("This page isn’t active yet", `${String(prof.display_name || "This athlete").replace(/[&<>"']/g, "")}’s Race Hub will be online soon.`); return null; }
+      }
       if (!prof.published) {
         // only members get here (RLS): show a small preview banner
         const b = document.createElement("div"); b.id = "rnx-preview";

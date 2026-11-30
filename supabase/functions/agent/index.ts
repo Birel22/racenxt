@@ -370,7 +370,11 @@ const rootHost = (u: unknown) => { try { const h = new URL(String(u)).hostname.r
 const officialHosts = (series: any, src: any) => new Set([series?.website_url, src?.tt_url, ...((src?.urls || []).map((u: any) => u.url))].map(rootHost).filter(Boolean));
 // what a timetable source is, shown on the review card: an official timetable is trusted, a news article or another site is not
 function sourceInfo(out: any, series: any, src: any) {
-  const kind = out?.source_kind === "article" ? "article" : out?.source_kind === "timetable" ? "timetable" : (/\.pdf(\?|$)/i.test(out?.source_url || "") ? "timetable" : "article");
+  // a news page is an article whatever the AI says; a PDF or a race's event page (with its schedule) is a timetable
+  const url = String(out?.source_url || "");
+  const pdf = /\.pdf(\?|$)/i.test(url);
+  const news = !pdf && /\/(news|article|articles|actualites?|actus?|noticias|notizie|nachrichten|press|press-releases?|communiques?|blog|stories|story)(\/|$|-)/i.test(url);
+  const kind = news ? "article" : pdf ? "timetable" : out?.source_kind === "article" ? "article" : "timetable";
   const official = officialHosts(series, src).has(rootHost(out?.source_url));
   const publisher = String(out?.publisher || "").toLowerCase();
   const officialBody = official || ["championship", "organiser", "circuit", "timing_provider"].includes(publisher);
@@ -1106,14 +1110,22 @@ async function checkEvent(ev: any, series: any, src: any, runId: string, kind = 
   const nl = (t: unknown) => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
   const rules = (list: any[], o: any) => {
     const info = sourceInfo(o, series, src);
-    let l = list.map((x: any) => { const c = curBy.get(k1(x)); return c && x.end_estimated ? { ...x, duration_min: c.duration_min, end_estimated: false } : x; });
-    let note = "";
-    if (current.length && !(info.trusted && o.complete !== false)) {
+    // never drop what we know: a session at the same time keeps its class when the new version doesn't give one
+    const t16 = (x: any) => String(x.local_start).replace("T", " ").slice(0, 16);
+    const byTime = new Map<string, any[]>();
+    for (const c of current) byTime.set(t16(c), [...(byTime.get(t16(c)) || []), c]);
+    let l = list.map((x: any) => { if (!withCls || x.category) return x; const at = byTime.get(t16(x)) || []; return at.length === 1 && at[0].category ? { ...x, category: at[0].category } : x; });
+    l = l.map((x: any) => { const c = curBy.get(k1(x)); return c && x.end_estimated ? { ...x, duration_min: c.duration_min, end_estimated: false } : x; });
+    // classes still missing where we know them: this version has less information, so it can't replace ours
+    const lost = withCls && l.some((x: any) => !x.category && (byTime.get(t16(x)) || []).some((c: any) => c.category));
+    let note = lost ? " (this version doesn't give the classes of some sessions: yours are kept)" : "";
+    if (current.length && (lost || !(info.trusted && o.complete !== false))) {
       const newKeys = new Set(l.map(k1));
       // sessions we have that this source no longer shows at their time: a new time for one of them may be a move
       const free = current.filter((c: any) => !newKeys.has(k1(c)));
       const moved = new Map<any, any>(), adds: any[] = [];
-      for (const x of l.filter((x: any) => !curBy.has(k1(x)))) {
+      // a session at a time we already have (only its class missing) is not new
+      for (const x of l.filter((x: any) => !curBy.has(k1(x)) && !(withCls && !x.category && byTime.has(t16(x))))) {
         const same = free.filter((c: any) => !moved.has(c) && (c.type || "other") === (x.type || "other") && (!withCls || (c.category || "") === (x.category || "")));
         const named = same.filter((c: any) => nl(c.label) && (nl(c.label) === nl(x.label) || nl(c.label).includes(nl(x.label)) || nl(x.label).includes(nl(c.label))));
         const c = named.length === 1 ? named[0] : same.length === 1 ? same[0] : null;
@@ -1130,7 +1142,7 @@ async function checkEvent(ev: any, series: any, src: any, runId: string, kind = 
       const nMoved = canMove ? moved.size : 0;
       l = nMoved || adds.length ? [...kept, ...adds].sort((a: any, b: any) => String(a.local_start).localeCompare(String(b.local_start))) : [];
       const what = [nMoved && `moves ${nMoved} session${nMoved > 1 ? "s" : ""}`, adds.length && `adds ${adds.length} session${adds.length > 1 ? "s" : ""}`].filter(Boolean).join(" and ");
-      note = what ? ` (${what} only: ${canMove ? "an official source that isn't the complete timetable can't remove or merge sessions" : `a ${info.label.toLowerCase()} can only add sessions you don't have`})` : "";
+      note = (what ? ` (${what} only: ${canMove ? "an official source that isn't the complete timetable can't remove or merge sessions" : `a ${info.label.toLowerCase()} can only add sessions you don't have`})` : "") + note;
     } else if (current.length && l.length < current.length) note = ` (the official timetable has ${current.length - l.length} session${current.length - l.length > 1 ? "s" : ""} fewer than now)`;
     return { list: l, note, info };
   };

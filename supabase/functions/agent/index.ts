@@ -363,6 +363,32 @@ async function fingerprint(urls: string[]) {
   }
   return out;
 }
+// ---------- where a finding comes from, and what was rejected before ----------
+// a site's main domain (motogp.com for www.motogp.com/es/news/…)
+const rootHost = (u: unknown) => { try { const h = new URL(String(u)).hostname.replace(/^www\./, "").toLowerCase(); const p = h.split("."); return p.length > 2 && p[p.length - 2].length <= 3 ? p.slice(-3).join(".") : p.slice(-2).join("."); } catch (_) { return ""; } };
+// the championship's own sites: its website and the official pages we know for it
+const officialHosts = (series: any, src: any) => new Set([series?.website_url, src?.tt_url, ...((src?.urls || []).map((u: any) => u.url))].map(rootHost).filter(Boolean));
+// what a timetable source is, shown on the review card: an official timetable is trusted, a news article or another site is not
+function sourceInfo(out: any, series: any, src: any) {
+  const kind = out?.source_kind === "article" ? "article" : out?.source_kind === "timetable" ? "timetable" : (/\.pdf(\?|$)/i.test(out?.source_url || "") ? "timetable" : "article");
+  const official = officialHosts(series, src).has(rootHost(out?.source_url));
+  const publisher = String(out?.publisher || "").toLowerCase();
+  const officialBody = official || ["championship", "organiser", "circuit", "timing_provider"].includes(publisher);
+  const trusted = kind === "timetable" && officialBody;
+  const label = trusted ? (official || publisher === "championship" ? "Official timetable" : `Official timetable (${publisher.replace("_", " ")})`)
+    : kind === "article" && officialBody ? "Official site · news article" : kind === "article" ? "News article · other site" : "Timetable · other site";
+  return { kind, official: officialBody, publisher: publisher || null, trusted, label };
+}
+// proposals already made (rejected, or still waiting) for this race or championship: never propose the same thing twice
+async function earlier(kind: string, filter: string) {
+  return await db(`proposals?${filter}&kind=eq.${kind}&status=in.(rejected,pending)&select=status,payload&order=created_at.desc&limit=30`).catch(() => []) || [];
+}
+// a found link, checked on the page itself: it must really be what we say it is (quote kept as evidence)
+async function linkCheck(url: string, what: string) {
+  const c: any = await checkSource(url, [what], [STRONG]);
+  return { ok: !!(c && c.readable && c.found), quote: c?.items?.[0]?.quote || null, usage: c?.usage || null };
+}
+
 // For scheduled checks: if the pages read last time are identical now (and that AI check is recent enough), skip the AI.
 async function unchanged(filter: string, maxAgeDays: number) {
   const [last] = await db(`check_runs?${filter}&result=in.(proposal,no_change)&select=ran_at,pages&order=ran_at.desc&limit=1`);
@@ -430,7 +456,7 @@ ${(src?.urls || []).length ? `Official pages we know: ${(src.urls || []).map((u:
 Dates: ${ev.start_date} to ${ev.end_date}
 Circuit: ${[v.name, v.city, v.country].filter(Boolean).join(", ")} (local time zone ${v.timezone || "unknown"})
 Today: ${new Date().toISOString().slice(0, 10)}
-${src?.agent_instructions ? `Instructions from the Racenxt team:\n${src.agent_instructions}\n` : ""}${src?.tt_url ? `Last time, this championship's timetable was found here: ${src.tt_url} (look at the same place for this race first).\n` : ""}${fmtText(series.weekend_format) ? `A full race weekend of this championship usually has ${fmtText(series.weekend_format)} (it can vary, e.g. sprint weekends or double headers).\n` : ""}${classLine(series)}
+${src?.agent_instructions ? `Instructions from the Racenxt team:\n${src.agent_instructions}\n` : ""}${ev._anchor ? `The official timetable approved for this race is here: ${ev._anchor}. Read it first, and the race's official page in case a newer version of the timetable is linked there. Don't use news articles for this race. Search the web only if that document is gone.\n` : src?.tt_url ? `Last time, this championship's timetable was found here: ${src.tt_url} (look at the same place for this race first).\n` : ""}${fmtText(series.weekend_format) ? `A full race weekend of this championship usually has ${fmtText(series.weekend_format)} (it can vary, e.g. sprint weekends or double headers).\n` : ""}${classLine(series)}
 Task:
 1. Find the official timetable (schedule) of this race weekend. Search strategy:
    a. Open the race's page on the championship website (and its documents / downloads section).
@@ -438,8 +464,9 @@ Task:
    c. The timetable is often a PDF on the organiser's or the circuit's website, or published with the event's supplementary regulations. Open PDFs: you can read them.
    List every on-track session of THIS championship (all its classes/categories): practice, qualifying, hyperpole, warm-up, races. Skip support series and non-track events.
 If the timetable is not published yet, set "timetable_found": false and an empty list. If only part of it is published (e.g. practice only, or sessions still TBC), give what is published and set "complete": false.
+Say what your source is. "source_kind": "timetable" for a timetable document or the timetable section of a race page (a list or table of sessions with their times), "article" for a news story or press release that gives times in its text. Always prefer a timetable to an article: an article often merges sessions (e.g. "qualifying at 10:50" for Q1 and Q2) and has no end times. "publisher": who publishes the source: "championship", "organiser", "circuit", "timing_provider", "press" or "other".
 JSON schema:
-{"timetable_found": boolean, "complete": boolean, "complete_classes": [string], "source_url": string|null, "race_page_url": string|null, "excerpt": string|null, "times_zone": "local"|"UTC"|string|null, "zone_label": string|null,
+{"timetable_found": boolean, "complete": boolean, "source_kind": "timetable"|"article"|null, "publisher": string|null, "complete_classes": [string], "source_url": string|null, "race_page_url": string|null, "excerpt": string|null, "times_zone": "local"|"UTC"|string|null, "zone_label": string|null,
  "sessions": [{"label": string, "type": "practice"|"qualifying"|"race"|"warmup"|"other", "local_start": "YYYY-MM-DD HH:MM", "local_end": "YYYY-MM-DD HH:MM"|null, "duration_min": number|null, "category": string|null}]}`;
 }
 const fmtText = (f: any) => { if (!f || typeof f !== "object") return ""; const n: Record<string, string> = { practice: "practice", qualifying: "qualifying", race: "race" }; return Object.entries(f).filter(([k, v]) => n[k] && +(v as any) > 0).map(([k, v]) => `${v} ${n[k]} session${+(v as any) > 1 ? "s" : ""}`).join(", "); };
@@ -486,19 +513,33 @@ async function checkSource(url: unknown, items: string[], models = [FAST]) {
   } catch (e) { return { url, readable: false, found: 0, total: list.length, items: [], error: String((e as Error).message || e).slice(0, 200), checked_at: new Date().toISOString() }; }
 }
 // proposes the championship links that are new or changed (never removes one)
-async function proposeLinks(series: any, out: any, runId: string, url: string) {
+const LINK_WHAT: Record<string, string> = {
+  stream_url: "The page is an official live stream or streaming service where fans watch this championship's sessions live",
+  broadcasters_url: "The page lists the TV channels or broadcasters (by country) that show this championship",
+  timing_url: "The page is a live timing service showing positions and lap times live during sessions",
+  watch_url: "The page explains how to watch this race on TV or streaming (channels, streaming services or broadcast times)" };
+async function proposeLinks(series: any, out: any, runId: string, url: string, usage?: any) {
   const pl: any = {};
   if (okUrl(out.stream_url) && !sameUrl(out.stream_url, series.stream_url)) pl.stream_url = out.stream_url;
   if (okUrl(out.broadcasters_url) && !sameUrl(out.broadcasters_url, series.broadcasters_url)) pl.broadcasters_url = out.broadcasters_url;
   if (okUrl(out.timing_url) && !sameUrl(out.timing_url, series.timing_url) && !sameUrl(out.timing_url, out.stream_url || series.stream_url)) pl.timing_url = out.timing_url;
+  // never the same link again once it's been rejected (or while it waits for review)
+  const before = await earlier("series_links", `series_id=eq.${series.id}`);
+  for (const k of Object.keys(pl)) if (before.some((p: any) => sameUrl(p.payload?.[k], pl[k]))) delete pl[k];
+  // each link checked on its own page: what it shows must match what we call it
+  const quotes: string[] = [];
+  for (const k of Object.keys(pl)) {
+    const c = await linkCheck(pl[k], LINK_WHAT[k]); if (usage && c.usage) addUsage(usage, c.usage);
+    if (!c.ok) delete pl[k]; else if (c.quote) quotes.push(`“${c.quote}”`);
+  }
   if (!Object.keys(pl).length) return false;
-  await ins("proposals", { run_id: runId, series_id: series.id, kind: "series_links", payload: pl, evidence: { url: pl.broadcasters_url || pl.stream_url || url, excerpt: `Where to watch ${series.short_name || series.name}` } });
+  await ins("proposals", { run_id: runId, series_id: series.id, kind: "series_links", payload: pl, evidence: { url: pl.broadcasters_url || pl.stream_url || pl.timing_url || url, excerpt: quotes.join(" · ") || `Where to watch ${series.short_name || series.name}` } });
   return true;
 }
 async function links(series: any, runId: string) {
   const user = linksPrompt(series);
   const { out, usage, trace } = await ask(SYS(), user, 5);
-  const found = await proposeLinks(series, out, runId, series.website_url || "");
+  const found = await proposeLinks(series, out, runId, series.website_url || "", usage);
   return { result: found ? "proposal" : "no_change", summary: found ? "Found: where to watch for the championship." : "Nothing new: where-to-watch links unchanged.", usage, pages: [], trace: { ...trace, answer: out } };
 }
 
@@ -620,7 +661,7 @@ async function discover(series: any, src: any, runId: string, kind = "discover")
     try {
       const w = await ask(SYS(), linksPrompt({ ...series, website_url: site }), 5);
       addUsage(usage, w.usage); addTrace(trace, w.trace);
-      if (await proposeLinks(series, w.out, runId, site || "")) props.push("where to watch");
+      if (await proposeLinks(series, w.out, runId, site || "", usage)) props.push("where to watch");
     } catch (_) { /* where to watch next time */ }
   }
   // agent 5, checker: every date about to be proposed is looked up again on the calendar page, with the exact words
@@ -1039,24 +1080,46 @@ async function computeSchedule(ev: any, series: any, src: any, current: any[], m
   return { out, usage, trace, sessions, zoneNote, zoneFix, raceWeek };
 }
 async function checkEvent(ev: any, series: any, src: any, runId: string, kind = "manual") {
+  // the official timetable you approved for this race: the agent sticks to it (no news articles, no new web search while it's there)
+  const [ap] = await db(`proposals?event_id=eq.${ev.id}&kind=eq.timetable&status=eq.approved&select=evidence&order=reviewed_at.desc.nullslast&limit=1`).catch(() => [null]) || [];
+  const apUrl = ap?.evidence?.url;
+  const anchor = okUrl(apUrl) && (ap.evidence.source ? ap.evidence.source.trusted : officialHosts(series, src).has(rootHost(apUrl))) ? apUrl : null;
   if (kind === "daily" || kind === "weekly") {
-    // skip the AI while the pages stay the same (race week: still asked at least every other day)
-    const same = await unchanged(`event_id=eq.${ev.id}`, kind === "daily" ? 2 : 8);
+    // skip the AI while the pages stay the same. With an approved official timetable, as long as it and the race page don't change
+    // (a new version, or a new file linked from the race page, changes them); otherwise still asked at least every other day in race week
+    const same = await unchanged(`event_id=eq.${ev.id}`, anchor ? 30 : kind === "daily" ? 2 : 8);
     if (same) return { result: "skipped_unchanged", summary: SKIPPED, usage: null, pages: same };
   }
   const current = await db(`sessions?event_id=eq.${ev.id}&select=label,type,local_start,duration_min,category&order=local_start`);
-  let { out, usage, trace, sessions, zoneNote, zoneFix, raceWeek } = await computeSchedule(ev, series, src, current);
+  let { out, usage, trace, sessions, zoneNote, zoneFix, raceWeek } = await computeSchedule({ ...ev, _anchor: anchor }, series, src, current);
   const props: string[] = [];
+  const withCls = (series.classes || []).length > 1;
+  const k1 = (x: any) => String(x.local_start).replace("T", " ").slice(0, 16) + (withCls ? " " + (x.category || "") : "");
+  const key = (l: any[]) => JSON.stringify(l.map(k1).sort());
+  const curBy = new Map<string, any>(current.map((x: any) => [k1(x), x]));
+  // Never downgrade what we have. Only an official timetable that is complete may move or remove sessions;
+  // a news article, another site or a partial timetable can only ADD sessions we don't have yet.
+  // A known session length is never replaced by an estimate.
+  const rules = (list: any[], o: any) => {
+    const info = sourceInfo(o, series, src);
+    let l = list.map((x: any) => { const c = curBy.get(k1(x)); return c && x.end_estimated ? { ...x, duration_min: c.duration_min, end_estimated: false } : x; });
+    let note = "";
+    if (current.length && !(info.trusted && o.complete !== false)) {
+      const adds = l.filter((x: any) => !curBy.has(k1(x)));
+      l = adds.length ? [...current.map((c: any) => ({ ...c, local_start: String(c.local_start).replace("T", " ").slice(0, 16) })), ...adds].sort((a: any, b: any) => String(a.local_start).localeCompare(String(b.local_start))) : [];
+      note = adds.length ? ` (adds ${adds.length} session${adds.length > 1 ? "s" : ""} only: a ${info.trusted ? "partial timetable" : info.label.toLowerCase()} can't change or remove the sessions you already have)` : "";
+    } else if (current.length && l.length < current.length) note = ` (the official timetable has ${current.length - l.length} session${current.length - l.length > 1 ? "s" : ""} fewer than now)`;
+    return { list: l, note, info };
+  };
   if (sessions.length) {
-    // only real changes count: start times and lengths, not how the sessions are named
-    // (an estimated length never replaces a known one)
-    // with classes, a session moving to another class is a change too
-    const withCls = (series.classes || []).length > 1;
-    const key = (l: any[]) => JSON.stringify(l.map(s => String(s.local_start).replace("T", " ").slice(0, 16) + (withCls ? " " + (s.category || "") : "")).sort());
-    const lens = (l: any[]) => JSON.stringify([...l].sort((a, b) => String(a.local_start).localeCompare(String(b.local_start))).map(s => s.end_estimated ? null : s.duration_min));
-    const curLens = JSON.stringify(current.map((s: any) => s.duration_min));
-    const changedLens = current.length === sessions.length && JSON.parse(lens(sessions)).some((d: any, i: number) => d !== null && d !== JSON.parse(curLens)[i]);
-    if (key(sessions) !== key(current) || changedLens) {
+    let r = rules(sessions, out);
+    const changed = (l: any[]) => {
+      const lens = JSON.stringify([...l].sort((a, b) => String(a.local_start).localeCompare(String(b.local_start))).map(x => x.end_estimated ? null : x.duration_min));
+      const curLens = JSON.stringify(current.map((x: any) => x.duration_min));
+      const changedLens = current.length === l.length && JSON.parse(lens).some((d: any, i: number) => d !== null && d !== JSON.parse(curLens)[i]);
+      return l.length > 0 && (key(l) !== key(current) || changedLens);
+    };
+    if (changed(r.list)) {
       // agent 5, checker: the times as the page shows them (before any time-zone conversion), looked up again on the source
       const rawOf = (o: any) => (o.sessions || []).filter((x: any) => x?.label && x?.local_start).map((x: any) => `${x.label}${x.category ? ` (${x.category})` : ""}: ${x.local_start}${x.local_end ? ` to ${String(x.local_end).slice(11)}` : ""}`);
       let chk: any = await checkSource(out.source_url, rawOf(out));
@@ -1064,24 +1127,33 @@ async function checkEvent(ev: any, series: any, src: any, runId: string, kind = 
       // nothing confirmed on the source: one more search with the stronger model, and keep it if its source confirms it
       if (chk && chk.total > 0 && chk.found === 0) {
         try {
-          const r2 = await computeSchedule(ev, series, src, current, [STRONG]); addUsage(usage, r2.usage); addTrace(trace, r2.trace);
+          const r2 = await computeSchedule({ ...ev, _anchor: anchor }, series, src, current, [STRONG]); addUsage(usage, r2.usage); addTrace(trace, r2.trace);
           if (r2.sessions.length) {
             const chk2: any = await checkSource(r2.out.source_url, rawOf(r2.out), [STRONG]);
             if (chk2?.usage) { addUsage(usage, chk2.usage); delete chk2.usage; }
-            if (chk2 && chk2.found > 0) { out = r2.out; sessions = r2.sessions; zoneNote = r2.zoneNote; zoneFix = r2.zoneFix; chk = { ...chk2, retried: true }; }
+            if (chk2 && chk2.found > 0) { out = r2.out; sessions = r2.sessions; zoneNote = r2.zoneNote; zoneFix = r2.zoneFix; chk = { ...chk2, retried: true }; r = rules(sessions, out); }
             else chk = { ...chk, retried: true };
           }
         } catch (_) { /* keep the first answer */ }
       }
-      await ins("proposals", { run_id: runId, series_id: series.id, event_id: ev.id, kind: "timetable", payload: { sessions }, evidence: { url: out.source_url || series.website_url || "", excerpt: (out.excerpt || "") + (zoneFix || zoneNote) + (out.complete === false ? ` (only part of the timetable is published yet${(out.complete_classes || []).length ? `; complete: ${out.complete_classes.join(", ")}` : ""}: the search goes on)` : ""), check: chk } });
-      props.push(`timetable (${sessions.length} sessions)`);
+      // the same timetable was rejected before, or already waits for review: not again
+      const before = await earlier("timetable", `event_id=eq.${ev.id}`);
+      if (changed(r.list) && !before.some((p: any) => key(p.payload?.sessions || []) === key(r.list))) {
+        await ins("proposals", { run_id: runId, series_id: series.id, event_id: ev.id, kind: "timetable", payload: { sessions: r.list }, evidence: { url: out.source_url || series.website_url || "", source: r.info, excerpt: (out.excerpt || "") + (zoneFix || zoneNote) + r.note + (out.complete === false ? " (only part of the timetable is published yet: the search goes on)" : ""), check: chk || undefined } });
+        props.push(`timetable (${r.list.length} sessions)`);
+      }
     }
     if (await suggestClassFormat(series, sessions, runId, `${ev.name} timetable`, out.source_url)) props.push("class format (from this timetable)");
   }
-  // agent 4, where to watch this race: only in race week, when race pages get published
-  let watchUrl: string | null = null, timingUrl: string | null = null;
+  // agent 4, where to watch this race: once per race week (race pages get published then), each link checked on its page
+  let watchUrl: string | null = null, timingUrl: string | null = null, watchLooked = false;
   if (raceWeek) {
-    try { const w = await ask(SYS(), raceWatchPrompt(ev, series), 4); addUsage(usage, w.usage); addTrace(trace, w.trace); watchUrl = okUrl(w.out.watch_url) ? w.out.watch_url : null; timingUrl = okUrl(w.out.timing_url) ? w.out.timing_url : null; } catch (_) { /* next check */ }
+    const since = new Date(Date.now() - 6 * 864e5).toISOString();
+    const [looked] = await db(`check_runs?event_id=eq.${ev.id}&ran_at=gte.${since}&trace->>watch_looked=eq.true&select=id&limit=1`).catch(() => [null]) || [];
+    if (!looked) {
+      watchLooked = true;
+      try { const w = await ask(SYS(), raceWatchPrompt(ev, series), 4); addUsage(usage, w.usage); addTrace(trace, w.trace); watchUrl = okUrl(w.out.watch_url) ? w.out.watch_url : null; timingUrl = okUrl(w.out.timing_url) ? w.out.timing_url : null; } catch (_) { /* next race week */ }
+    }
   }
   if (sameUrl(watchUrl, series.stream_url) || sameUrl(watchUrl, series.broadcasters_url)) watchUrl = null;
   if (sameUrl(timingUrl, series.timing_url) || sameUrl(timingUrl, watchUrl) || sameUrl(timingUrl, series.stream_url)) timingUrl = null;
@@ -1089,11 +1161,21 @@ async function checkEvent(ev: any, series: any, src: any, runId: string, kind = 
   if (watchUrl && !sameUrl(watchUrl, ev.watch_url)) wl.watch_url = watchUrl;
   if (timingUrl && !sameUrl(timingUrl, ev.timing_url)) wl.timing_url = timingUrl;
   if (Object.keys(wl).length) {
-    await ins("proposals", { run_id: runId, series_id: series.id, event_id: ev.id, kind: "watch_link", payload: wl, evidence: { url: wl.watch_url || wl.timing_url, excerpt: [wl.watch_url && `Broadcast page for ${ev.name}`, wl.timing_url && `Live timing for ${ev.name}`].filter(Boolean).join(" · ") } });
+    const before = await earlier("watch_link", `event_id=eq.${ev.id}`);
+    for (const k of Object.keys(wl)) if (before.some((p: any) => sameUrl(p.payload?.[k], wl[k]))) delete wl[k];
+  }
+  const quotes: string[] = [];
+  for (const k of Object.keys(wl)) {
+    const c = await linkCheck(wl[k], k === "timing_url" ? LINK_WHAT.timing_url : LINK_WHAT.watch_url.replace("this race", ev.name));
+    if (c.usage) addUsage(usage, c.usage);
+    if (!c.ok) delete wl[k]; else if (c.quote) quotes.push(`“${c.quote}”`);
+  }
+  if (Object.keys(wl).length) {
+    await ins("proposals", { run_id: runId, series_id: series.id, event_id: ev.id, kind: "watch_link", payload: wl, evidence: { url: wl.watch_url || wl.timing_url, excerpt: quotes.join(" · ") || [wl.watch_url && `Broadcast page for ${ev.name}`, wl.timing_url && `Live timing for ${ev.name}`].filter(Boolean).join(" · ") } });
     props.push([wl.watch_url && "this race's broadcast page", wl.timing_url && "this race's live timing"].filter(Boolean).join(", "));
   }
   const summary = props.length ? `Found: ${props.join(", ")}.` : out.timetable_found ? "Nothing new: timetable unchanged." : "Timetable not published yet.";
-  return { result: props.length ? "proposal" : "no_change", summary, usage, pages: await fingerprint([out.source_url, out.race_page_url, ...(src?.urls || []).map((u: any) => u.url)]), trace: { ...trace, answer: out } };
+  return { result: props.length ? "proposal" : "no_change", summary, usage, pages: await fingerprint([anchor || out.source_url, out.race_page_url, ...(src?.urls || []).map((u: any) => u.url)]), trace: { ...trace, answer: out, watch_looked: watchLooked || undefined } };
 }
 
 

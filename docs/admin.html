@@ -1247,7 +1247,9 @@ const rvWho = p => `${p.check_runs ? `Found by the agent · ${esc(p.check_runs.k
 function rvSource(p){
   const ev = p.evidence || {}; if (!ev.url && !ev.excerpt && !ev.check) return "";
   let host = ""; try { const u = new URL(ev.url); host = u.hostname.replace(/^www\./, "") + (u.pathname.length > 1 ? u.pathname.replace(/\/$/, "") : ""); } catch(e){ host = ev.url || ""; }
-  return `<div class="rv-src">${ev.url ? `<span class="rv-lbl">Source</span><a href="${esc(ev.url)}" target="_blank" rel="noopener" title="${esc(ev.url)}">${esc(host.length > 64 ? host.slice(0, 62) + "…" : host)} ↗</a>` : ""}
+  // what kind of source it is: an official timetable (trusted) or a news article / another site (check it)
+  const kind = ev.source?.label ? ` <span class="chip ${ev.source.trusted ? "good" : "warn"}" title="${ev.source.trusted ? "Read on an official timetable" : "Not an official timetable: it can only add sessions, never change or remove the ones you have"}">${esc(ev.source.label)}</span>` : "";
+  return `<div class="rv-src">${ev.url ? `<span class="rv-lbl">Source</span><a href="${esc(ev.url)}" target="_blank" rel="noopener" title="${esc(ev.url)}">${esc(host.length > 64 ? host.slice(0, 62) + "…" : host)} ↗</a>${kind}` : ""}
     ${ev.excerpt ? `<details><summary>What the page says</summary><blockquote>${esc(ev.excerpt)}</blockquote></details>` : ""}</div>${checkBox(ev.check)}`;
 }
 const rvDiff = (now, prop) => `<div class="rv-diff"><div class="rv-col"><div class="rv-ch">Now</div><div class="now">${now}</div></div><div class="rv-col prop"><div class="rv-ch">Proposed</div><div class="pv">${prop}</div></div></div>`;

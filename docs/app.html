@@ -7,10 +7,10 @@
 <title>Racenxt · Your Race Hub</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
-<script src="config.js?v=20261130-163712"></script>
-<script src="rnx-social.js?v=20261130-163712"></script>
-<script src="rnx-auth.js?v=20261130-163712"></script>
-<script src="rnx-ui.js?v=20261130-163712"></script>
+<script src="config.js?v=20261130-164047"></script>
+<script src="rnx-social.js?v=20261130-164047"></script>
+<script src="rnx-auth.js?v=20261130-164047"></script>
+<script src="rnx-ui.js?v=20261130-164047"></script>
 <style>
   :root{--bg:#0b0c0f;--panel:#15161b;--panel2:#1b1c22;--field:#0d0e11;--line:#2a2c33;--line2:#3b3e47;--text:#f4f4f2;--dim:#a9abb2;--mute:#7d808a;--acc:#FF5A1F;--good:#5fcf6e;--warn:#f2b20f;--bad:#e8352f}
   *{box-sizing:border-box}
@@ -508,7 +508,7 @@ function obStep(){
       localStorage.setItem(CUR, id);
       try { localStorage.setItem("rnx_tour", id); } catch(e){}
       // first visit: guided tour of the editor; the subscribe screen follows it
-      location.replace(PAGE_BASE + OB.slug);
+      location.replace(PAGE_BASE + OB.slug + "/edit");
     } catch(err){ alert("Couldn't create the page: " + err.message); $("#o-next").disabled = false; $("#o-next").textContent = "Create my Race Hub"; }
   };
 }
@@ -702,7 +702,7 @@ function newWhileSignedIn(){
     <button type="button" class="btn" id="nw-out" style="height:50px;background:none">Sign out and use another email</button>
   </div></div>`);
   history.replaceState(null, "", location.pathname);
-  $("#nw-open").onclick = () => location.replace(PAGE_BASE + p.slug);
+  $("#nw-open").onclick = () => location.replace(PAGE_BASE + p.slug + "/edit");
   $("#nw-new").onclick = () => onboarding(true);
   $("#nw-out").onclick = () => { S.set(null); localStorage.removeItem(CUR); location.replace(location.pathname + "?new"); };
 }
@@ -722,8 +722,10 @@ async function boot(){
     if (!ST.profile) return onboarding(false);
     // "Create your Race Hub" while signed in: say which account first, never start a new page silently
     if (new URLSearchParams(location.search).has("new")) return newWhileSignedIn();
-    // your page is the editor: same page fans see, with edit controls
-    location.replace(PAGE_BASE + ST.profile.slug);
+    // signed in: the editor (back to the page they came from, if they were sent here to sign in)
+    let nx = null; try { nx = sessionStorage.getItem("rnx_next"); sessionStorage.removeItem("rnx_next"); } catch(e){}
+    if (nx && /^\/[a-z0-9-]+\/edit$/.test(nx)) return location.replace(location.origin + nx);
+    location.replace(PAGE_BASE + ST.profile.slug + "/edit");
   } catch(e){ shell(`<div class="empty" style="margin-top:30px">Couldn't load your page: ${esc(e.message)}<button class="btn" onclick="location.reload()">Try again</button></div>`); }
 }
 boot();

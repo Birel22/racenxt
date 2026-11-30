@@ -596,7 +596,7 @@
       <div class="rxe-f"><button type="button" id="rx-gate-later">Give me a minute</button><button type="button" class="pri" id="rx-gate-go">Subscribe</button></div>
       <button type="button" class="rx-gate-out" id="rx-gate-out">Log out</button></div>`;
     document.body.appendChild(ov); requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add("on")));
-    ov.querySelector("#rx-gate-out").onclick = () => { S.set(null); localStorage.removeItem("rnx_profile"); location.reload(); };
+    ov.querySelector("#rx-gate-out").onclick = () => { S.set(null); localStorage.removeItem("rnx_profile"); location.replace(R.pageUrl); };
     // explore first: the page is theirs to try for a minute, with a reminder bar; then the screen comes back
     ov.querySelector("#rx-gate-later").onclick = () => {
       ov.classList.remove("on"); setTimeout(() => ov.remove(), 300);
@@ -1324,7 +1324,7 @@
     }, true);
 
     // account menu
-    const url = location.origin + location.pathname;
+    const url = R.pageUrl;   // the fan address: the one to share
     function closeMenu() { $(".rx-menu")?.remove(); $("#rx-me")?.setAttribute("aria-expanded", "false"); }
     window.__rxCloseMenu = closeMenu;
     $("#rx-me").onclick = ev => {
@@ -1337,6 +1337,7 @@
         <button role="menuitem" data-a="events">${CAL}Custom events</button>
         <button role="menuitem" data-a="partners">${STAR}Partners</button>
         <button role="menuitem" data-a="preview">${EYE}Preview as a fan</button>
+        <button role="menuitem" data-a="open">${GLOBE}Open my fan page</button>
         <button role="menuitem" data-a="copy">${LINK}Copy page link</button>
         ${BILL_ON ? `<button role="menuitem" data-a="billing">${STAR}Subscription</button>` : ""}
         ${document.querySelector(".lang [data-lang]") ? `<div class="rx-mlang"><span>${GLOBE}Page language</span><span class="rx-lseg" role="group" aria-label="Page language">${[...document.querySelectorAll(".lang [data-lang]")].map(l => `<button type="button" data-lang="${l.dataset.lang}" aria-pressed="${l.getAttribute("aria-pressed")}">${esc(l.textContent)}</button>`).join("")}</span></div>` : ""}
@@ -1351,7 +1352,7 @@
         const b = e2.target.closest("button"); if (!b) return;
         if (b.dataset.lang) { document.querySelector(`.lang [data-lang="${b.dataset.lang}"]`)?.click(); m.querySelectorAll("[data-lang]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); return; }
         closeMenu();
-        if (b.dataset.slug) { localStorage.setItem("rnx_profile", b.dataset.id); location.href = (window.RNX_BASE || "/") + b.dataset.slug; return; }
+        if (b.dataset.slug) { localStorage.setItem("rnx_profile", b.dataset.id); location.href = editUrl(b.dataset.slug); return; }
         const a = b.dataset.a;
         if (a === "profile") editProfile();
         if (["season", "events", "partners"].includes(a)) $("#rx-" + a).scrollIntoView({ behavior: "smooth", block: "center" });
@@ -1360,7 +1361,8 @@
         if (a === "copy") { try { await navigator.clipboard.writeText(url); busy(true); busy(false, "Link copied"); } catch (er) { prompt("Your page link:", url); } }
         if (a === "new") location.href = (window.RNX_BASE || "/") + "app.html?new=1";
         if (a === "pw") { if (!window.rnxSetPassword) await new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = (window.RNX_BASE || "/") + "rnx-auth.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }); window.rnxSecurity({ getToken: token, onSession: s2 => S.set(s2), email: ME.email }); }
-        if (a === "out") { S.set(null); localStorage.removeItem("rnx_profile"); location.reload(); }
+        if (a === "open") window.open(R.pageUrl, "_blank", "noopener");
+        if (a === "out") { S.set(null); localStorage.removeItem("rnx_profile"); location.replace(R.pageUrl); }
       };
       setTimeout(() => document.addEventListener("click", function off(e3) { if (!m.contains(e3.target)) { closeMenu(); document.removeEventListener("click", off); } }), 0);
     };
@@ -1419,15 +1421,31 @@
     show();
   }
 
-  window.rnxEditInit = async function (raw) {
+  window.rnxToken = token;
+  const editUrl = slug => (window.RNX_BASE || "/") + encodeURIComponent(slug) + "/edit";
+  // the fan address, seen by the owner: the page stays exactly what fans see, plus one small way into the editor
+  function editShortcut() {
+    const st = document.createElement("style"); st.textContent = `
+      #rx-gotoedit{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:900;display:flex;align-items:center;gap:8px;height:44px;padding:0 18px 0 15px;border-radius:999px;border:1px solid rgba(255,255,255,.1);background:rgba(20,21,26,.85);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);color:#f2f2ef;font:600 14px Barlow,system-ui,sans-serif;text-decoration:none;box-shadow:0 12px 36px rgba(0,0,0,.45);transition:background .2s,transform .2s}
+      #rx-gotoedit:hover{background:rgba(32,34,40,.92)} #rx-gotoedit:active{transform:scale(.97)}
+      #rx-gotoedit svg{width:16px;height:16px;color:#FF5A1F}
+      #rx-gotoedit:focus-visible{outline:2px solid #FF5A1F;outline-offset:3px}`;
+    document.head.appendChild(st);
+    const a = document.createElement("a"); a.id = "rx-gotoedit"; a.href = editUrl(R.profile.slug); a.innerHTML = `${PEN}Edit my page`;
+    const go = () => document.body.appendChild(a);
+    document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", go) : go();
+  }
+  window.rnxEditInit = async function (raw, editMode) {
     R = raw;
     if (!S.get() || !(await token())) return;
     try {
       ME = await fetch(`${C.url}/auth/v1/user`, { headers: { apikey: C.key, Authorization: `Bearer ${await token()}` } }).then(r => r.ok ? r.json() : null);
-      if (!ME) return;
+      if (!ME) { if (editMode) location.replace((window.RNX_BASE || "/") + "app.html"); return; }
       MEMBERS = await api(`profile_members?user_id=eq.${ME.id}&select=role,profiles(id,slug,display_name)&order=created_at`);
       const m = MEMBERS.find(x => x.profiles?.id === R.profile.id);
-      if (!m) return;   // signed in, but not this page's owner or editor: plain fan view
+      if (!m) { if (editMode) location.replace(R.pageUrl); return; }   // not this page's owner or editor: the fan page
+      if (!editMode) return editShortcut();
+      try { localStorage.setItem("rnx_profile", R.profile.id); } catch (e) {}
       ROLE = m.role;
       const go = () => mount();
       document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", go) : setTimeout(go, 0);

@@ -4,6 +4,9 @@
   // The page owner (signed in on the Racenxt app in this browser) can preview an unpublished page
   const sess = (() => { for (const k of ["rnx_sess", "rnx_user_sess", "rnx_admin_sess"]) { try { const s = JSON.parse(localStorage.getItem(k) || "null"); if (s && s.access_token && s.expires_at > Date.now() / 1000 + 30) return s; } catch (e) {} } return null; })();
   const H = { apikey: C.key, Authorization: "Bearer " + (sess ? sess.access_token : C.key) };
+  // two addresses: /<slug> is always the fan page; /<slug>/edit is always the athlete's editor
+  const EDIT = (() => { const parts = location.pathname.split("/").filter(Boolean).filter(p => !/\.html?$/.test(p)); return parts.slice((window.RNX_BASE || "").split("/").filter(Boolean).length)[1] === "edit"; })();
+  window.RNX_EDIT = EDIT;
   // Car specs: the fixed list from the admin library (old free-form lists still work)
   const DRIVE = { awd: "All-wheel drive (AWD)", rwd: "Rear-wheel drive (RWD)", fwd: "Front-wheel drive (FWD)" };
   const carSpecs = v => {
@@ -107,13 +110,19 @@
   window.rnxLoad = async function () {
     const slug = slugFromUrl();
     if (!slug) { message("Race Hub", "Open an athlete's page, for example racenxt.com/louis"); return null; }
+    let signed = !!sess;
+    if (EDIT) {   // the editor: renew the sign-in first; not signed in → sign in, then straight back here
+      const t = window.rnxToken ? await window.rnxToken().catch(() => null) : (sess && sess.access_token);
+      if (!t) { try { sessionStorage.setItem("rnx_next", location.pathname); } catch (e) {} location.replace((window.RNX_BASE || "/") + "app.html"); return null; }
+      H.Authorization = "Bearer " + t; signed = true;
+    }
     try {
       const [prof] = await get(`profiles?slug=eq.${encodeURIComponent(slug)}&select=*`);
       if (!prof) { message("Page not found", "This Race Hub doesn’t exist."); return null; }
       // no subscription yet: fans see a short notice; the athlete and their team still open the page (the editor asks them to subscribe)
       const active = await fetch(C.url + "/rest/v1/rpc/page_active", { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ p: prof.id }) }).then(r => r.ok ? r.json() : true).catch(() => true);
       if (active === false) {
-        const mine = sess ? await get(`profile_members?profile_id=eq.${prof.id}&select=role`).catch(() => []) : [];
+        const mine = signed ? await get(`profile_members?profile_id=eq.${prof.id}&select=role`).catch(() => []) : [];
         if (!mine.length) { message("This page isn’t active yet", `${String(prof.display_name || "This athlete").replace(/[&<>"']/g, "")}’s Race Hub will be online soon.`); return null; }
       }
       if (!prof.published) {
@@ -135,7 +144,7 @@
       const sessions = ids.length ? await get(`session_times?event_id=in.(${ids.join(",")})&select=*&order=local_start`) : [];
       fetch(C.url + "/rest/v1/rpc/track_view", { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ p_slug: slug }) }).catch(() => {});
       const R = build({ prof, entries, overrides, sponsors, events, sessions });
-      if (sess && window.rnxEditInit) window.rnxEditInit(R);   // owner signed in: edit controls on top of the page
+      if (window.rnxEditInit) window.rnxEditInit(R, EDIT);   // editor address: edit controls; fan address: just an "Edit my page" shortcut for the owner
       return R;
     } catch (err) {
       console.error(err);

@@ -439,7 +439,7 @@ ${(series.classes || []).length ? `Known classes: ${series.classes.join(", ")}\n
 ${src?.agent_instructions ? `Instructions from the Racenxt team:\n${src.agent_instructions}\n` : ""}
 Task: the race calendar, nothing else.
 1. Find the official website of this championship. It may be published by its organiser together with other championships (e.g. a "Cup Series" running several classes): then use the organiser's calendar and keep only this championship's rounds.
-2. Read the official calendar for ${year} and ${year + 1} (only seasons officially published). Give EVERY round of ${year}, also the ones already raced: we need the whole season. Next season's calendar is often announced in a news article on the official site before the calendar page changes: search for "${series.short_name || series.name} ${year + 1} calendar" too.
+2. Read the official calendar for ${year} and ${year + 1} (only seasons officially published). Give every round that is still to come (today is ${new Date().toISOString().slice(0, 10)}); skip rounds already raced, we only show what's coming. When this year's season is over, next season's calendar is what matters: look hard for it. Next season's calendar is often announced in a news article on the official site before the calendar page changes: search for "${series.short_name || series.name} ${year + 1} calendar" too.
 3. For each race weekend: round number (if one weekend holds two or more championship rounds, a "double header" e.g. Formula E rounds 6 and 7 on the same weekend: "round" is the first and "round_to" the last; otherwise "round_to" is null), the race's own name WITHOUT the championship name, the year, the round number or title sponsors (e.g. "4 Hours of Jerez", "Qatar Grand Prix"; not "4 Hours of Jerez by ALMS", "Formula 1 Qatar Airways Qatar Grand Prix 2026" or "Qatar Grand Prix (FIA Formula 2 Round 13)"; if the official name is only the championship and a round, use the name the championship's own calendar gives that round, e.g. "Spa-Francorchamps", "Mugello", "Le Castellet"; if it gives none, the circuit's usual name in racing, e.g. "Spa-Francorchamps", "Paul Ricard". Nothing else: never the municipality the circuit is in when racing doesn't call it that, e.g. not "Stavelot" for Spa or "Scarperia e San Piero" for Mugello), first and last day of the race weekend (YYYY-MM-DD), race length label if published (e.g. "4h", "24h", "2 × 30 min"), and the circuit: official circuit name, town, country, ISO 3166 two-letter country code, IANA time zone (e.g. Europe/Paris) and approximate latitude/longitude.
 4. Test days, prologues and other events that are not races of this championship are not rounds: leave them out.
 5. A round without a confirmed date (TBC, or only a month) goes in "tbc" with what is known. Never invent or copy a date from another championship.
@@ -727,6 +727,12 @@ async function discover(series: any, src: any, runId: string, kind = "discover")
       props.push(newRoundTo && match.start_date === e.start_date ? `double header: ${match.name}` : `date change: ${match.name}`);
     }
   }
+  // races already over are never proposed: fans and athletes only care about what's coming (a championship added in
+  // November gets next year's calendar, or nothing until it's published — the monthly check looks again)
+  const todayD = new Date().toISOString().slice(0, 10);
+  const pastN = fresh.filter((e: any) => (e.end_date || e.start_date) < todayD).length;
+  if (pastN) { for (let i = fresh.length - 1; i >= 0; i--) if ((fresh[i].end_date || fresh[i].start_date) < todayD) fresh.splice(i, 1); }
+  if (pastN && !fresh.length) props.push(`no upcoming races published yet (${pastN} past race${pastN > 1 ? "s" : ""} left out)`);
   // classes: a shared calendar (e.g. IMSA). Which class races where is a separate job with its own time budget:
   // started now for the races we already have, or when the new races are approved (database trigger)
   if (out.classes.length > 1 && !fresh.length) {

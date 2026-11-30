@@ -7,10 +7,10 @@
 <title>Racenxt · Your Race Hub</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
-<script src="config.js?v=20261130-163224"></script>
-<script src="rnx-social.js?v=20261130-163224"></script>
-<script src="rnx-auth.js?v=20261130-163224"></script>
-<script src="rnx-ui.js?v=20261130-163224"></script>
+<script src="config.js?v=20261130-163712"></script>
+<script src="rnx-social.js?v=20261130-163712"></script>
+<script src="rnx-auth.js?v=20261130-163712"></script>
+<script src="rnx-ui.js?v=20261130-163712"></script>
 <style>
   :root{--bg:#0b0c0f;--panel:#15161b;--panel2:#1b1c22;--field:#0d0e11;--line:#2a2c33;--line2:#3b3e47;--text:#f4f4f2;--dim:#a9abb2;--mute:#7d808a;--acc:#FF5A1F;--good:#5fcf6e;--warn:#f2b20f;--bad:#e8352f}
   *{box-sizing:border-box}
@@ -524,7 +524,7 @@ function obLogo(){
   if ($("#ob-lgc")) $("#ob-lgc").onclick = async () => { const r = await ed({ src: OB.logo.src, current: url, mode: OB.logo.mode }); if (r) { OB.logo = { src: OB.logo.src, out: r.out, mode: r.mode }; OB.lgs = r.size || 1; } obLogo(); };
   if ($("#ob-lgx")) $("#ob-lgx").onclick = () => { OB.logo = null; obLogo(); };
 }
-// ---------- "Your championships": search with suggestions, your picks, popular, then A–Z ----------
+// ---------- "Your championships": search with suggestions, your picks, then A–Z ----------
 let POP = null, VEHS = null;
 const nextLabel = () => { const n = OB.picked.size + (OB.requests || []).length; return n ? `Create my Race Hub<span class="ob-cnt" aria-label="${n} championship${n > 1 ? "s" : ""}">${n}</span>` : "Create my Race Hub"; };
 const lgMini = s => `<span class="oc-lg">${s.logo_url ? `<img src="${esc(s.logo_url)}" alt="">` : `<span>${esc((s.short_name || s.name).slice(0, 5))}</span>`}</span>`;
@@ -534,13 +534,11 @@ function detLine(id){
 }
 const ocRow = s => { const on = OB.picked.has(s.id); return `<button type="button" class="oc-row" role="checkbox" aria-checked="${on}" data-s="${s.id}">${lgMini(s)}<span class="oc-t"><b>${esc(s.name)}</b><small>${esc(on && detLine(s.id) ? detLine(s.id) : [s.short_name !== s.name ? s.short_name : "", SPORT[s.sport]?.l].filter(Boolean).join(" · "))}</small></span><i class="oc-ck" aria-hidden="true"></i></button>`; };
 async function obChamps(){
-  if (!POP) { POP = {}; try { (await rpc("series_popular")).forEach(r => POP[r.series_id] = r.athletes); } catch(e){} }
   const byName = [...ST.series].sort((a, b) => a.name.localeCompare(b.name));
-  const fav = [...ST.series].sort((a, b) => (POP[b.id] || 0) - (POP[a.id] || 0) || a.name.localeCompare(b.name)).slice(0, 3);
   const drawAll = () => {
     let last = "", az = "";
     for (const s of byName) { const l = (s.name[0] || "#").toUpperCase(); if (l !== last) { az += `<div class="oc-l" aria-hidden="true">${esc(l)}</div>`; last = l; } az += ocRow(s); }
-    $("#o-all").innerHTML = `<div class="oc-h">Popular</div><div class="oc-list">${fav.map(ocRow).join("")}</div><div class="oc-h">All championships · A–Z</div><div class="oc-list">${az}</div>`;
+    $("#o-all").innerHTML = `<div class="oc-h">All championships</div><div class="oc-list">${az}</div>`;
     const mine = byName.filter(s => OB.picked.has(s.id));
     const reqs = OB.requests.map((r, i) => `<div class="oc-mine"><span class="oc-lg"><span>NEW</span></span><span class="oc-t"><b>${esc(r.name)}</b><small class="oc-adding">Being added · on your page within 24 hours</small></span><button type="button" class="oc-x" data-rq="${i}" aria-label="Remove the request for ${esc(r.name)}">×</button></div>`).join("");
     $("#o-mine").innerHTML = mine.length || reqs ? `<div class="oc-h">Your championships</div><div class="oc-list">${reqs}${mine.map(s => `<div class="oc-mine">${lgMini(s)}<span class="oc-t"><b>${esc(s.name)}</b><small>${esc(detLine(s.id) || "Tap Edit to add your class, car and number")}</small></span><button type="button" class="btn sm" data-ed="${s.id}">Edit</button><button type="button" class="oc-x" data-rm="${s.id}" aria-label="Remove ${esc(s.name)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`).join("")}</div>` : "";

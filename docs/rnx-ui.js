@@ -482,10 +482,14 @@
    (during sign-up the page doesn't exist yet, so the request is filed when it's created). */
 (function () {
   const CSS = `
-  .rqc-pitch{display:grid;gap:6px}
-  .rqc-pitch b{font:700 22px/1.15 'Barlow Condensed',sans-serif;text-transform:uppercase;color:#f2f2ef}
-  .rqc-pitch p{margin:0;color:#b9bbc1;font-size:15px;line-height:1.45}
-  .rqc-auto{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:4px 0 2px}
+  .rqc-24{display:flex;align-items:center;gap:16px;padding:16px 18px;border-radius:16px;background:linear-gradient(135deg,rgba(255,90,31,.16),rgba(255,90,31,.04) 70%);border:1px solid rgba(255,90,31,.35)}
+  .rqc-24 .n{display:flex;align-items:baseline;gap:3px;flex:none;color:#FF5A1F;font:800 56px/.85 'Barlow Condensed',sans-serif;letter-spacing:-.5px}
+  .rqc-24 .n small{font:700 22px/1 'Barlow Condensed',sans-serif;letter-spacing:0}
+  .rqc-24 .t{display:grid;gap:3px;padding-left:16px;border-left:1px solid rgba(255,90,31,.3)}
+  .rqc-24 b{font:700 19px/1.15 'Barlow Condensed',sans-serif;color:#f2f2ef}
+  .rqc-24 span{color:#c4c6cc;font-size:14px;line-height:1.35}
+  .rqc-pitch{margin:2px 0 -4px;color:#b9bbc1;font-size:15px;line-height:1.45}
+  .rqc-auto{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 2px}
   .rqc-auto div{display:grid;justify-items:center;gap:6px;padding:10px 4px;border-radius:12px;background:#17191e;border:1px solid #262930;text-align:center}
   .rqc-auto svg{width:22px;height:22px;color:#FF5A1F}
   .rqc-auto span{font:600 11.5px/1.15 Barlow,system-ui,sans-serif;color:#d5d6d9}
@@ -505,8 +509,7 @@
     ["Calendar", I('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>')],
     ["Timetables", I('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>')],
     ["Where to watch", I('<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6M12 17v4"/>')],
-    ["Live timing", I('<path d="M4 18h3l2-6 3 9 3-13 2 10h3"/>')],
-    ["Cars & classes", I('<path d="M5 15l1.6-4.4A2 2 0 0 1 8.5 9.3h7a2 2 0 0 1 1.9 1.3L19 15"/><rect x="3.5" y="15" width="17" height="4" rx="1.5"/><circle cx="7.5" cy="19.5" r="1"/><circle cx="16.5" cy="19.5" r="1"/>')]
+    ["Live timing", I('<path d="M4 18h3l2-6 3 9 3-13 2 10h3"/>')]
   ];
   const X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   window.rnxRequestChamp = function (name) {
@@ -516,14 +519,13 @@
       ov.innerHTML = `<div class="rxe-back"></div><div class="rxe-box">
         <div class="rxe-h"><div><small>Request a championship</small><b>${esc(name || "Your championship")}</b></div><button type="button" class="rxe-x" aria-label="Close">${X}</button></div>
         <div class="rxe-b">
-          <div class="rqc-pitch"><b>We don't have it yet. We'll add it within 24 hours.</b>
-            <p>Once it's in, everything runs by itself, all season:</p></div>
+          <div class="rqc-24"><div class="n">24<small>h</small></div><div class="t"><b>Added within 24 hours</b><span>We don't have it yet, so we add it for you.</span></div></div>
+          <p class="rqc-pitch">Once it's in, everything runs by itself, all season:</p>
           <div class="rqc-auto">${AUTO.map(([l, i]) => `<div>${i}<span>${l}</span></div>`).join("")}</div>
           <div class="rqc-free">${I('<path d="M5 12.5l4.5 4.5L19 7.5"/>')}<span>You don't pay anything until it's live on your page.</span></div>
           <div class="rqc-f"><label for="rqc-n">Championship name</label><input id="rqc-n" value="${esc(name || "")}" autocomplete="off" autocapitalize="words"></div>
-          <div class="rqc-f"><label for="rqc-u">Its official website</label><input id="rqc-u" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. europeanlemansseries.com">
-            <small>We can only add championships that publish their calendar on an official website: that's where everything is read from.</small></div>
-          <div class="rqc-f"><label for="rqc-t">Your class or anything that helps <span style="color:#8d9097;font-weight:500">· optional</span></label><textarea id="rqc-t" maxlength="500"></textarea></div>
+          <div class="rqc-f"><label for="rqc-u">Official website</label><input id="rqc-u" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. europeanlemansseries.com"></div>
+          <div class="rqc-f"><label for="rqc-t">Anything we should know <span style="color:#8d9097;font-weight:500">(optional)</span></label><textarea id="rqc-t" maxlength="500"></textarea></div>
           <div class="rqc-err" id="rqc-e" hidden></div>
         </div>
         <div class="rxe-f"><button type="button" id="rqc-no">Cancel</button><button type="button" class="pri" id="rqc-ok">Request it</button></div></div>`;

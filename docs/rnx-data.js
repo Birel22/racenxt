@@ -196,8 +196,10 @@
     const href = k => k === "email" ? (p.contact_email ? "mailto:" + p.contact_email : "") : (p.socials && p.socials[k]) || "";
     const soc = Object.keys(ICONS).filter(k => href(k));
     document.querySelectorAll(".rnx-socials").forEach(n => {
-      n.innerHTML = soc.map(k => `<a href="${esc(href(k))}"${k === "email" ? "" : ' target="_blank" rel="noopener"'} aria-label="${NAMES[k]}" title="${NAMES[k]}">${ICONS[k]}</a>`).join("");
-      if (!soc.length) n.hidden = true;
+      const inHero = !!n.closest(".hero");
+      const share = inHero ? `<a href="#" role="button" class="soc-share" aria-label="Share this page" title="Share this page"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M8 7.5l4-4 4 4"/><path d="M6 11.5v7a1.5 1.5 0 0 0 1.5 1.5h9a1.5 1.5 0 0 0 1.5-1.5v-7"/></g></svg></a>` : "";
+      n.innerHTML = soc.map(k => `<a href="${esc(href(k))}"${k === "email" ? "" : ' target="_blank" rel="noopener"'} aria-label="${NAMES[k]}" title="${NAMES[k]}">${ICONS[k]}</a>`).join("") + share;
+      if (!soc.length && !inHero) n.hidden = true;
     });
     // partners: the first 6 under the header, all of them at the bottom of the page.
     // Every logo gets the same visual weight: wide logos are lower, square ones taller (equal area), all centred in equal slots.

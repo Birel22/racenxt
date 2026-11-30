@@ -112,10 +112,10 @@
   .rx-mode button[data-m="edit"][aria-checked="true"] svg{color:#FF5A1F}
   .rx-sep{width:1px;height:18px;background:rgba(255,255,255,.16);margin:0 3px 0 4px}
   .rx-mode button:focus-visible,.rx-av-b:focus-visible,.rx-edit-b:focus-visible{outline:2px solid #FF5A1F;outline-offset:2px}
-  body.rx-edit:not(.rx-view) .lang{display:none}
+  body.rx-edit:not(.rx-view) .lang-m{display:none}
   /* fan view: the same switch stays in the same place (tap Edit to come back); the language choice sits under it, as fans see it */
-  body.rx-view .lang{top:66px}
-  @media (max-width:620px){body.rx-view .lang{top:58px}}
+  body.rx-view .lang-m{top:66px}
+  @media (max-width:620px){body.rx-view .lang-m{top:58px}}
   .rx-pow{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin:8px 0 2px;font:600 10.5px Barlow,system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:rgba(244,244,242,.68)}
   .rx-pow .rx-brand{font:800 italic 16px 'Barlow Condensed',sans-serif;letter-spacing:-.2px;text-transform:none;color:#f4f4f2}
   .rx-brand .x{background:linear-gradient(90deg,#FF5A1F 50%,#f4f4f2 50%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;padding-right:1px}
@@ -1525,7 +1525,7 @@
         <button role="menuitem" data-a="open">${GLOBE}Open my fan page</button>
         <button role="menuitem" data-a="copy">${LINK}Copy page link</button>
         ${BILL_ON ? `<button role="menuitem" data-a="billing">${STAR}Subscription</button>` : ""}
-        ${document.querySelector(".lang [data-lang]") ? `<div class="rx-mlang"><span>${GLOBE}Page language</span><span class="rx-lseg" role="group" aria-label="Page language">${[...document.querySelectorAll(".lang [data-lang]")].map(l => `<button type="button" data-lang="${l.dataset.lang}" aria-pressed="${l.getAttribute("aria-pressed")}">${esc(l.textContent)}</button>`).join("")}</span></div>` : ""}
+        ${document.querySelector(".lang [data-lang]") ? `<div class="rx-mlang"><span>${GLOBE}Page language</span><span class="rx-lseg" role="group" aria-label="Page language">${[...document.querySelectorAll(".lang [data-lang]")].map(l => `<button type="button" data-lang="${l.dataset.lang}" aria-pressed="${l.getAttribute("aria-pressed")}">${esc(l.dataset.lang.toUpperCase())}</button>`).join("")}</span></div>` : ""}
         <hr>${others.length ? `<div class="rx-menu-l">Your other pages</div>${others.map(x => `<button role="menuitem" data-slug="${esc(x.profiles.slug)}" data-id="${x.profiles.id}">${USER}${esc(x.profiles.display_name)}</button>`).join("")}` : ""}
         <button role="menuitem" data-a="new">${PLUS}Create another page</button>
         <hr><button role="menuitem" data-a="pw">${KEY}Security</button>

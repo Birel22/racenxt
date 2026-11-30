@@ -7,9 +7,9 @@
 <title>Racenxt Admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
-<script src="config.js?v=20261130-220126"></script>
-<script src="rnx-auth.js?v=20261130-220126"></script>
-<script src="rnx-ui.js?v=20261130-220126"></script>
+<script src="config.js?v=20261130-220647"></script>
+<script src="rnx-auth.js?v=20261130-220647"></script>
+<script src="rnx-ui.js?v=20261130-220647"></script>
 <style>
   :root{--bg:#0b0c0f;--side:#101115;--panel:#15161b;--panel2:#1b1c22;--line:#26282e;--line2:#33363d;--text:#f4f4f2;--dim:#a9abb2;--mute:#7d808a;--acc:#FF5A1F;--good:#5fcf6e;--warn:#f2b20f;--bad:#e8352f;--side-w:232px}
   *{box-sizing:border-box}
@@ -598,6 +598,7 @@ window.addEventListener("hashchange", route);
 // ---------- Dashboard ----------
 async function dashboard(){
   const in7 = new Date(Date.now() + 7*864e5).toISOString().slice(0,10);
+  const reqs = await api(`championship_requests?status=eq.pending&select=id,name,created_at&order=created_at`).catch(() => []);
   const [soon, errs, pages, thisYr, nextYr] = await Promise.all([
     api(`event_overview?series_id=not.is.null&end_date=gte.${TODAY}&start_date=lte.${in7}&or=(session_count.eq.0,watch_status.eq.missing)&select=id,series_id,name,start_date,end_date,session_count,watch_status&order=start_date`),
     api(`series_overview?last_check_result=eq.error&select=id,slug,short_name,name,last_check_at`),
@@ -615,6 +616,8 @@ async function dashboard(){
   const ser = Object.fromEntries(D.series.map(s => [s.id, s]));
   const items = [
     ...soon.map(e => ({ lvl:"warn", when:e.start_date, html:`<b>${esc(ser[e.series_id]?.name)} ${esc(e.name)}</b> <span class="muted">${fmtRange(e.start_date, e.end_date)}</span>`, tag:[e.session_count ? "" : "No schedule", e.watch_status === "missing" ? "No where to watch" : ""].filter(Boolean).join(" · "), href:`#/championships/${ser[e.series_id]?.slug}/${e.id}/${e.session_count ? "watch" : "schedule"}` })),
+    // championship requests: promised within 24 h, so also shown here (they're handled in the Review queue)
+    ...reqs.map(r => { const h = 24 - (Date.now() - new Date(r.created_at)) / 36e5; return { lvl:"bad", html:`<b>${esc(r.name)}</b> <span class="muted">requested ${ago(r.created_at)} · ${h > 0 ? `${Math.ceil(h)} h left of the 24` : `${Math.floor(-h)} h late`}</span>`, tag:"Championship request", href:"#/review" }; }),
     ...errs.map(s => ({ lvl:"bad", html:`<b>${esc(s.name)}</b> agent check failed <span class="muted">${ago(s.last_check_at)}</span>`, tag:"Agent error", href:`#/championships/${s.slug}` })),
   ];
   const col = { warn:"var(--warn)", bad:"var(--bad)", "":"var(--mute)" };

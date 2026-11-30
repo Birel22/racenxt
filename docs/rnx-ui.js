@@ -1,22 +1,29 @@
 // Racenxt shared UI pieces: photo framing (drag + zoom with live previews) and logo cropping (AI finds the logo, you adjust).
-// Units & time format: visitors in the US get 12-hour times and imperial units; everyone else 24-hour and metric.
-// The car spec sheet has a Metric / Imperial switch; the choice is remembered on that device.
+// Units & time format, from the time zone set on the visitor's phone:
+//  · 12-hour clock: US, English-speaking Canada, Australia, New Zealand, India, Pakistan, Bangladesh, Philippines, Egypt, Saudi Arabia
+//  · imperial units: US (plus Liberia, Myanmar); the UK: mph for speeds, metric for the rest
+//  · everyone else: 24-hour clock and metric. The car spec sheet has a Metric / Imperial switch, remembered on that device.
 (function () {
   let tz = ""; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) {}
-  const US = /^(America\/(New_York|Detroit|Chicago|Denver|Phoenix|Los_Angeles|Anchorage|Juneau|Sitka|Metlakatla|Nome|Yakutat|Adak|Boise|Menominee|Indiana\/.+|Kentucky\/.+|North_Dakota\/.+)|Pacific\/Honolulu|US\/.+)$/.test(tz);
+  const lang = String((navigator.languages && navigator.languages[0]) || navigator.language || "").toLowerCase();
+  const US = /^(America\/(New_York|Detroit|Chicago|Denver|Phoenix|Los_Angeles|Anchorage|Juneau|Sitka|Metlakatla|Nome|Yakutat|Adak|Boise|Menominee|Indiana\/.+|Kentucky\/.+|North_Dakota\/.+)|Pacific\/(Honolulu|Guam|Saipan)|America\/Puerto_Rico|US\/.+)$/.test(tz);
+  const CA = /^America\/(Toronto|Montreal|Vancouver|Edmonton|Winnipeg|Halifax|St_Johns|Regina|Moncton|Glace_Bay|Goose_Bay|Whitehorse|Yellowknife|Iqaluit|Rankin_Inlet|Resolute|Cambridge_Bay|Inuvik|Dawson|Dawson_Creek|Fort_Nelson|Creston|Swift_Current|Atikokan|Blanc-Sablon|Nipigon|Thunder_Bay|Rainy_River|Pangnirtung)$/.test(tz);
+  const H12 = US || (CA && !lang.startsWith("fr")) || /^(Australia\/.+|Pacific\/(Auckland|Chatham)|Asia\/(Kolkata|Calcutta|Karachi|Dhaka|Manila|Riyadh)|Africa\/Cairo)$/.test(tz);
+  const IMP = US || /^(Africa\/Monrovia|Asia\/(Yangon|Rangoon))$/.test(tz);
+  const UK = /^Europe\/(London|Belfast)$/.test(tz);
   const get = () => { try { return localStorage.getItem("rnx_units"); } catch (e) { return null; } };
   const nf = n => Math.round(n).toLocaleString("en-US");
   const U = {
-    us: US,
-    h12: US,
-    imperial() { const v = get(); return v ? v === "imperial" : US; },
+    us: H12,      // kept for the US-English time style ("3:10 PM")
+    h12: H12,
+    imperial() { const v = get(); return v ? v === "imperial" : IMP; },
+    mph() { const v = get(); return v ? v === "imperial" : (IMP || UK); },
     setUnits(v) { try { localStorage.setItem("rnx_units", v); } catch (e) {} },
-    // "15:10" -> "3:10 PM" for US visitors, unchanged elsewhere
-    hm(t) { if (!US || !/^\d{1,2}:\d{2}/.test(t || "")) return t; let [h, m] = t.split(":").map(Number); const ap = h < 12 ? "AM" : "PM"; h = h % 12 || 12; return `${h}:${String(m).padStart(2, "0")} ${ap}`; },
-    // options for toLocaleTimeString
-    tOpts(extra) { return Object.assign(US ? { hour: "numeric", minute: "2-digit", hourCycle: "h12" } : { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }, extra || {}); },
+    // "15:10" -> "3:10 PM" where the 12-hour clock is used, unchanged elsewhere
+    hm(t) { if (!H12 || !/^\d{1,2}:\d{2}/.test(t || "")) return t; let [h, m] = t.split(":").map(Number); const ap = h < 12 ? "AM" : "PM"; h = h % 12 || 12; return `${h}:${String(m).padStart(2, "0")} ${ap}`; },
+    tOpts(extra) { return Object.assign(H12 ? { hour: "numeric", minute: "2-digit", hourCycle: "h12" } : { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }, extra || {}); },
     weight(v) { return v.weight_kg ? (U.imperial() ? `${nf(v.weight_kg * 2.20462)} lb` : `${nf(v.weight_kg)} kg`) : v.weight; },
-    top(v) { return v.top_speed_kmh ? (U.imperial() ? `${nf(v.top_speed_kmh * 0.621371)} mph` : `${v.top_speed_kmh} km/h`) : v.top_speed; },
+    top(v) { return v.top_speed_kmh ? (U.mph() ? `${nf(v.top_speed_kmh * 0.621371)} mph` : `${v.top_speed_kmh} km/h`) : v.top_speed; },
     dims(v) {
       if (!U.imperial()) return v.dimensions;
       const i = mm => nf(mm / 25.4);
@@ -24,7 +31,6 @@
       if (v.wheelbase_mm && v.kind === "bike") return `Wheelbase ${i(v.wheelbase_mm)} in`;
       return v.dimensions;
     },
-    // a spec sheet has numbers we can convert (otherwise no switch is shown)
     convertible(v) { return !!(v && (v.weight_kg || v.top_speed_kmh || v.length_mm || v.wheelbase_mm)); }
   };
   window.RNX_U = U;

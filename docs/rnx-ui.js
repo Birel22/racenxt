@@ -508,7 +508,7 @@
   const AUTO = [
     ["Calendar", I('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>')],
     ["Timetables", I('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>')],
-    ["Where to watch", I('<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6M12 17v4"/>')],
+    ["Broadcast / Live stream", I('<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6M12 17v4"/>')],
     ["Live timing", I('<path d="M4 18h3l2-6 3 9 3-13 2 10h3"/>')]
   ];
   const X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -524,8 +524,7 @@
           <div class="rqc-auto">${AUTO.map(([l, i]) => `<div>${i}<span>${l}</span></div>`).join("")}</div>
           <div class="rqc-free">${I('<path d="M5 12.5l4.5 4.5L19 7.5"/>')}<span>You don't pay anything until it's live on your page.</span></div>
           <div class="rqc-f"><label for="rqc-n">Championship name</label><input id="rqc-n" value="${esc(name || "")}" autocomplete="off" autocapitalize="words"></div>
-          <div class="rqc-f"><label for="rqc-u">Official website</label><input id="rqc-u" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. europeanlemansseries.com"></div>
-          <div class="rqc-f"><label for="rqc-t">Anything we should know <span style="color:#8d9097;font-weight:500">(optional)</span></label><textarea id="rqc-t" maxlength="500"></textarea></div>
+          <div class="rqc-f"><label for="rqc-t">Official website or anything we should know <span style="color:#8d9097;font-weight:500">(optional)</span></label><textarea id="rqc-t" maxlength="500"></textarea></div>
           <div class="rqc-err" id="rqc-e" hidden></div>
         </div>
         <div class="rxe-f"><button type="button" id="rqc-no">Cancel</button><button type="button" class="pri" id="rqc-ok">Request it</button></div></div>`;
@@ -537,14 +536,14 @@
       $(".rxe-x").onclick = () => close(null); $("#rqc-no").onclick = () => close(null);
       const err = m => { $("#rqc-e").textContent = m; $("#rqc-e").hidden = !m; };
       $("#rqc-ok").onclick = () => {
-        const n = $("#rqc-n").value.trim(); let u = $("#rqc-u").value.trim();
+        const n = $("#rqc-n").value.trim(), t = $("#rqc-t").value.trim();
         if (n.length < 2) { $("#rqc-n").focus(); return err("Add the championship's name."); }
-        if (u && !/^https?:\/\//i.test(u)) u = "https://" + u;
-        let ok = false; try { const x = new URL(u); ok = /\.[a-z]{2,}$/i.test(x.hostname) && !/(facebook|instagram|tiktok|x|twitter|youtube)\.com$/i.test(x.hostname.replace(/^www\./, "")); } catch (e) {}
-        if (!ok) { $("#rqc-u").focus(); return err("Add the championship's official website (not a social media page)."); }
-        close({ name: n, website_url: u, notes: $("#rqc-t").value.trim() || null });
+        // a website written in the text is picked up for the review (social media pages aren't official sites)
+        let u = null; const m = t.match(/(https?:\/\/)?([a-z0-9-]+\.)+[a-z]{2,}(\/[^\s]*)?/i);
+        if (m) { try { const x = new URL(/^https?:\/\//i.test(m[0]) ? m[0] : "https://" + m[0]); if (!/(facebook|instagram|tiktok|x|twitter|youtube)\.com$/i.test(x.hostname.replace(/^www\./, ""))) u = x.href; } catch (e) {} }
+        close({ name: n, website_url: u, notes: t || null });
       };
-      setTimeout(() => (name ? $("#rqc-u") : $("#rqc-n")).focus(), 250);
+      setTimeout(() => (name ? $("#rqc-t") : $("#rqc-n")).focus(), 250);
     });
   };
   // championship search: full name, short name and the other names it goes by ("WEC", "GT World Challenge")

@@ -7,9 +7,9 @@
 <title>Racenxt Admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
-<script src="config.js?v=20261130-164047"></script>
-<script src="rnx-auth.js?v=20261130-164047"></script>
-<script src="rnx-ui.js?v=20261130-164047"></script>
+<script src="config.js?v=20261130-164230"></script>
+<script src="rnx-auth.js?v=20261130-164230"></script>
+<script src="rnx-ui.js?v=20261130-164230"></script>
 <style>
   :root{--bg:#0b0c0f;--side:#101115;--panel:#15161b;--panel2:#1b1c22;--line:#26282e;--line2:#33363d;--text:#f4f4f2;--dim:#a9abb2;--mute:#7d808a;--acc:#FF5A1F;--good:#5fcf6e;--warn:#f2b20f;--bad:#e8352f;--side-w:232px}
   *{box-sizing:border-box}
@@ -1346,7 +1346,7 @@ async function review(slug){
     $(".ph").insertAdjacentHTML("afterend", reqs.map(r => `<div class="card rv" data-rq="${r.id}">
       <div class="rv-h"><span class="rv-lg"><span>NEW</span></span><div class="rv-t"><b class="rv-kind k-cal">New championship request</b><span class="rv-what">${esc(r.name)}</span>
         <small>${r.profiles ? `by <a href="#/users/${esc(r.profile_id)}">${esc(r.profiles.display_name)}</a> · ` : ""}${ago(r.created_at)} · ${due(r)}</small></div></div>
-      <div class="rv-b"><div class="kv"><span>Official website</span><b>${linkHtml(r.website_url)}</b>${r.notes ? `<span>From the user</span><b style="font-weight:500">${esc(r.notes)}</b>` : ""}</div>
+      <div class="rv-b"><div class="kv">${r.website_url ? `<span>Official website</span><b>${linkHtml(r.website_url)}</b>` : ""}${r.notes ? `<span>From the user</span><b style="font-weight:500">${esc(r.notes)}</b>` : ""}</div>
         <p class="dim" style="font-size:12.5px;margin:10px 0 0">Add it: the AI sets up its calendar, logo and links for review. When you approve its races, it goes on their page by itself. Decline only if there's no official website publishing the calendar.</p></div>
       <div class="rv-f"><button class="btn bad" data-act="decline">Decline</button><button class="btn good" data-act="add">Add championship</button></div></div>`).join(""));
     $(".card.empty")?.remove();

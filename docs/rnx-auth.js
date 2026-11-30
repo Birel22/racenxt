@@ -31,8 +31,8 @@
   .rxa .tabs button[aria-selected="true"]{background:#23262d;color:#f4f4f2}
   .rxa .hint{font-size:13px;color:#8e919b;margin-top:-6px}
   .rxa h2.sh{font-size:20px;letter-spacing:.06em}
-  .rxa .sw{display:grid;gap:10px;margin-top:6px;padding-top:18px;border-top:1px solid #2a2d35;text-align:center;font-size:14px;color:#a9abb2}
-  .rxa .sw .b{border-color:#FF5A1F;color:#FF5A1F;background:transparent}
+  .rxa .rxa-sw{display:grid;gap:10px;margin-top:6px;padding-top:18px;border-top:1px solid #2a2d35;text-align:center;font-size:14px;color:#a9abb2}
+  .rxa .rxa-sw .b{border-color:#FF5A1F;color:#FF5A1F;background:transparent}
   .rxa .msg:empty{min-height:0;margin:-7px 0}
   .rxa-ov{position:fixed;inset:0;z-index:2147483000;background:rgba(5,6,8,.72);display:flex;align-items:flex-end;justify-content:center}
   .rxa-box{width:100%;max-width:440px;background:#16181d;border:1px solid #2a2d35;border-radius:22px 22px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));margin-bottom:var(--kb,0px);animation:rxaUp .32s cubic-bezier(.2,.85,.25,1)}
@@ -57,7 +57,9 @@
   .rxa-qr{display:flex;gap:12px;align-items:center;font-size:14px;color:#c9cad0;line-height:1.45}
   .rxa-qr img{width:132px;height:132px;flex:none;background:#fff;border-radius:10px;padding:6px;box-sizing:border-box}
   .rxa-qr code{font-size:12px;color:#f4f4f2;word-break:break-all}
-  .rxa-qr a{color:#FF5A1F}`;
+  .rxa-qr a{color:#FF5A1F}
+  .rxa-link{justify-self:center;background:none;border:0;padding:8px 4px;min-height:44px;color:#a9abb2;font:500 14px Barlow,system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+  .rxa-link:hover{color:#f4f4f2}`;
   const style = () => { if (!document.getElementById("rxa-css")) { const s = document.createElement("style"); s.id = "rxa-css"; s.textContent = css; document.head.appendChild(s); } };
   const post = (path, body, token) => fetch(`${C.url}/auth/v1/${path}`, { method: "POST", headers: { ...H, ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
   const errText = async r => { const j = await r.json().catch(() => ({})); return { code: j.error_code || j.code || j.error || "", msg: j.msg || j.message || j.error_description || "" }; };
@@ -71,10 +73,10 @@
     let mode = o.mode === "signin" || o.mode === "signup" ? o.mode : (localStorage.getItem("rnx_last_email") ? "signin" : "signup");
     // simple: no title, no tabs; sign in first, a clear way to create an account under it (and back)
     const swap = () => o.simple ? (mode === "signin"
-      ? `<div class="sw"><span>New to Racenxt?</span><button type="button" class="b" data-m="signup">Create your Race Hub</button></div>`
-      : `<div class="sw"><span>Already have an account?</span><button type="button" class="b" data-m="signin">Sign in</button></div>`) : "";
+      ? `<div class="rxa-sw"><span>New to Racenxt?</span><button type="button" class="b" data-m="signup">Create your Race Hub</button></div>`
+      : `<div class="rxa-sw"><span>Already have an account?</span><button type="button" class="b" data-m="signin">Sign in</button></div>`) : "";
     const tabs = () => o.simple ? "" : `<div class="tabs" role="tablist"><button type="button" role="tab" data-m="signup" aria-selected="${mode === "signup"}">Create account</button><button type="button" role="tab" data-m="signin" aria-selected="${mode === "signin"}">Sign in</button></div>`;
-    const bindTabs = () => el.querySelectorAll(".tabs button,.sw [data-m]").forEach(b => b.onclick = () => { if (b.dataset.m === mode) return; const v = el.querySelector("#rxa-e")?.value.trim(); if (v) email = v; mode = b.dataset.m; step1(); });
+    const bindTabs = () => el.querySelectorAll(".tabs button,.rxa-sw [data-m]").forEach(b => b.onclick = () => { if (b.dataset.m === mode) return; const v = el.querySelector("#rxa-e")?.value.trim(); if (v) email = v; mode = b.dataset.m; step1(); });
     const eyeOn = (btn, inp) => { btn.onclick = () => { const on = inp.type === "password"; inp.type = on ? "text" : "password"; btn.textContent = on ? "Hide" : "Show"; }; };
 
     function step1(note, cls) {
@@ -89,8 +91,7 @@
         <label>Choose a password<span class="pw"><input id="rxa-p" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters"><button type="button" id="rxa-eye">Show</button></span></label>
         <button class="b pri" id="rxa-in">Create account</button>
         <div class="hint">We'll email you a 6-digit code to confirm it's your address.</div>
-        <div class="or">or</div>
-        <button type="button" class="b" id="rxa-code">No password: email me a code</button>
+        <button type="button" class="rxa-link" id="rxa-code">No password? Email me a code instead</button>
         <div class="msg${cls ? " " + cls : ""}" id="rxa-m">${note ? esc(note) : ""}</div>${swap()}
       </form>`;
       bindTabs();
@@ -98,7 +99,7 @@
       eyeOn(el.querySelector("#rxa-eye"), p);
       el.querySelector("#rxa-f").onsubmit = async ev => {
         ev.preventDefault(); if (!okEmail(e)) return;
-        if (p.value.length < 8) { show("#rxa-m", "Choose a password of at least 8 characters, or use “No password: email me a code”.", "bad"); p.focus(); return; }
+        if (p.value.length < 8) { show("#rxa-m", "Choose a password of at least 8 characters, or use “Email me a code instead”.", "bad"); p.focus(); return; }
         const b = el.querySelector("#rxa-in"); b.disabled = true; b.textContent = "Creating your account…";
         const r = await post(`signup?redirect_to=${encodeURIComponent(location.origin + location.pathname)}`, { email, password: p.value, data: { has_password: true } });
         b.disabled = false; b.textContent = "Create account";

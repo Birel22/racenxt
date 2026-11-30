@@ -275,6 +275,7 @@
   .dur svg{width:13px;height:13px}
   .cd-car .car-ic{width:auto;height:12px;max-width:38px;flex:none}
   .countdown{position:relative}
+  #cd2.countdown{margin-top:8px}
   .countdown .cd-share{position:absolute;top:-1px;right:-1px;width:38px;height:32px;padding:0 0 1px 1px;border:1px solid var(--line);border-radius:0 12px 0 12px;background:linear-gradient(225deg,rgba(255,255,255,.055),rgba(255,255,255,.015));color:#7d808a;transition:color .15s,background .15s,border-color .15s}
   .countdown .cd-share:hover,.countdown .cd-share:focus-visible{color:var(--c,var(--lm));border-color:#3a3d45;background:linear-gradient(225deg,rgba(255,255,255,.09),rgba(255,255,255,.03))}
   .countdown .cd-share svg{width:14px;height:14px}
@@ -514,11 +515,11 @@
 .ff-none{text-align:center;color:var(--muted);padding:40px 16px;font-size:15px}
 @media (prefers-reduced-motion:reduce){.ff-search{animation:none}}
 </style>
-<script src="config.js?v=20261130-143035"></script>
-<script src="rnx-social.js?v=20261130-143035"></script>
-<script src="rnx-ui.js?v=20261130-143035"></script>
-<script src="rnx-edit.js?v=20261130-143035"></script>
-<script src="rnx-data.js?v=20261130-143035"></script>
+<script src="config.js?v=20261130-144237"></script>
+<script src="rnx-social.js?v=20261130-144237"></script>
+<script src="rnx-ui.js?v=20261130-144237"></script>
+<script src="rnx-edit.js?v=20261130-144237"></script>
+<script src="rnx-data.js?v=20261130-144237"></script>
 </head>
 <body>
 <div class="wrap">
@@ -572,13 +573,13 @@ const I18N = {
   en:{wTitle:"Where to watch", wLinks:"Links", searchEv:"Search events", searchPh:"Search an event, a place…", noEv:"No event found", wStream:"Official stream", wTiming:"Live timing", wSubTimingRace:"This race’s live timing", wSubTimingAll:"Positions and lap times, live", wTv:"TV broadcast", wSubRace:"Channels for this race", wSubAll:"Channels in your country", wOpens:"Opens the official website", wClose:"Close", docTitle:"Louis Race Hub", eyebrow:"Louis Delétraz · Season 2027", title:"Louis <em>Race Hub</em>", photoAlt:"Louis Delétraz with his Cadillac Hypercar",
       socials:"Social media", website:"Website", partners:"Partners", filterBy:"Filter by championship", all:"All", lmFull:"24 Hours of Le Mans",
       disclaimer:"Dates are provisional and subject to change.", poweredBy:"Powered by", shareLocal:"local time,", shareSoon:"Schedule: coming soon", shareMore:"Where to watch, times in your own time zone + add to your calendar:", close:"Close", next:"Next", raceLength:"Race length", maps:"View on Google Maps",
-      schedule:"Schedule", watch:"Where to watch", nextRace:"Next event", now:"Right now", racing:"Racing 🏁", season:"Season 2027", over:"Over — thanks for the support!",
+      schedule:"Schedule", watch:"Where to watch", nextRace:"Next event", sameWeekend:"Same weekend", now:"Right now", racing:"Racing 🏁", season:"Season 2027", over:"Over — thanks for the support!",
       days:"days", hours:"hours", min:"min", sec:"sec", notYet:"Not published yet.<br>Schedules usually come out a few weeks before the race.",
       official:"View on the official website ↗", localTrack:"Local track time", partialLM:"practice, qualifying and Hyperpole not published yet", locale:"en-GB", timeMode:"Time zone", trackTime:"Track time", myTime:"My time", yourTime:"Your local time", addOne:"Add to my calendar", addAll:"Add all to my calendar", calNote:"Saved in your phone’s calendar in your own time zone, with an alert 15 minutes before each session.", selectAll:"Select all", carShort:"Car", drivers:"Drivers", raceWord:"Race", ofWord:"of", seePast:"See past races", hidePast:"Hide past races", sharePage:"Share this page", seasonDone:"Season complete", share:"Share", shareText:"Follow Louis at {race}, {dates} 🏁", copied:"Link copied", copyLink:"Copy link", filter:"Filter", allChamps:"All races", n_imsa:"IMSA WeatherTech Championship", n_elms:"European Le Mans Series", n_alms:"Asian Le Mans Series", n_lm:"Le Mans 24 Hours", nextSession:"Next session", endsAround:"Ends around", then:"then", yourTimeShort:"your time", carSpecs:"Car specs", bopNote:"Power and weight subject to Balance of Performance.", more:"More", moreRaces:"More events", cancel:"Cancel", calHint:"Tap the calendar icon next to a session to add it — you can then select several at once. Saved in your own time zone, with an alert 15 minutes before.", selectNone:"Clear selection", pickNone:"Select sessions to add", addOneSel:"Add 1 session to my calendar", addN:"Add {n} sessions to my calendar", subscribe:"Subscribe to the calendar", incomplete:"Incomplete schedule — not published yet:", cat_fp:"free practice", cat_q:"qualifying", cat_r:"race", subTitle:"Subscribe to Louis’s calendar", subIntro:"Pick what you want on your phone. Race weekends are always included, and new schedules are added automatically.", sub_all:"Everything", sub_all_d:"Free practice, qualifying and races", sub_qr:"Qualifying & races", sub_qr_d:"No free practice", sub_r:"Races only", sub_r_d:"Just the race starts", subNote:"All race weekends and schedules, updated automatically on your phone."},
   fr:{wTitle:"Où regarder", wLinks:"Liens", searchEv:"Chercher un événement", searchPh:"Chercher un événement, un lieu…", noEv:"Aucun événement trouvé", wStream:"Stream officiel", wTiming:"Live timing", wSubTimingRace:"Le live timing de cette course", wSubTimingAll:"Classement et temps au tour, en direct", wTv:"Diffusion TV", wSubRace:"Chaînes pour cette course", wSubAll:"Chaînes dans ton pays", wOpens:"Ouvre le site officiel", wClose:"Fermer", docTitle:"Louis Race Hub", eyebrow:"Louis Delétraz · Saison 2027", title:"Louis <em>Race Hub</em>", photoAlt:"Louis Delétraz à côté de sa Cadillac Hypercar",
       socials:"Réseaux sociaux", website:"Site web", partners:"Partenaires", filterBy:"Filtrer par championnat", all:"Tout", lmFull:"24 Heures du Mans",
       disclaimer:"Dates indicatives, susceptibles de changer.", poweredBy:"Propulsé par", shareLocal:"heure locale,", shareSoon:"Horaires : bientôt disponibles", shareMore:"Où regarder, les horaires à ton heure + ajout au calendrier :", close:"Fermer", next:"Prochaine", raceLength:"Durée de course", maps:"Voir sur Google Maps",
-      schedule:"Horaires", watch:"Où regarder", nextRace:"Prochain événement", now:"En ce moment", racing:"En course 🏁", season:"Saison 2027", over:"Terminée — merci pour le soutien !",
+      schedule:"Horaires", watch:"Où regarder", nextRace:"Prochain événement", sameWeekend:"Même week-end", now:"En ce moment", racing:"En course 🏁", season:"Saison 2027", over:"Terminée — merci pour le soutien !",
       days:"jours", hours:"heures", min:"min", sec:"sec", notYet:"Pas encore publié.<br>Les horaires sortent en général quelques semaines avant la course.",
       official:"Voir sur le site officiel ↗", localTrack:"Heure locale du circuit", partialLM:"essais, qualifs et Hyperpole pas encore publiés", locale:"fr-FR", timeMode:"Fuseau horaire", trackTime:"Heure du circuit", myTime:"Mon heure", yourTime:"Ton heure locale", addOne:"Ajouter à mon calendrier", addAll:"Tout ajouter à mon calendrier", calNote:"Enregistré dans le calendrier de ton téléphone à ton heure locale, avec une alerte 15 minutes avant chaque session.", selectAll:"Tout sélectionner", carShort:"Voiture", drivers:"Pilotes", raceWord:"Course", ofWord:"sur", seePast:"Voir les courses passées", hidePast:"Masquer les courses passées", sharePage:"Partager cette page", seasonDone:"Saison terminée", share:"Partager", shareText:"Suis Louis à {race}, {dates} 🏁", copied:"Lien copié", copyLink:"Copier le lien", filter:"Filtre", allChamps:"Toutes", n_imsa:"IMSA WeatherTech Championship", n_elms:"European Le Mans Series", n_alms:"Asian Le Mans Series", n_lm:"24 Heures du Mans", nextSession:"Prochaine session", endsAround:"Fin vers", then:"puis", yourTimeShort:"ton heure", carSpecs:"Fiche technique", bopNote:"Puissance et poids soumis à la Balance de Performance (BoP).", more:"Plus", moreRaces:"Plus d’événements", cancel:"Annuler", calHint:"Touche l’icône calendrier à côté d’une session pour l’ajouter — tu pourras alors en sélectionner plusieurs d’un coup. Enregistré à ton heure locale, avec une alerte 15 minutes avant.", selectNone:"Tout désélectionner", pickNone:"Sélectionne les sessions à ajouter", addOneSel:"Ajouter 1 session à mon calendrier", addN:"Ajouter {n} sessions à mon calendrier", subscribe:"S’abonner au calendrier", incomplete:"Horaire incomplet — pas encore publié :", cat_fp:"essais libres", cat_q:"qualifs", cat_r:"course", subTitle:"S’abonner au calendrier de Louis", subIntro:"Choisis ce que tu veux dans ton téléphone. Les week-ends de course sont toujours inclus, et les nouveaux horaires s’ajoutent automatiquement.", sub_all:"Tout", sub_all_d:"Essais libres, qualifs et courses", sub_qr:"Qualifs & courses", sub_qr_d:"Sans les essais libres", sub_r:"Courses seulement", sub_r_d:"Juste les départs des courses", subNote:"Tous les week-ends de course et les horaires, mis à jour automatiquement sur ton téléphone."},
 };
@@ -818,7 +819,7 @@ document.getElementById("sub-open").addEventListener("click", () => { ttOpenIdx 
 document.getElementById("tt").addEventListener("click", e => { if (e.target.id === "tt") closeTT(); });
 document.getElementById("tt-close").addEventListener("click", closeTT);
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !document.getElementById("tt").hidden) closeTT(); });
-document.getElementById("cd").addEventListener("click", e => { const b = e.target.closest(".cd-tt"); if (b) openTT(+b.dataset.i); });
+document.addEventListener("click", e => { const b = e.target.closest("#cd .cd-tt, #cd2 .cd-tt"); if (b) openTT(+b.dataset.i); });
 document.getElementById("list").addEventListener("click", e => { const b = e.target.closest(".tt-btn"); if (b) openTT(+b.dataset.i); });
 
 
@@ -1000,17 +1001,29 @@ function sessionState(ev, now){
 const fmtLocal = dt => { let x = dt.toLocaleString(T("locale"), {weekday:"short", hour:"2-digit", minute:"2-digit", hourCycle:"h23"}); return x.charAt(0).toUpperCase()+x.slice(1); };
 const fmtTime = dt => dt.toLocaleTimeString(T("locale"), {hour:"2-digit", minute:"2-digit", hourCycle:"h23"});
 let cdKey = null;
+// two races on the same weekend (Louis kept both, or hasn't chosen yet): fans see both cards, one above the other
 function tick(){
   const now = NOW(), cd = document.getElementById("cd");
+  if (cdKey === null){ cd.dataset.k = ""; const c2 = document.getElementById("cd2"); if (c2) c2.dataset.k = ""; cdKey = 1; }
   const ev = EVENTS.find(e => !evDone(e, now));
-  if (!ev){ const k = LANG+"end"; if (cdKey===k) return; cdKey=k; cd.className="countdown"; cd.innerHTML = `<div class="cd-label"><small>${T("season")}</small><b>${T("over")}</b></div>`; return; }
+  const other = ev && EVENTS.find(o => o !== ev && !evDone(o, now) && o.series !== ev.series && o.s <= ev.e && ev.s <= o.e);
+  let c2 = document.getElementById("cd2");
+  if (other && !c2){ c2 = document.createElement("div"); c2.id = "cd2"; cd.after(c2); }
+  if (c2 && !other){ c2.remove(); c2 = null; }
+  cd.classList.toggle("cd-pair", !!other);
+  tickOne(cd, ev, now, false);
+  if (other) tickOne(c2, other, now, true);
+}
+function tickOne(cd, ev, now, second){
+  const keep = cls => cls + (second ? " cd-second" : (cd.classList.contains("cd-pair") ? " cd-pair" : ""));
+  if (!ev){ const k = LANG+"end"; if (cd.dataset.k===k) return; cd.dataset.k=k; cd.className="countdown"; cd.innerHTML = `<div class="cd-label"><small>${T("season")}</small><b>${T("over")}</b></div>`; return; }
   const st = sessionState(ev, now);
   const p = n => String(n).padStart(2,"0");
   const sub = `${ev.flag} ${esc(L(ev.country))} · ${LABEL[ev.series]} · ${dateLabel(ev).big} ${dateLabel(ev).small}`;
   // 1) session en cours -> LIVE
   if (st && st.live){
-    const k = LANG+"live"+ev.id+st.live.utc; if (cdKey === k) return; cdKey = k;
-    cd.className = "countdown " + ev.series;
+    const k = LANG+"live"+ev.id+st.live.utc; if (cd.dataset.k === k) return; cd.dataset.k = k;
+    cd.className = keep("countdown " + ev.series);
     cd.innerHTML = `<div class="cd-label"><small>${esc(L(ev.name))}</small><b class="live-line"><span class="live-badge"><i></i>LIVE</span>${esc(L(st.live.label))}</b><span>${sub}</span><span class="cd-sub">${T("endsAround")} ${fmtTime(sesEnd(st.live))}${st.next ? ` · ${T("then")} ${esc(L(st.next.label))} ${fmtLocal(sesStart(st.next))}` : ""}</span></div><div class="cd-right">${watchBtn(ev)}</div>`;
     return;
   }
@@ -1018,8 +1031,8 @@ function tick(){
   const target = st && st.next ? sesStart(st.next) : d(ev.s);
   const inWeekend = now >= d(ev.s);
   if (!st && inWeekend){
-    const k = LANG+"cur"+ev.id; if (cdKey === k) return; cdKey = k;
-    cd.className = "countdown " + ev.series;
+    const k = LANG+"cur"+ev.id; if (cd.dataset.k === k) return; cd.dataset.k = k;
+    cd.className = keep("countdown " + ev.series);
     cd.innerHTML = `<div class="cd-label"><small>${T("now")}</small><b>${esc(L(ev.name))}</b><span>${sub}</span></div><div class="cd-right"><b style="color:var(--c);font:700 26px 'Barlow Condensed';text-transform:uppercase">${T("racing")}</b>${watchBtn(ev)}</div>`;
     return;
   }
@@ -1028,15 +1041,15 @@ function tick(){
   const H = Math.floor(t/3600000); t%=3600000;
   const M = Math.floor(t/60000), Sx = Math.floor((t%60000)/1000);
   const key = LANG+"nxt"+ev.id+(st && st.next ? st.next.utc : "");
-  if (cdKey === key){
+  if (cd.dataset.k === key){
     const set=(u,v)=>{const el=cd.querySelector(`[data-u="${u}"]`); if(el) el.textContent=v;};
     set("d",D); set("h",p(H)); set("m",p(M)); set("s",p(Sx)); return;
   }
-  cdKey = key;
+  cd.dataset.k = key;
   const firstSession = st && st.next && TIMETABLES[ev.id].sessions[0] === st.next;
-  const label = st && st.next ? (firstSession && !inWeekend ? T("nextRace") : T("nextSession")) : T("nextRace");
+  const label = second && !(st && st.next && !firstSession) ? T("sameWeekend") : st && st.next ? (firstSession && !inWeekend ? T("nextRace") : T("nextSession")) : T("nextRace");
   const sesLine = st && st.next ? `<span class="cd-sub"><b class="cd-ses">${esc(L(st.next.label))}</b> — ${fmtLocal(sesStart(st.next))} <span class="cd-yt">(${T("yourTimeShort")})</span></span>` : "";
-  cd.className = "countdown " + ev.series;
+  cd.className = keep("countdown " + ev.series);
   cd.innerHTML = `<div class="cd-label"><small>${label}</small><b>${esc(L(ev.name))}</b><span>${sub}</span>${sesLine}</div>
     <div class="cd-right"><div class="cd-units"><div><b data-u="d">${D}</b><small>${T("days")}</small></div><div><b data-u="h">${p(H)}</b><small>${T("hours")}</small></div><div><b data-u="m">${p(M)}</b><small>${T("min")}</small></div><div><b data-u="s">${p(Sx)}</b><small>${T("sec")}</small></div></div>${watchBtn(ev)}</div>`;
 }

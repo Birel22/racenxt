@@ -7,9 +7,9 @@
 <title>Racenxt Admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
-<script src="config.js?v=20261130-143035"></script>
-<script src="rnx-auth.js?v=20261130-143035"></script>
-<script src="rnx-ui.js?v=20261130-143035"></script>
+<script src="config.js?v=20261130-144237"></script>
+<script src="rnx-auth.js?v=20261130-144237"></script>
+<script src="rnx-ui.js?v=20261130-144237"></script>
 <style>
   :root{--bg:#0b0c0f;--side:#101115;--panel:#15161b;--panel2:#1b1c22;--line:#26282e;--line2:#33363d;--text:#f4f4f2;--dim:#a9abb2;--mute:#7d808a;--acc:#FF5A1F;--good:#5fcf6e;--warn:#f2b20f;--bad:#e8352f;--side-w:232px}
   *{box-sizing:border-box}
@@ -305,6 +305,7 @@
   .sw{display:flex;align-items:center;gap:8px;cursor:pointer}
   .sw input{width:auto;min-height:0}
 .ck{margin:0 0 10px}
+.spc-list{display:grid;gap:6px;max-height:46vh;overflow:auto} .spc{display:flex;gap:8px;align-items:center;font-size:14px} .spc .muted{margin-left:auto;font-size:12px}
 </style>
 </head>
 <body>
@@ -1371,7 +1372,7 @@ function carsView(p){
       <label class="car-hd"><input type="checkbox" data-car="${i}" ${c.keep === false ? "" : "checked"}> <b>${esc(c.name)}</b>
         ${c.in_library ? `<span class="chip good">${c.linked ? "In library · linked" : "In library"}</span>` : `<span class="chip warn">New car</span>`}
         <span class="muted">${esc([c.category, (c.classes || []).filter(x => x !== c.category).join(", "), c.count ? `${c.count} car${c.count > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · "))}</span></label>
-      ${c.in_library ? "" : `<div class="car-specs"><span class="muted">Specs are looked up once you approve: Vehicles › Specs to review.</span></div>
+      ${c.in_library ? "" : `<div class="car-specs"><span class="muted">After you approve, you choose who looks up its specs: the agent, or you ask Claude.</span></div>
         ${c.spec_url ? `<div style="font-size:12.5px;margin-top:6px">Specs from ${linkHtml(c.spec_url)}</div>` : ""}`}
     </div>`).join("")}</div>
     <div class="dim" style="font-size:12.5px;margin-top:8px">Approve adds the new cars to the library and links every ticked car to this championship. Untick a car to leave it out; Edit to fix a spec first.</div>`;
@@ -1408,12 +1409,12 @@ function carsProposal(p, box, only){
   const done = () => { if (only) location.hash = `#/championships/${only.slug}`; else route(); };
   box.querySelector('[data-act="approve"]').onclick = () => {
     const cars = picked(); if (!cars.some(c => c.keep)) return alert("Tick at least one car, or Reject.");
-    guard(async () => { await rpc("apply_cars", { p_id:p.id, p_payload:{ ...p.payload, cars } }); await loadRef(); done(); }, `${cars.filter(c => c.keep).length} car${cars.filter(c => c.keep).length > 1 ? "s" : ""} saved`);
+    guard(async () => { await rpc("apply_cars", { p_id:p.id, p_payload:{ ...p.payload, cars } }); await loadRef(); await specsChoice(specsUndecided(cars.filter(c => c.keep).map(c => c.name))); done(); }, `${cars.filter(c => c.keep).length} car${cars.filter(c => c.keep).length > 1 ? "s" : ""} saved`);
   };
   box.querySelector('[data-act="edit"]').onclick = async () => {
     const r = await drawer("Edit cars", [{ k:"payload", l:"Cars (fix a name or a spec, then approve)", type:"textarea" }], { payload: JSON.stringify({ ...p.payload, cars: picked() }, null, 2) }, { ok:"Approve with changes" });
     if (!r) return; let pl; try { pl = JSON.parse(r.payload); } catch(e){ return alert("That's not valid JSON."); }
-    guard(async () => { await rpc("apply_cars", { p_id:p.id, p_payload:pl }); await loadRef(); done(); }, "Cars saved");
+    guard(async () => { await rpc("apply_cars", { p_id:p.id, p_payload:pl }); await loadRef(); await specsChoice(specsUndecided((pl.cars || []).filter(c => c.keep !== false).map(c => c.name))); done(); }, "Cars saved");
   };
   box.querySelector('[data-act="reject"]').onclick = async () => { const r = await rejectBox(p); if (!r) return; guard(async () => { await rpc("reject_proposal", { p_id:p.id, p_reason:r.why, p_rule:r.rule }); route(); }, "Rejected"); };
 }
@@ -1775,17 +1776,37 @@ const fmtSpec = {
 };
 // does a library car still miss a required figure of the sheet?
 const specsMissing = v => SPEC_REQ.filter(k => v[k] == null || v[k] === "");
+// library cars that miss specs and nobody has chosen yet who looks them up (names: only these cars)
+const specsUndecided = names => { const want = names && new Set(names.map(n => String(n).trim().toLowerCase()));
+  return D.vehicles.filter(v => v.status === "approved" && !v.specs_by && v.category !== "kart chassis" && !v.specs_pending && specsMissing(v).length && (!want || want.has(v.name.trim().toLowerCase()))); };
+// who looks up the specs: the agent (paid with the API key, starts now) or Claude (Louis asks in chat, on his Claude plan)
+async function specsChoice(cars){
+  if (!cars.length) return;
+  const cost = Math.max(1, Math.round(cars.length * 0.5));
+  const r = await drawer(`Specs for ${cars.length} car${cars.length > 1 ? "s" : ""}`, [{ html:`
+    <p style="margin:0 0 10px">These cars are in the library but miss specs. Who should look them up?</p>
+    <div class="spc-list">${cars.map(v => `<label class="spc"><input type="checkbox" data-spc="${v.id}" checked> ${esc(v.name)} <span class="muted">${specsMissing(v).length} missing</span></label>`).join("")}</div>
+    <p class="dim" style="font-size:12.5px;margin:12px 0 0"><b>Agent:</b> starts now, about $0.50 a car (≈ $${cost} here), paid with the API key.<br><b>Claude:</b> free on your Claude plan. The cars wait under Vehicles › For Claude until you ask Claude in chat to fill them.</p>` }],
+    {}, { ok:"Look up with the agent",
+      collect: () => ({ ids:[...$("#dr-b").querySelectorAll("[data-spc]:checked")].map(x => x.dataset.spc) }),
+      after: () => { $("#dr-cancel").textContent = "Decide later"; $("#dr-ok").insertAdjacentHTML("beforebegin", `<button class="btn" id="dr-claude">I'll ask Claude</button>`);
+        $("#dr-claude").onclick = () => closeDrawer({ __claude:true, ids:[...$("#dr-b").querySelectorAll("[data-spc]:checked")].map(x => x.dataset.spc) }); } });
+  if (!r || !r.ids?.length) return;
+  const by = r.__claude ? "claude" : "agent";
+  await api(`vehicles?id=in.(${r.ids.join(",")})`, { method:"PATCH", body: JSON.stringify(by === "agent" ? { specs_by:by, specs_tried_at:null, specs_attempts:0 } : { specs_by:by }) });
+  await loadRef();
+  toast(by === "agent" ? `The agent is looking up ${r.ids.length} car${r.ids.length > 1 ? "s" : ""}` : `${r.ids.length} car${r.ids.length > 1 ? "s" : ""} left for Claude`);
+}
 async function vehicles(){
   const rank = v => v.status === "approved" ? 1 : v.suggested ? 0 : 2;
   const rows = [...D.vehicles].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
   listPage("Vehicles", rows, [
     { l:"Vehicle", f:v => `<b>${esc(v.name)}</b>${(v.classes || []).length ? `<div class="vcls">${v.classes.map(c => `<span>${esc(c)}</span>`).join("")}</div>` : ""}` },
     { l:"Type", f:v => { const k = rnxVehKind(v, ""), t = RNX_VK[k]; return `<span class="vk${v.kind ? "" : " guess"}" title="${v.kind ? "" : "Guessed from its classes: open it to set the type"}">${t.svg}<small>${t.l}</small></span>`; } },
-    { l:"Specs", f:v => { if (v.status !== "approved" && !v.suggested) return '<span class="muted">—</span>'; const m = specsMissing(v); return v.specs_pending ? '<span class="chip warn">To review</span>' : m.length ? `<span class="chip" title="Missing: ${esc(m.join(", "))}">${m.length} missing</span>` : '<span class="chip good">Complete</span>'; } },
+    { l:"Specs", f:v => { if (v.status !== "approved" && !v.suggested) return '<span class="muted">—</span>'; const m = specsMissing(v); return v.specs_pending ? '<span class="chip warn">To review</span>' : m.length ? `<span class="chip" title="Missing: ${esc(m.join(", "))}">${m.length} missing${v.specs_by === "claude" ? " · for Claude" : v.specs_by === "agent" ? " · agent" : ""}</span>` : '<span class="chip good">Complete</span>'; } },
     { l:"Status", f:v => v.status === "approved" ? '<span class="chip good">In catalogue</span>' : v.suggested ? '<span class="chip warn">Suggested by a user · to review</span>' : '<span class="chip">A user\'s own car</span>' }
   ], () => editVehicle(), editVehicle, "+ Add vehicle");
   // specs: looked up by themselves when a car joins the library (retried weekly, 3 tries); this runs it now
-  const miss = D.vehicles.filter(v => (v.status === "approved" || v.suggested) && v.category !== "kart chassis" && !v.specs_pending && specsMissing(v).length).length;
   // specs the agent found: nothing is on fans' pages until approved here
   const pend = D.vehicles.filter(v => v.specs_pending);
   if (pend.length) {
@@ -1823,8 +1844,10 @@ async function vehicles(){
       card.querySelector('[data-sa="edit"]').onclick = () => editVehicle({ ...v, ...fields(), __pending: true });
     });
   }
-  if (miss) { $("#l-add").insertAdjacentHTML("beforebegin", `<button class="btn ai" id="v-specs"${aiBusy("specs") ? " disabled" : ""} title="Cars joining the library get their specs looked up by themselves, and again each week (3 tries) while a required figure is missing. This looks them up now.">Find missing specs · ${miss}</button>`);
-    $("#v-specs").onclick = () => { runAgent({ action:"specs" }, "Car specs", "specs"); $("#v-specs").disabled = true; $("#v-specs").textContent = "Looking up specs…"; }; }
+  const undecided = specsUndecided(), forClaude = D.vehicles.filter(v => v.specs_by === "claude" && !v.specs_pending && specsMissing(v).length);
+  if (undecided.length) { $("#l-add").insertAdjacentHTML("beforebegin", `<button class="btn ai" id="v-specs" title="Choose who looks up their specs: the agent, or you ask Claude">Missing specs · ${undecided.length}</button>`);
+    $("#v-specs").onclick = async () => { await specsChoice(undecided); route(); }; }
+  if (forClaude.length) $("#l-add").insertAdjacentHTML("beforebegin", `<span class="chip" title="${esc(forClaude.map(v => v.name).join(", "))}" style="align-self:center">For Claude · ${forClaude.length}</span>`);
 }
 async function editVehicle(v){
   let drive = v?.drivetrain || "", vkind = v?.kind || "";

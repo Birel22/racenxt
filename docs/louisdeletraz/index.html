@@ -101,6 +101,13 @@
   .share-btn:hover{color:var(--text);background:rgba(255,255,255,.06)}
   .share-btn:focus-visible{outline:2px solid var(--lm);outline-offset:2px}
   .share-btn svg{width:16px;height:16px}
+  .tt-head h3 .tt-share{position:static;display:inline-flex;vertical-align:middle;margin:-4px 0 0 6px;width:32px;height:32px}
+  .page-share{position:absolute;top:20px;right:118px;z-index:2;width:38px;height:38px;display:flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(13,14,17,.65);color:#f4f4f2;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  .page-share svg{width:17px;height:17px} .page-share:focus-visible{outline:2px solid var(--lm);outline-offset:2px}
+  .past-wrap{display:flex;justify-content:center;margin:26px 0 8px}
+  .past-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--dim);font:600 15px 'Barlow',sans-serif;cursor:pointer}
+  .past-btn span{font-size:13px;color:var(--mute)} .past-btn:hover{color:var(--text)}
+  @media (max-width:420px){ .ff-pre{display:none} }
   .ev .name{padding-right:26px}
   .ev.flash{box-shadow:0 0 0 2px var(--c);transition:box-shadow .3s}
   #toast{position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(10px);background:var(--text);color:var(--bg);font:600 14px 'Barlow',sans-serif;padding:9px 16px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:70}
@@ -341,6 +348,7 @@
     .hero h1{font-size:38px;margin:2px 0 0}
     .eyebrow{font-size:12px}
     .lang{top:12px;right:12px}
+    .page-share{top:12px;right:110px}
     .lang button{padding:5px 10px}
     .hero-text{padding:14px 16px}
     .logo{top:14px;left:16px;width:calc(92px * var(--lgs,1));max-width:38%}
@@ -529,6 +537,7 @@
     <div class="hero">
       <img class="photo" id="rnx-photo" src="" alt="" data-i18n-alt="photoAlt">
       <img class="logo" id="rnx-logo" src="" alt="" hidden>
+      <button type="button" class="page-share" id="page-share" data-i18n-aria="sharePage" aria-label="Share this page"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M8 7.5l4-4 4 4"/><path d="M6 11.5v7a1.5 1.5 0 0 0 1.5 1.5h9a1.5 1.5 0 0 0 1.5-1.5v-7"/></g></svg></button>
       <div class="lang" role="group" aria-label="Language / Langue">
         <button data-lang="en" aria-pressed="true">EN</button>
         <button data-lang="fr" aria-pressed="false">FR</button>
@@ -576,13 +585,13 @@ const I18N = {
       disclaimer:"Dates are provisional and subject to change.", poweredBy:"Powered by", shareLocal:"local time,", shareSoon:"Schedule: coming soon", shareMore:"Where to watch, times in your own time zone + add to your calendar:", close:"Close", next:"Next", raceLength:"Race length", maps:"View on Google Maps",
       schedule:"Schedule", watch:"Where to watch", nextRace:"Next event", now:"Right now", racing:"Racing 🏁", season:"Season 2027", over:"Over — thanks for the support!",
       days:"days", hours:"hours", min:"min", sec:"sec", notYet:"Not published yet.<br>Schedules usually come out a few weeks before the race.",
-      official:"View on the official website ↗", localTrack:"Local track time", partialLM:"practice, qualifying and Hyperpole not published yet", locale:"en-GB", timeMode:"Time zone", trackTime:"Track time", myTime:"My time", yourTime:"Your local time", addOne:"Add to my calendar", addAll:"Add all to my calendar", calNote:"Saved in your phone’s calendar in your own time zone, with an alert 15 minutes before each session.", selectAll:"Select all", carShort:"Car", drivers:"Drivers", raceWord:"Event", seasonDone:"Season complete", share:"Share", shareText:"Follow Louis at {race}, {dates} 🏁", copied:"Link copied", filter:"Filter", allChamps:"All events", n_imsa:"IMSA WeatherTech Championship", n_elms:"European Le Mans Series", n_alms:"Asian Le Mans Series", n_lm:"Le Mans 24 Hours", nextSession:"Next session", endsAround:"Ends around", then:"then", yourTimeShort:"your time", carSpecs:"Car specs", bopNote:"Power and weight subject to Balance of Performance.", more:"More", moreRaces:"More events", cancel:"Cancel", calHint:"Tap the calendar icon next to a session to add it — you can then select several at once. Saved in your own time zone, with an alert 15 minutes before.", selectNone:"Clear selection", pickNone:"Select sessions to add", addOneSel:"Add 1 session to my calendar", addN:"Add {n} sessions to my calendar", subscribe:"Subscribe to the calendar", incomplete:"Incomplete schedule — not published yet:", cat_fp:"free practice", cat_q:"qualifying", cat_r:"race", subTitle:"Subscribe to Louis’s calendar", subIntro:"Pick what you want on your phone. Race weekends are always included, and new schedules are added automatically.", sub_all:"Everything", sub_all_d:"Free practice, qualifying and races", sub_qr:"Qualifying & races", sub_qr_d:"No free practice", sub_r:"Races only", sub_r_d:"Just the race starts", subNote:"All race weekends and schedules, updated automatically on your phone."},
+      official:"View on the official website ↗", localTrack:"Local track time", partialLM:"practice, qualifying and Hyperpole not published yet", locale:"en-GB", timeMode:"Time zone", trackTime:"Track time", myTime:"My time", yourTime:"Your local time", addOne:"Add to my calendar", addAll:"Add all to my calendar", calNote:"Saved in your phone’s calendar in your own time zone, with an alert 15 minutes before each session.", selectAll:"Select all", carShort:"Car", drivers:"Drivers", raceWord:"Race", ofWord:"of", seePast:"See past races", hidePast:"Hide past races", sharePage:"Share this page", seasonDone:"Season complete", share:"Share", shareText:"Follow Louis at {race}, {dates} 🏁", copied:"Link copied", filter:"Filter", allChamps:"All events", n_imsa:"IMSA WeatherTech Championship", n_elms:"European Le Mans Series", n_alms:"Asian Le Mans Series", n_lm:"Le Mans 24 Hours", nextSession:"Next session", endsAround:"Ends around", then:"then", yourTimeShort:"your time", carSpecs:"Car specs", bopNote:"Power and weight subject to Balance of Performance.", more:"More", moreRaces:"More events", cancel:"Cancel", calHint:"Tap the calendar icon next to a session to add it — you can then select several at once. Saved in your own time zone, with an alert 15 minutes before.", selectNone:"Clear selection", pickNone:"Select sessions to add", addOneSel:"Add 1 session to my calendar", addN:"Add {n} sessions to my calendar", subscribe:"Subscribe to the calendar", incomplete:"Incomplete schedule — not published yet:", cat_fp:"free practice", cat_q:"qualifying", cat_r:"race", subTitle:"Subscribe to Louis’s calendar", subIntro:"Pick what you want on your phone. Race weekends are always included, and new schedules are added automatically.", sub_all:"Everything", sub_all_d:"Free practice, qualifying and races", sub_qr:"Qualifying & races", sub_qr_d:"No free practice", sub_r:"Races only", sub_r_d:"Just the race starts", subNote:"All race weekends and schedules, updated automatically on your phone."},
   fr:{wTitle:"Où regarder", wLinks:"Liens", searchEv:"Chercher un événement", searchPh:"Chercher un événement, un lieu…", noEv:"Aucun événement trouvé", wStream:"Stream officiel", wTiming:"Live timing", wSubTimingRace:"Le live timing de cette course", wSubTimingAll:"Classement et temps au tour, en direct", wTv:"Diffusion TV", wSubRace:"Chaînes pour cette course", wSubAll:"Chaînes dans ton pays", wOpens:"Ouvre le site officiel", wClose:"Fermer", docTitle:"Louis Race Hub", eyebrow:"Louis Delétraz · Saison 2027", title:"Louis <em>Race Hub</em>", photoAlt:"Louis Delétraz à côté de sa Cadillac Hypercar",
       socials:"Réseaux sociaux", website:"Site web", partners:"Partenaires", filterBy:"Filtrer par championnat", all:"Tout", lmFull:"24 Heures du Mans",
       disclaimer:"Dates indicatives, susceptibles de changer.", poweredBy:"Propulsé par", shareLocal:"heure locale,", shareSoon:"Horaires : bientôt disponibles", shareMore:"Où regarder, les horaires à ton heure + ajout au calendrier :", close:"Fermer", next:"Prochaine", raceLength:"Durée de course", maps:"Voir sur Google Maps",
       schedule:"Horaires", watch:"Où regarder", nextRace:"Prochain événement", now:"En ce moment", racing:"En course 🏁", season:"Saison 2027", over:"Terminée — merci pour le soutien !",
       days:"jours", hours:"heures", min:"min", sec:"sec", notYet:"Pas encore publié.<br>Les horaires sortent en général quelques semaines avant la course.",
-      official:"Voir sur le site officiel ↗", localTrack:"Heure locale du circuit", partialLM:"essais, qualifs et Hyperpole pas encore publiés", locale:"fr-FR", timeMode:"Fuseau horaire", trackTime:"Heure du circuit", myTime:"Mon heure", yourTime:"Ton heure locale", addOne:"Ajouter à mon calendrier", addAll:"Tout ajouter à mon calendrier", calNote:"Enregistré dans le calendrier de ton téléphone à ton heure locale, avec une alerte 15 minutes avant chaque session.", selectAll:"Tout sélectionner", carShort:"Voiture", drivers:"Pilotes", raceWord:"Événement", seasonDone:"Saison terminée", share:"Partager", shareText:"Suis Louis à {race}, {dates} 🏁", copied:"Lien copié", filter:"Filtre", allChamps:"Tous les événements", n_imsa:"IMSA WeatherTech Championship", n_elms:"European Le Mans Series", n_alms:"Asian Le Mans Series", n_lm:"24 Heures du Mans", nextSession:"Prochaine session", endsAround:"Fin vers", then:"puis", yourTimeShort:"ton heure", carSpecs:"Fiche technique", bopNote:"Puissance et poids soumis à la Balance de Performance (BoP).", more:"Plus", moreRaces:"Plus d’événements", cancel:"Annuler", calHint:"Touche l’icône calendrier à côté d’une session pour l’ajouter — tu pourras alors en sélectionner plusieurs d’un coup. Enregistré à ton heure locale, avec une alerte 15 minutes avant.", selectNone:"Tout désélectionner", pickNone:"Sélectionne les sessions à ajouter", addOneSel:"Ajouter 1 session à mon calendrier", addN:"Ajouter {n} sessions à mon calendrier", subscribe:"S’abonner au calendrier", incomplete:"Horaire incomplet — pas encore publié :", cat_fp:"essais libres", cat_q:"qualifs", cat_r:"course", subTitle:"S’abonner au calendrier de Louis", subIntro:"Choisis ce que tu veux dans ton téléphone. Les week-ends de course sont toujours inclus, et les nouveaux horaires s’ajoutent automatiquement.", sub_all:"Tout", sub_all_d:"Essais libres, qualifs et courses", sub_qr:"Qualifs & courses", sub_qr_d:"Sans les essais libres", sub_r:"Courses seulement", sub_r_d:"Juste les départs des courses", subNote:"Tous les week-ends de course et les horaires, mis à jour automatiquement sur ton téléphone."},
+      official:"Voir sur le site officiel ↗", localTrack:"Heure locale du circuit", partialLM:"essais, qualifs et Hyperpole pas encore publiés", locale:"fr-FR", timeMode:"Fuseau horaire", trackTime:"Heure du circuit", myTime:"Mon heure", yourTime:"Ton heure locale", addOne:"Ajouter à mon calendrier", addAll:"Tout ajouter à mon calendrier", calNote:"Enregistré dans le calendrier de ton téléphone à ton heure locale, avec une alerte 15 minutes avant chaque session.", selectAll:"Tout sélectionner", carShort:"Voiture", drivers:"Pilotes", raceWord:"Course", ofWord:"sur", seePast:"Voir les courses passées", hidePast:"Masquer les courses passées", sharePage:"Partager cette page", seasonDone:"Saison terminée", share:"Partager", shareText:"Suis Louis à {race}, {dates} 🏁", copied:"Lien copié", filter:"Filtre", allChamps:"Tous les événements", n_imsa:"IMSA WeatherTech Championship", n_elms:"European Le Mans Series", n_alms:"Asian Le Mans Series", n_lm:"24 Heures du Mans", nextSession:"Prochaine session", endsAround:"Fin vers", then:"puis", yourTimeShort:"ton heure", carSpecs:"Fiche technique", bopNote:"Puissance et poids soumis à la Balance de Performance (BoP).", more:"Plus", moreRaces:"Plus d’événements", cancel:"Annuler", calHint:"Touche l’icône calendrier à côté d’une session pour l’ajouter — tu pourras alors en sélectionner plusieurs d’un coup. Enregistré à ton heure locale, avec une alerte 15 minutes avant.", selectNone:"Tout désélectionner", pickNone:"Sélectionne les sessions à ajouter", addOneSel:"Ajouter 1 session à mon calendrier", addN:"Ajouter {n} sessions à mon calendrier", subscribe:"S’abonner au calendrier", incomplete:"Horaire incomplet — pas encore publié :", cat_fp:"essais libres", cat_q:"qualifs", cat_r:"course", subTitle:"S’abonner au calendrier de Louis", subIntro:"Choisis ce que tu veux dans ton téléphone. Les week-ends de course sont toujours inclus, et les nouveaux horaires s’ajoutent automatiquement.", sub_all:"Tout", sub_all_d:"Essais libres, qualifs et courses", sub_qr:"Qualifs & courses", sub_qr_d:"Sans les essais libres", sub_r:"Courses seulement", sub_r_d:"Juste les départs des courses", subNote:"Tous les week-ends de course et les horaires, mis à jour automatiquement sur ton téléphone."},
 };
 const MONTHS = {en:["January","February","March","April","May","June","July","August","September","October","November","December"],
                 fr:["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"]};
@@ -652,29 +661,37 @@ function ffSearchSync(){
   q.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { Q = q.value.trim(); render(); }, 120); });
   q.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); close(); } if (e.key === "Enter") { e.preventDefault(); q.blur(); } });
 })();
-let filter = "all";
+let filter = "all", showPast = false;
 function render(){
   const list = document.getElementById("list");
-  const shown = EVENTS.filter(e => (filter==="all" || e.series===filter) && evMatch(e)); ffSearchSync();
-  const groups = {};
-  shown.forEach(e => { const k = e.s.slice(0,7); (groups[k] ||= []).push(e); });
-  const multiY = new Set(Object.keys(groups).map(k => k.slice(0,4))).size > 1;
-  list.innerHTML = Object.keys(groups).sort().map(k => { const m = +k.slice(5,7)-1, yr = +k.slice(0,4); return `
+  const all = EVENTS.filter(e => (filter==="all" || e.series===filter) && evMatch(e)); ffSearchSync();
+  // races that are over go to the bottom, behind a button (a search shows them too)
+  const pastEv = all.filter(e => d(e.e) < today), upcoming = all.filter(e => d(e.e) >= today);
+  const months = (list0, newestFirst) => { const g = {}; list0.forEach(e => { const k = e.s.slice(0,7); (g[k] ||= []).push(e); }); return { g, keys: Object.keys(g).sort(), newestFirst }; };
+  const block = ({ g, keys, newestFirst }) => { const multiY = new Set(keys.map(k => k.slice(0,4))).size > 1; return (newestFirst ? keys.reverse() : keys).map(k => monthHtml(k, newestFirst ? [...g[k]].reverse() : g[k], multiY)).join(""); };
+  const openPast = showPast || !!Q;
+  list.innerHTML = block(months(upcoming))
+    + (pastEv.length ? `<div class="past-wrap"><button type="button" class="past-btn" id="past-btn" aria-expanded="${openPast}">${openPast ? T("hidePast") : T("seePast")} <span>${pastEv.length}</span></button></div>${openPast ? `<div class="past-list">${block(months(pastEv, true))}</div>` : ""}` : "")
+    + (Q && !all.length ? `<p class="ff-none">${T("noEv")}</p>` : "");
+  const pb = document.getElementById("past-btn"); if (pb) pb.onclick = () => { showPast = !openPast; if (!showPast && Q) return; render(); if (showPast) document.querySelector(".past-list")?.scrollIntoView({ block: "start", behavior: "smooth" }); };
+}
+function monthHtml(k, evs, multiY){
+  return [k].map(k => { const m = +k.slice(5,7)-1, yr = +k.slice(0,4); return `
     <section class="month">
       <h2>${MONTHS[LANG][m]}${multiY && yr !== SEASON ? ` <span class="yr">${yr}</span>` : ""}</h2>
       <div class="events">
-        ${groups[k].map(ev => { const dl = dateLabel(ev); return `
+        ${evs.map(ev => { const dl = dateLabel(ev); return `
           <article class="ev ev2 ${ev.series}${d(ev.e) < today ? " past" : ""}" id="race-${ev.id}">
             <div class="ev-date"><b>${dl.big}</b><small>${dl.small}</small>${LOGO[ev.series] ? `<img class="ev-logo${RNX.square[ev.series]?' sq':''}" src="${LOGO[ev.series]}" alt="${LABEL[ev.series]}">` : `<span class="ev-logo-txt">${esc(LABEL[ev.series])}</span>`}</div>
             <div class="ev-main">
-              <div class="ev-head"><h3 class="ev-name">${esc(L(ev.name))}</h3><span class="ev-meta">${ev.dur ? `<span class="ev-dur" title="${T("raceLength")}">${CLOCK}${esc(ev.dur)}</span>` : ""}${ev===nextEv?`<span class="ev-next">${T("next")}</span>`:''}</span><button class="share-btn" data-i="${EVENTS.indexOf(ev)}" aria-label="${T("share")} – ${esc(L(ev.name))}" title="${T("share")}">${SHAREICON}</button></div>
+              <div class="ev-head"><h3 class="ev-name">${esc(L(ev.name))}</h3><span class="ev-meta">${ev.dur ? `<span class="ev-dur" title="${T("raceLength")}">${CLOCK}${esc(ev.dur)}</span>` : ""}${ev===nextEv?`<span class="ev-next">${T("next")}</span>`:''}</span></div>
               <a class="where" href="${mapUrl(ev)}" target="_blank" rel="noopener" title="${T("maps")}"><svg class="pin" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>${esc(L(ev.where))}</a>
               <div class="ev-actions"><span class="country"><span class="flag" aria-hidden="true">${ev.flag}</span>${esc(L(ev.country))}</span><button class="tt-btn${TIMETABLES[ev.id]?' has':''}" data-i="${EVENTS.indexOf(ev)}" aria-label="${T("schedule")} – ${esc(L(ev.name))}">${TTICON}<span>${T("schedule")}</span></button>${CARS[CAR_OF[ev.carKey || ev.series]] ? `<button class="car-btn" data-series="${ev.carKey || ev.series}" aria-label="${T("carSpecs")} – ${esc(CARS[CAR_OF[ev.carKey || ev.series]].name)}" title="${T("carSpecs")}">${carIc(ev.carKey || ev.series)}<span class="car-lbl">${T("carShort")}</span></button>` : ""}${linkBtn(ev)}</div>
               ${ev.note?`<div class="note">${esc(L(ev.note))}</div>`:''}
             </div>
           </article>`; }).join("")}
       </div>
-    </section>`; }).join("") + (Q && !shown.length ? `<p class="ff-none">${T("noEv")}</p>` : "");
+    </section>`; }).join("");
 }
 // Filtre championnat (menu déroulant)
 const ffBtn = document.getElementById("ff-btn"), ffMenu = document.getElementById("ff-menu");
@@ -706,7 +723,7 @@ const offsetLabel = (date, tz) => { try { return new Intl.DateTimeFormat("en-GB"
 function fillTT(i){
   const ev = EVENTS[i], t = TIMETABLES[ev.id];
   const link = t ? t.src : OFFICIAL[ev.series];
-  let hd = `<div class="tt-head ${ev.series}"><h3 id="tt-title">${esc(L(ev.name))}</h3><small>${LABEL[ev.series]} · ${dateLabel(ev).big} ${dateLabel(ev).small} · ${ev.flag} ${esc(L(ev.country))}</small></div>`;
+  let hd = `<div class="tt-head ${ev.series}"><h3 id="tt-title">${esc(L(ev.name))}<button class="share-btn tt-share" data-i="${i}" aria-label="${T("share")} – ${esc(L(ev.name))}" title="${T("share")}">${SHAREICON}</button></h3><small>${LABEL[ev.series]} · ${dateLabel(ev).big} ${dateLabel(ev).small} · ${ev.flag} ${esc(L(ev.country))}</small></div>`;
   let html = "", ft = "";
   if (t){
     const viewerTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -852,6 +869,12 @@ document.addEventListener("click", async e => {
   if (navigator.share){ try { await navigator.share({title:`${FIRST} Race Hub`, text: text + "\n" + url}); } catch(err){} return; }
   try { await navigator.clipboard.writeText(text + "\n" + url); toast(T("copied")); } catch(err){ toast(url); }
 });
+// share the whole page
+document.getElementById("page-share")?.addEventListener("click", async () => {
+  const text = `${P.display_name} · ${FIRST} Race Hub`;
+  if (navigator.share){ try { await navigator.share({ title: `${FIRST} Race Hub`, text, url: PAGE_URL }); } catch(err){} return; }
+  try { await navigator.clipboard.writeText(PAGE_URL); toast(T("copied")); } catch(err){ toast(PAGE_URL); }
+});
 // Message de partage (WhatsApp etc.) : infos clés + horaire en heure du circuit
 function shareMsg(ev, dl){
   const tm = TEAM[ev.series], tt = TIMETABLES[ev.id], loc = T("locale");
@@ -877,14 +900,14 @@ function shareMsg(ev, dl){
   return lines.filter((l, i, a) => l !== "" || (a[i-1] !== "" && i > 0)).join("\n");
 }
 // ouvrir directement sur une course partagée (#race-xxx)
-function focusHash(){ const id = (location.hash||"").slice(1); if (!id.startsWith("race-")) return; const el = document.getElementById(id); if (!el) return; el.scrollIntoView({block:"center"}); el.classList.add("flash"); setTimeout(()=>el.classList.remove("flash"), 2200); }
+function focusHash(){ const id = (location.hash||"").slice(1); if (!id.startsWith("race-")) return; if (!document.getElementById(id) && !showPast && EVENTS.some(e => "race-" + e.id === id)) { showPast = true; render(); } const el = document.getElementById(id); if (!el) return; el.scrollIntoView({block:"center"}); el.classList.add("flash"); setTimeout(()=>el.classList.remove("flash"), 2200); }
 
 // ===== Progression de la saison =====
 function seasonProgress(){
   const now = NOW(), total = EVENTS.length, done = EVENTS.filter(e => evDone(e, now)).length;
   const el = document.getElementById("season-prog"); if (!el) return;
   const cur = Math.min(total, done + 1), pct = Math.round(done / total * 100);
-  const label = done >= total ? T("seasonDone") : `${T("raceWord")} ${cur}<span>/${total}</span>`;
+  const label = done >= total ? T("seasonDone") : `${T("raceWord")} ${cur} <span>${T("ofWord")} ${total}</span>`;
   const k = LANG + done; if (el.dataset.k === k) return; el.dataset.k = k;
   el.innerHTML = `<b>${label}</b><i style="--p:${pct}%" aria-hidden="true"></i>`;
   el.setAttribute("aria-label", `${done} / ${total}`);
@@ -1050,7 +1073,8 @@ function pageCue(){
   const cue = document.getElementById("page-cue"), list = document.getElementById("list");
   const listTop = list.getBoundingClientRect().top;
   const scrollable = document.documentElement.scrollHeight > window.innerHeight + 40;
-  if (!scrollable || listTop < window.innerHeight * 0.55) { cue.style.setProperty("--pc", 0); }
+  const cd = document.getElementById("cd"), room = cd ? window.innerHeight - cd.getBoundingClientRect().bottom : 999;
+  if (!scrollable || listTop < window.innerHeight * 0.55 || room < (cue.offsetHeight || 32) + 12) { cue.style.setProperty("--pc", 0); }
   else { const k = Math.max(0, Math.min(1, 1 - window.scrollY / 140)); cue.style.setProperty("--pc", k.toFixed(3)); }
 }
 // Ajuste la hauteur de la photo pour que la prochaine course tienne pile au-dessus de l'indice « More races »

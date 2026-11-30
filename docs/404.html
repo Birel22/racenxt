@@ -514,24 +514,27 @@
 .filter-dd.searching .ff-l,.filter-dd.searching .season-prog{display:none}
 .ff-none{text-align:center;color:var(--muted);padding:40px 16px;font-size:15px}
 @media (prefers-reduced-motion:reduce){.ff-search{animation:none}}
+  /* controls above the photo, not on it */
+  .topbar{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-height:40px;margin:0 0 10px}
+  .topbar .page-share,.topbar .lang{position:static;top:auto;right:auto}
+  .topbar .page-share{width:38px;height:38px}
 </style>
-<script src="config.js?v=20261130-190032"></script>
-<script src="rnx-social.js?v=20261130-190032"></script>
-<script src="rnx-ui.js?v=20261130-190032"></script>
-<script src="rnx-edit.js?v=20261130-190032"></script>
-<script src="rnx-data.js?v=20261130-190032"></script>
+<script src="config.js?v=20261130-190640"></script>
+<script src="rnx-social.js?v=20261130-190640"></script>
+<script src="rnx-ui.js?v=20261130-190640"></script>
+<script src="rnx-edit.js?v=20261130-190640"></script>
+<script src="rnx-data.js?v=20261130-190640"></script>
 </head>
 <body>
 <div class="wrap">
   <header>
+    <div class="topbar"><button type="button" class="page-share" id="page-share" data-i18n-aria="sharePage" aria-label="Share this page"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M8 7.5l4-4 4 4"/><path d="M6 11.5v7a1.5 1.5 0 0 0 1.5 1.5h9a1.5 1.5 0 0 0 1.5-1.5v-7"/></g></svg></button><div class="lang" role="group" aria-label="Language / Langue">
+        <button data-lang="en" aria-pressed="true">EN</button>
+        <button data-lang="fr" aria-pressed="false">FR</button>
+      </div></div>
     <div class="hero">
       <img class="photo" id="rnx-photo" src="" alt="" data-i18n-alt="photoAlt">
       <img class="logo" id="rnx-logo" src="" alt="" hidden>
-      <button type="button" class="page-share" id="page-share" data-i18n-aria="sharePage" aria-label="Share this page"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M8 7.5l4-4 4 4"/><path d="M6 11.5v7a1.5 1.5 0 0 0 1.5 1.5h9a1.5 1.5 0 0 0 1.5-1.5v-7"/></g></svg></button>
-      <div class="lang" role="group" aria-label="Language / Langue">
-        <button data-lang="en" aria-pressed="true">EN</button>
-        <button data-lang="fr" aria-pressed="false">FR</button>
-      </div>
       <div class="hero-text">
         <div class="hero-tb"><h1 data-i18n-html="title">Louis <em>Race Hub</em></h1><div class="hero-pow"><span>Powered by</span><a class="rnx" href="https://louisdeletraz.app/" aria-label="Racenxt">RACEN<span class="x">X</span>T</a></div></div>
         <nav class="socials rnx-socials" data-i18n-aria="socials" aria-label="Social media"></nav>

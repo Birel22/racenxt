@@ -114,8 +114,8 @@
   .rx-mode button:focus-visible,.rx-av-b:focus-visible,.rx-edit-b:focus-visible{outline:2px solid #FF5A1F;outline-offset:2px}
   body.rx-edit:not(.rx-view) .lang{display:none}
   /* fan view: the same switch stays in the same place (tap Edit to come back); the language choice sits under it, as fans see it */
-  body.rx-view .lang{top:66px}
-  @media (max-width:620px){body.rx-view .lang{top:58px}}
+  .topbar .rx-top{position:static;top:auto;right:auto}
+  body.rx-view .topbar .lang{top:auto}
   .rx-pow{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin:8px 0 2px;font:600 10.5px Barlow,system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:rgba(244,244,242,.68)}
   .rx-pow .rx-brand{font:800 italic 16px 'Barlow Condensed',sans-serif;letter-spacing:-.2px;text-transform:none;color:#f4f4f2}
   .rx-brand .x{background:linear-gradient(90deg,#FF5A1F 50%,#f4f4f2 50%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;padding-right:1px}
@@ -135,8 +135,8 @@
   .rx-edit-b svg{width:14px;height:14px;color:#FF5A1F}
   .rx-edit-b:hover{background:rgba(10,11,14,.75);border-color:rgba(255,255,255,.3)}
   /* Edit profile: under the Edit / Fan view switch (where fans have the language choice) */
-  .rx-edit-b.rx-corner{position:absolute;right:18px;top:66px;margin:0;z-index:4}
-  @media (max-width:620px){.rx-edit-b.rx-corner{right:12px;top:58px}}
+  .rx-edit-b.rx-corner{position:absolute;right:18px;top:18px;margin:0;z-index:4}
+  @media (max-width:620px){.rx-edit-b.rx-corner{right:12px;top:12px}}
   .rx-edit-b.rx-alone{margin:0 0 10px}
   .rx-mlang{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 10px}
   .rx-mlang span{display:flex;align-items:center;gap:12px;color:#f4f4f2}
@@ -1352,7 +1352,7 @@
       if (getComputedStyle(hero).position === "static") hero.style.position = "relative";
       const top = document.createElement("div"); top.className = "rx-top";
       top.innerHTML = `${MODE}<i class="rx-sep" aria-hidden="true"></i><button type="button" class="rx-av-b" id="rx-me" aria-haspopup="menu" aria-expanded="false" aria-label="Account menu">${avatar()}</button>`;
-      hero.appendChild(top);
+      (document.querySelector(".topbar") || hero).appendChild(top);
       top.querySelectorAll("[data-m]").forEach(b => b.onclick = () => preview(b.dataset.m === "fan"));
       if (!photo) { const ph = document.createElement("button"); ph.type = "button"; ph.className = "rx-photo-ph rx-only"; ph.innerHTML = `${CAM}<span>Add your photo</span>`; ph.onclick = editProfile; ph.style.cssText = "position:absolute;inset:0;border-radius:inherit;padding-bottom:18%"; hero.prepend(ph); }
       const eb = document.createElement("button"); eb.type = "button"; eb.className = "rx-edit-b rx-only"; eb.innerHTML = `${PEN} Edit profile`; eb.onclick = editProfile;

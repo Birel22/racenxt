@@ -7,9 +7,9 @@
 <title>Racenxt Admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
-<script src="config.js?v=20261130-153134"></script>
-<script src="rnx-auth.js?v=20261130-153134"></script>
-<script src="rnx-ui.js?v=20261130-153134"></script>
+<script src="config.js?v=20261130-153902"></script>
+<script src="rnx-auth.js?v=20261130-153902"></script>
+<script src="rnx-ui.js?v=20261130-153902"></script>
 <style>
   :root{--bg:#0b0c0f;--side:#101115;--panel:#15161b;--panel2:#1b1c22;--line:#26282e;--line2:#33363d;--text:#f4f4f2;--dim:#a9abb2;--mute:#7d808a;--acc:#FF5A1F;--good:#5fcf6e;--warn:#f2b20f;--bad:#e8352f;--side-w:232px}
   *{box-sizing:border-box}
@@ -234,7 +234,7 @@
   .login .card{text-align:left;display:grid;gap:12px;margin-top:20px}
   .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:#0b0c0f;padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:40}
   .toast.on{opacity:1}
-  .ai-dock{position:fixed;right:18px;top:18px;display:grid;gap:8px;z-index:45;max-width:min(380px,calc(100vw - 36px))}
+  .ai-dock{position:fixed;right:18px;bottom:18px;display:grid;gap:8px;z-index:45;max-width:min(380px,calc(100vw - 36px))}
   /* with an edit panel open, the notes sit just left of it (or wait until it closes on small screens) */
   body.drawer-on .ai-dock{right:calc(min(720px,100vw) + 18px)}
   @media (max-width:1140px){ body.drawer-on .ai-dock{display:none} }
@@ -409,7 +409,8 @@ function aiDock(){ let d = $("#ai-dock"); if (!d){ d = document.createElement("d
 function showRuns(){
   const d = aiDock();
   d.querySelectorAll(".ai-run").forEach(n => n.remove());
-  Object.values(RUNS).filter(r => !(r.hooks?.quiet && r.hooks.quiet())).forEach(r => d.insertAdjacentHTML("afterbegin", `<div class="ai-card ai-run"><span class="spin"></span><div class="grow"><b>${esc(r.label)}</b><div class="muted" style="font-size:13px">The AI is reading the official site. Usually 1–3 minutes. You can keep working.</div></div></div>`));
+  Object.entries(RUNS).filter(([, r]) => !r.closed && !(r.hooks?.quiet && r.hooks.quiet())).forEach(([id, r]) => d.insertAdjacentHTML("afterbegin", `<div class="ai-card ai-run" data-run="${esc(id)}"><span class="spin"></span><div class="grow"><b>${esc(r.label)}</b><div class="muted" style="font-size:13px">The AI is reading the official site. Usually 1–3 minutes. You can keep working, or close this: it carries on.</div></div><button class="x" aria-label="Hide (the AI keeps working)" title="Hide: the AI keeps working">×</button></div>`));
+  d.querySelectorAll(".ai-run .x").forEach(b => b.onclick = () => { const r = RUNS[b.closest(".ai-run").dataset.run]; if (r) r.closed = true; b.closest(".ai-run").remove(); });
 }
 function aiNotice(msg, toReview, href = "#/review"){
   const d = aiDock(), n = document.createElement("div");
@@ -426,7 +427,7 @@ async function findTimetables(seriesId, quiet){
   const lim = new Date(Date.now() + 60 * 864e5).toISOString().slice(0,10);
   const evs = await api(`events?series_id=eq.${seriesId}&end_date=gte.${TODAY}&start_date=lte.${lim}&select=id,name,start_date,sessions(id)&order=start_date&limit=6`).catch(() => []);
   const todo = evs.filter(e => !(e.sessions || []).length && !aiBusy(e.id)).slice(0, 3);
-  for (const e of todo) runAgent({ action:"check_event", event_id:e.id }, `Timetable ${s.short_name || s.name} ${e.name}`, e.id);
+  for (const e of todo) runAgent({ action:"check_event", event_id:e.id }, `Timetable ${s.name} ${e.name}`, e.id);
   if (!todo.length && !quiet) toast("Every race in the next 60 days already has a schedule");
   return todo.length;
 }
@@ -538,7 +539,7 @@ async function loadRef(){
     api("venues?select=*&order=name"), api("vehicles?select=*&order=name"), loadDisciplines()
   ]);
 }
-const seriesOpts = () => D.series.map(s => ({ v:s.id, l:`${s.short_name} – ${s.name}` }));
+const seriesOpts = () => D.series.map(s => ({ v:s.id, l:s.name }));
 const vehicleOpts = () => D.vehicles.map(v => ({ v:v.id, l:`${v.name}${v.status === "pending" ? (v.suggested ? " (to review)" : " (a user's own)") : ""}` }));
 const venueList = () => `<datalist id="venues-dl">${D.venues.map(v => `<option value="${esc(v.name)}">${esc([v.city, v.country].filter(Boolean).join(", "))}</option>`).join("")}</datalist>`;
 
@@ -599,9 +600,9 @@ async function dashboard(){
   ]);
   const ser = Object.fromEntries(D.series.map(s => [s.id, s]));
   const items = [
-    ...soon.map(e => ({ lvl:"warn", when:e.start_date, html:`<b>${esc(ser[e.series_id]?.short_name)} ${esc(e.name)}</b> <span class="muted">${fmtRange(e.start_date, e.end_date)}</span>`, tag:[e.session_count ? "" : "No schedule", e.watch_status === "missing" ? "No where to watch" : ""].filter(Boolean).join(" · "), href:`#/championships/${ser[e.series_id]?.slug}/${e.id}/${e.session_count ? "watch" : "schedule"}` })),
-    ...errs.map(s => ({ lvl:"bad", html:`<b>${esc(s.short_name)}</b> agent check failed <span class="muted">${ago(s.last_check_at)}</span>`, tag:"Agent error", href:`#/championships/${s.slug}` })),
-    ...props.map(p => ({ lvl:"warn", html:`<b>${esc(ser[p.series_id]?.short_name || "")} ${esc(p.events?.name || "")}</b> <span class="muted">${ago(p.created_at)}</span>`, tag:"Proposal to review", href: ser[p.series_id]?.slug ? `#/review/${ser[p.series_id].slug}` : "#/review" })),
+    ...soon.map(e => ({ lvl:"warn", when:e.start_date, html:`<b>${esc(ser[e.series_id]?.name)} ${esc(e.name)}</b> <span class="muted">${fmtRange(e.start_date, e.end_date)}</span>`, tag:[e.session_count ? "" : "No schedule", e.watch_status === "missing" ? "No where to watch" : ""].filter(Boolean).join(" · "), href:`#/championships/${ser[e.series_id]?.slug}/${e.id}/${e.session_count ? "watch" : "schedule"}` })),
+    ...errs.map(s => ({ lvl:"bad", html:`<b>${esc(s.name)}</b> agent check failed <span class="muted">${ago(s.last_check_at)}</span>`, tag:"Agent error", href:`#/championships/${s.slug}` })),
+    ...props.map(p => ({ lvl:"warn", html:`<b>${esc(ser[p.series_id]?.name || "")} ${esc(p.events?.name || "")}</b> <span class="muted">${ago(p.created_at)}</span>`, tag:"Proposal to review", href: ser[p.series_id]?.slug ? `#/review/${ser[p.series_id].slug}` : "#/review" })),
     ...pendVeh.map(v => ({ lvl:"", html:`<b>${esc(v.name)}</b> suggested by a user`, tag:"Vehicle to review", href:"#/vehicles" }))
   ];
   const col = { warn:"var(--warn)", bad:"var(--bad)", "":"var(--mute)" };
@@ -627,7 +628,7 @@ async function dashboard(){
       const pill = ([k, t], title) => `<span class="st ${k}"${title ? ` title="${esc(title)}"` : ""}>${k === "good" ? "✓ " : k === "bad" ? "✗ " : k === "warn" ? "! " : ""}${esc(t)}</span>`;
       const rh = `#/championships/${esc(s.slug || "")}/${e.id}`;
       return `<tr class="click" data-h="${rh}"><td style="width:24px"><span class="light" style="background:var(--${lvl === "good" ? "good" : lvl})"></span></td>
-        <td><b>${esc(s.short_name || "")} · ${esc(e.name)}</b><div class="muted" style="font-size:13px">${fmtRange(e.start_date, e.end_date)}${e.venue_country ? " · " + esc(e.venue_country) : ""}</div></td>
+        <td><b>${esc(s.name)} · ${esc(e.name)}</b><div class="muted" style="font-size:13px">${fmtRange(e.start_date, e.end_date)}${e.venue_country ? " · " + esc(e.venue_country) : ""}</div></td>
         <td data-h="${rh}/schedule" title="Open the schedule">${pill(sched)}</td><td class="hide-m" data-h="#/championships/${esc(s.slug || "")}" title="Open the championship (classes)">${pill(clsC, cls.length ? "Classes with a race in the schedule: " + (okCls.join(", ") || "none") : "")}</td><td data-h="${rh}/watch" title="Open where to watch">${pill(watch)}</td>
         <td class="hide-m"${fans ? ' data-h="#/users" title="Open users & pages"' : ""}>${fans ? `${fans} page${fans > 1 ? "s" : ""}` : '<span class="muted">0</span>'}</td><td class="hide-m muted" style="font-size:13px">${e.last_check_at ? ago(e.last_check_at) : "never"}</td></tr>`;
     }).join("")}</table></div>` : `<p class="dim">No championship race weekend in the next 7 days.</p>`}
@@ -669,7 +670,7 @@ async function loadList(){
   const status = s => s.last_check_result === "error" ? ["bad","Agent error"] : s.pending_proposals > 0 ? ["warn", `${s.pending_proposals} to review`] : s.missing_soon > 0 ? ["warn","Schedule missing"] : s.last_check_at ? ["good","Up to date"] : ["","Not checked yet"];
   const col = { good:"var(--good)", warn:"var(--warn)", bad:"var(--bad)", "":"var(--mute)" };
   $("#c-list").innerHTML = rows.length ? `<div class="tbl"><table><tr><th style="width:52px"></th><th>Championship</th><th style="width:80px">Discipline</th><th class="nowrap">Races ${YEAR}</th><th class="nowrap">Races ${YEAR+1}</th><th class="nowrap" title="Athletes with a published page racing in it this season or next (+ pages not published yet)">Active users</th><th>Status</th></tr>
-    ${rows.map(s => { const st = status(s); return `<tr class="click" data-slug="${esc(s.slug)}"><td>${s.logo_url ? `<img class="logo-sm" src="${esc(s.logo_url)}" alt="">` : `<div class="logo-ph">${esc(s.short_name.slice(0,4))}</div>`}</td><td><b>${esc(s.name)}</b>${s.short_name && s.short_name !== s.name ? ` <span class="dim">(${esc(s.short_name)})</span>` : ""}</td><td>${sportIcon(s.sport)}</td><td>${s.races_this_year}</td><td>${s.races_next_year}</td><td class="nowrap">${folCell(s)}</td><td class="nowrap"><span class="light" style="background:${col[st[0]]}"></span>${st[1]}</td></tr>`; }).join("")}</table></div>
+    ${rows.map(s => { const st = status(s); return `<tr class="click" data-slug="${esc(s.slug)}"><td>${s.logo_url ? `<img class="logo-sm" src="${esc(s.logo_url)}" alt="">` : `<div class="logo-ph">${esc(s.short_name.slice(0,4))}</div>`}</td><td><b>${esc(s.name)}</b>${s.short_name && s.short_name !== s.name ? ` <span class="dim">(${esc(s.name)})</span>` : ""}</td><td>${sportIcon(s.sport)}</td><td>${s.races_this_year}</td><td>${s.races_next_year}</td><td class="nowrap">${folCell(s)}</td><td class="nowrap"><span class="light" style="background:${col[st[0]]}"></span>${st[1]}</td></tr>`; }).join("")}</table></div>
     <div class="pager">${from + 1}–${Math.min(from + PAGE, total)} of ${total} <button class="btn sm" id="pg-prev"${CQ.page ? "" : " disabled"}>‹</button><button class="btn sm" id="pg-next"${from + PAGE < total ? "" : " disabled"}>›</button></div>`
     : `<div class="card empty">No championship found.</div>`;
   $$("[data-slug]").forEach(r => r.onclick = () => location.hash = `#/championships/${r.dataset.slug}`);
@@ -692,7 +693,7 @@ async function championshipPage(slug, openId, focus){
       ${list.map(e => `<tr class="click${e.id === openId ? " sel" : ""}" data-id="${e.id}"><td><b>${esc(e.name)}</b>${e.duration_label ? ` <span class="muted">${esc(e.duration_label)}</span>` : ""}${(e.classes || []).length ? ` <span class="chip" title="Only these classes race here">${esc(e.classes.join(" · "))}</span>` : ""}${e.pending_proposals ? ` <span class="chip warn">review</span>` : ""}</td><td class="hide-m dim">${esc(e.venue_name || "")}</td><td class="nowrap">${fmtRange(e.start_date, e.end_date)} <span class="muted">${e.start_date.slice(0,4)}</span></td><td>${schedChip(e)}</td><td class="hide-m">${watchChip(e.watch_status, e)}</td><td class="hide-m muted nowrap">${e.last_check_result === "error" ? '<span class="chip bad">error</span>' : ago(e.last_check_at)}</td></tr>`).join("")}</table></div>`;
   $("#main").innerHTML = `<a class="back" href="#/championships">${I.back}All championships</a>
     <div class="card head-card" style="margin-bottom:16px">${s.logo_url ? `<img src="${esc(s.logo_url)}" alt="">` : `<div class="logo-ph" style="width:54px;height:40px;font-size:12px">${esc(s.short_name.slice(0,4))}</div>`}
-      <div style="flex:1;min-width:200px"><div style="font:700 24px 'Barlow Condensed';text-transform:uppercase;letter-spacing:.02em">${esc(s.name)}${s.short_name && s.short_name !== s.name ? ` <span class="muted">(${esc(s.short_name)})</span>` : ""}</div>
+      <div style="flex:1;min-width:200px"><div style="font:700 24px 'Barlow Condensed';text-transform:uppercase;letter-spacing:.02em">${esc(s.name)}${s.short_name && s.short_name !== s.name ? ` <span class="muted">(${esc(s.name)})</span>` : ""}</div>
       <div class="links">${s.website_url ? `<a href="${esc(s.website_url)}" target="_blank" rel="noopener">Official site ↗</a>` : ""}${s.stream_url ? `<a href="${esc(s.stream_url)}" target="_blank" rel="noopener">Official stream ↗</a>` : ""}${s.broadcasters_url ? `<a href="${esc(s.broadcasters_url)}" target="_blank" rel="noopener">TV broadcasters ↗</a>` : ""}${s.timing_url ? `<a href="${esc(s.timing_url)}" target="_blank" rel="noopener">Live timing ↗</a>` : ""}<span class="muted">Agent: ${(src?.urls || []).length ? `${src.urls.length} page${src.urls.length > 1 ? "s" : ""}` : "not set up"}</span></div></div>
       <button class="btn ai" id="s-ai"${aiBusy(s.id) ? " disabled" : ""} title="Finds the official site, logo, calendar and where to watch">${aiBusy(s.id) ? "Checking…" : "Check calendar with AI"}</button><button class="btn ai" id="s-tt" title="Searches the official timetable of each race in the next 60 days that has no schedule yet">Find timetables</button><button class="btn" id="s-edit">Edit championship</button></div>
     <div class="bar"><label class="search">${I.search}<input id="e-q" placeholder="Search races, circuits…" aria-label="Search races"></label>
@@ -702,7 +703,7 @@ async function championshipPage(slug, openId, focus){
     ${past.length ? `<details id="e-past" style="margin-top:22px"><summary class="btn sm" style="list-style:none;display:inline-flex">Past races (${past.length})</summary><div style="margin-top:10px">${table(past)}</div></details>` : ""}`;
   $("#s-edit").onclick = () => editSeries(s, src);
   $("#s-tt").onclick = async () => { $("#s-tt").disabled = true; await findTimetables(s.id); };
-  $("#s-ai").onclick = () => { runAgent({ action:"discover", series_id:s.id }, `Checking ${s.short_name || s.name} calendar`, s.id); $("#s-ai").disabled = true; $("#s-ai").textContent = "Checking…"; };
+  $("#s-ai").onclick = () => { runAgent({ action:"discover", series_id:s.id }, `Checking ${s.name} calendar`, s.id); $("#s-ai").disabled = true; $("#s-ai").textContent = "Checking…"; };
   const yr = upcoming[0] ? +upcoming[0].start_date.slice(0,4) : YEAR;
   $("#e-add").onclick = () => editRace(s, null, yr);
   $("#e-import").onclick = () => importCalendar(s, yr, evs.filter(e => e.year === yr).length);
@@ -760,7 +761,7 @@ async function editRace(s, e, yr, focus){
     if (fsec) { fsec.scrollIntoView({ block:"start" }); fsec.classList.add("flash"); setTimeout(() => fsec.classList.remove("flash"), 1800); }
     $("#rc-edit").onclick = () => { closeDrawer(null); editRaceDetails(s, e, yr); };
     $("#rc-sched").onclick = () => { closeDrawer(null); editSchedule(s, e, ss); };
-    $("#rc-ai").onclick = () => { runAgent({ action:"check_event", event_id:e.id }, `Checking ${s.short_name} ${e.name}`, e.id); $("#rc-ai").disabled = true; $("#rc-ai").textContent = "Searching…"; };
+    $("#rc-ai").onclick = () => { runAgent({ action:"check_event", event_id:e.id }, `Checking ${s.name} ${e.name}`, e.id); $("#rc-ai").disabled = true; $("#rc-ai").textContent = "Searching…"; };
     if ($("#rc-wedit")) $("#rc-wedit").onclick = () => { $("#rc-wform").hidden = false; $("#rc-wedit").closest(".rc-link").hidden = true; $("#rc-wurl").focus(); };
     if ($("#rc-tedit")) $("#rc-tedit").onclick = () => { $("#rc-tform").hidden = false; $("#rc-tedit").closest(".rc-link").hidden = true; $("#rc-turl").focus(); };
     $("#rc-tsave").onclick = () => { const v = $("#rc-turl").value.trim(); if (v && !/^https?:\/\//.test(v)) return alert("Start the link with https://"); guard(async () => { await upd("events", e.id, { timing_url: v || null, updated_at: new Date().toISOString() }); closeDrawer(null); route(); }, v ? "Link saved" : "Link removed"); };
@@ -850,7 +851,7 @@ const extKey = (s, row) => row.round ? `${s.slug}-${row.year}-r${row.round}` : `
 
 // Import a whole season: one race per line
 async function importCalendar(s, yr, existing){
-  const r = await drawer(`Import ${s.short_name} ${yr} calendar`, [
+  const r = await drawer(`Import ${s.name} ${yr} calendar`, [
     { html:`<p class="dim" style="margin:0">One race per line: <b>dates · race name · circuit, country · length</b>. Copy it from the official calendar; circuits are found or created automatically.</p>` },
     { k:"txt", l:"Calendar", type:"textarea", ph:`12-14 Mar | 4 Hours of Barcelona | Circuit de Barcelona-Catalunya, Spain | 4h\n2-4 Jul | 4 Hours of Imola | Autodromo Enzo e Dino Ferrari, Italy | 4h\n2027-10-14 2027-10-16 | 4 Hours of Portimão | Algarve International Circuit, Portugal | 4h` }
   ], {}, { ok:"Import races" });
@@ -1143,13 +1144,13 @@ async function addSeries(){
   const r = await drawer("Add championship", [
     { section:"Championship", sub:"The AI finds the rest", items:[
       { k:"name", l:"Full championship name", req:true },
-      { k:"short_name", l:"Short name", help:"Optional. Shown where space is tight." },
+      { k:"short_name", l:"Short name", help:"Optional: only a short name racing really uses (F1, WEC, IMSA). Leave it empty and the full name is used everywhere." },
       { html: dg.html } ] },
     { section:"Discipline", items:[{ html: sp.html }] }
   ], {}, { ok:"Add and find with AI", after(){ sp.after(); dg.after(); }, validate: dg.validate });
   if (!r) return;
   if (!sp.st.v){ alert("Choose a discipline."); return addSeries(); }
-  const row = { name:r.name, short_name:r.short_name || r.name, sport:sp.st.v, slug: slugify(r.short_name && r.short_name !== r.name ? r.short_name : r.name).slice(0, 40) };
+  const row = { name:r.name, short_name:(r.short_name || "").trim() || r.name, sport:sp.st.v, slug: slugify(r.short_name && r.short_name !== r.name ? r.short_name : r.name).slice(0, 40) };
   if (D.series.some(x => x.slug === row.slug)) row.slug = (row.slug + "-" + Date.now().toString(36).slice(-3)).slice(0, 44);
   let n;
   try { [n] = await ins("series", row); await loadRef(); } catch(e){ return alert("Couldn't add it: " + dupMsg(e)); }
@@ -1190,10 +1191,10 @@ async function editSeries(s, src){
   if (!s) return addSeries();
   const lp = logoPicker(s, { pfx:"lg" });
   const sp = sportPicker(s.sport || ""), dg = sameSeriesGuard(s.id);
-  const r = await drawer(`Edit ${s.short_name || s.name}`, [
+  const r = await drawer(`Edit ${s.name}`, [
     { section:"Championship", items:[
       { k:"name", l:"Full championship name", req:true },
-      { k:"short_name", l:"Short name", help:"Optional. Shown where space is tight." },
+      { k:"short_name", l:"Short name", help:"Optional: only a short name racing really uses (F1, WEC, IMSA). Leave it empty and the full name is used everywhere." },
       { html: dg.html } ] },
     { section:"Logo", items:[{ html: lp.html }] },
     { section:"Discipline", items:[{ html: sp.html }] },
@@ -1212,9 +1213,9 @@ async function editSeries(s, src){
       { k:"timing_url", l:"Live timing", type:"url", help:"The official live timing page (the championship's own, or its official timing provider's). Fans see it in Where to watch, and as a shortcut during the race weekend." },
       { html:`<button type="button" class="btn sm ai" id="f-links"${aiBusy("links-" + s.id) ? " disabled" : ""}>Find with AI</button>` } ] },
     { html:`<details class="fs"><summary style="cursor:pointer;font:700 13px Barlow;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)">AI settings</summary><div style="display:grid;gap:14px;margin-top:14px">${fieldHtml({ k:"website_url", l:"Official website", type:"url" }, s.website_url)}${fieldHtml({ k:"urls", l:"Official pages the AI reads (one per line)", type:"textarea" }, (src?.urls || []).map(u => u.url).join("\n"))}${fieldHtml({ k:"instr", l:"Instructions for this championship", type:"textarea", help:"For example: where the timetable PDF is on the race page." }, src?.agent_instructions || "")}</div></details>` }
-  ], { ...s, class_format: s.class_format || "none", classes_txt: (s.classes || []).join(", "), fmt_practice: s.weekend_format?.practice ?? "", fmt_qualifying: s.weekend_format?.qualifying ?? "", fmt_race: s.weekend_format?.race ?? "" }, { onDelete:true, deleteText:"Delete this championship, all its races and every user's entry in it?", ok:"Save",
+  ], { ...s, short_name: s.short_name && s.short_name !== s.name ? s.short_name : "", class_format: s.class_format || "none", classes_txt: (s.classes || []).join(", "), fmt_practice: s.weekend_format?.practice ?? "", fmt_qualifying: s.weekend_format?.qualifying ?? "", fmt_race: s.weekend_format?.race ?? "" }, { onDelete:true, deleteText:"Delete this championship, all its races and every user's entry in it?", ok:"Save",
     validate: dg.validate,
-    after(){ lp.after(); sp.after(); dg.after(); if ($("#f-cls")) $("#f-cls").onclick = () => { runAgent({ action:"classes", series_id:s.id }, `Classes ${s.short_name || s.name}`, "cls-" + s.id); $("#f-cls").disabled = true; $("#f-cls").textContent = "Checking… results go to the Review queue"; }; $("#f-cfmt").onclick = () => { runAgent({ action:"class_format", series_id:s.id }, `Classes ${s.short_name || s.name}`, "cfmt-" + s.id); $("#f-cfmt").disabled = true; $("#f-cfmt").textContent = "Checking… results go to the Review queue"; }; $("#f-cars").onclick = () => { runAgent({ action:"cars", series_id:s.id }, `Cars ${s.short_name || s.name}`, "cars-" + s.id); $("#f-cars").disabled = true; $("#f-cars").textContent = "Searching… results go to the Review queue"; }; $("#f-links").onclick = () => { runAgent({ action:"links", series_id:s.id }, `Where to watch ${s.short_name || s.name}`, "links-" + s.id); $("#f-links").disabled = true; $("#f-links").textContent = "Searching… results go to the Review queue"; }; },
+    after(){ lp.after(); sp.after(); dg.after(); if ($("#f-cls")) $("#f-cls").onclick = () => { runAgent({ action:"classes", series_id:s.id }, `Classes ${s.name}`, "cls-" + s.id); $("#f-cls").disabled = true; $("#f-cls").textContent = "Checking… results go to the Review queue"; }; $("#f-cfmt").onclick = () => { runAgent({ action:"class_format", series_id:s.id }, `Classes ${s.name}`, "cfmt-" + s.id); $("#f-cfmt").disabled = true; $("#f-cfmt").textContent = "Checking… results go to the Review queue"; }; $("#f-cars").onclick = () => { runAgent({ action:"cars", series_id:s.id }, `Cars ${s.name}`, "cars-" + s.id); $("#f-cars").disabled = true; $("#f-cars").textContent = "Searching… results go to the Review queue"; }; $("#f-links").onclick = () => { runAgent({ action:"links", series_id:s.id }, `Where to watch ${s.name}`, "links-" + s.id); $("#f-links").disabled = true; $("#f-links").textContent = "Searching… results go to the Review queue"; }; },
     collect(){ return { website_url: ($("#f_website_url")?.value || "").trim() || null, urls: $("#f_urls")?.value || "", instr: $("#f_instr")?.value || "" }; }
   });
   if (!r) return;
@@ -1226,12 +1227,12 @@ async function editSeries(s, src){
   if (row.class_format !== "none" && !row.classes){ alert("List at least two classes, or choose One class."); return editSeries(s, src); }
   if (!row.classes) row.class_format = "none";
   // saving without classes would wipe them (and the class of every athlete's sessions): ask first
-  if ((s.classes || []).length > 1 && !row.classes && !confirm(`Remove the classes of ${s.short_name || s.name} (${s.classes.join(", ")})? Athletes' pages will show every class's sessions.`)) return editSeries(s, src);
+  if ((s.classes || []).length > 1 && !row.classes && !confirm(`Remove the classes of ${s.name} (${s.classes.join(", ")})? Athletes' pages will show every class's sessions.`)) return editSeries(s, src);
   const fmt = Object.fromEntries([["practice", fmt_practice], ["qualifying", fmt_qualifying], ["race", fmt_race]].filter(([, v]) => v !== "" && v != null && +v >= 0).map(([k, v]) => [k, Math.round(+v)]));
   row.weekend_format = Object.keys(fmt).length ? fmt : null;
   for (const k of ["stream_url", "broadcasters_url", "timing_url"]){ row[k] = (row[k] || "").trim() || null; if (row[k] && !/^https?:\/\//.test(row[k])){ alert("Links start with https://"); return editSeries(s, src); } }
   row.sport = sp.st.v;
-  row.short_name = row.short_name || row.name;
+  row.short_name = (row.short_name || "").trim() || row.name;
   const list = (urls || "").split("\n").map(u => u.trim()).filter(Boolean);
   const domains = [...new Set([...list, row.website_url || ""].map(u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch(e){ return null; } }).filter(Boolean))];
   await guard(async () => {
@@ -1245,7 +1246,7 @@ async function editSeries(s, src){
 
 // ---------- review cards: one clear, compact layout for every kind ----------
 const KIND_TONE = { logo:"id", new_event:"cal", event_change:"cal", event_cancelled:"bad", timetable:"tt", watch_link:"tv", new_season:"cal", series_links:"tv", classes:"id", cars:"id", class_format:"id", series_status:"bad" };
-const rvLogo = s => s?.logo_url ? `<img src="${esc(s.logo_url)}" alt="">` : `<span>${esc((s?.short_name || "?").slice(0, 5))}</span>`;
+const rvLogo = s => s?.logo_url ? `<img src="${esc(s.logo_url)}" alt="">` : `<span>${esc((s?.short_name || s?.name || "?").slice(0, 5))}</span>`;
 const dLong = d => d ? new Date(String(d).slice(0, 10) + "T12:00:00Z").toLocaleDateString("en-GB", { weekday:"short", day:"numeric", month:"short", year:"numeric", timeZone:"UTC" }) : "";
 function rvHead(p, kind, title, sub){
   const s = D.series.find(x => x.id === p.series_id);
@@ -1266,7 +1267,7 @@ const rvDiff = (now, prop) => `<div class="rv-diff"><div class="rv-col"><div cla
 // Rejecting: two separate, optional answers. The reason stays with this proposal (never proposed again);
 // only a rule is added to the championship's instructions, read by the agent on every check.
 async function rejectBox(p, extra = ""){
-  const s = D.series.find(x => x.id === p.series_id), name = s ? (s.short_name || s.name) : "this championship";
+  const s = D.series.find(x => x.id === p.series_id), name = s ? (s.name) : "this championship";
   const r = await drawer("Reject", [
     { k:"why", l:"Why are you rejecting it?", type:"textarea", ph:"For example: merges Q1 and Q2 into one qualifying · this page is the fan zone, not a TV guide · same timetable but without the classes",
       help:`What's wrong with this proposal, in your own words. It stays with this proposal, and the agent won't propose the same thing again. It is not added to the agent's instructions.${extra ? " " + extra : ""}` },
@@ -1301,14 +1302,14 @@ async function review(slug){
   const grouped = Object.values(groups).filter(g => g.length > 1);
   const inGroup = new Set(grouped.flat().map(p => p.id));
   const single = ps.filter(p => !inGroup.has(p.id));
-  $("#main").innerHTML = (only ? `<a class="back" href="#/review">${I.back}Whole review queue</a>` : "") + `<div class="ph"><h1>${only ? `Review ${esc(only.short_name || only.name)}` : "Review queue"}</h1>${only ? `<a class="btn" href="#/championships/${esc(only.slug)}">Open championship</a>` : `<button class="btn" id="rv-new">+ Create a change by hand</button>`}</div>` +
+  $("#main").innerHTML = (only ? `<a class="back" href="#/review">${I.back}Whole review queue</a>` : "") + `<div class="ph"><h1>${only ? `Review ${esc(only.name)}` : "Review queue"}</h1>${only ? `<a class="btn" href="#/championships/${esc(only.slug)}">Open championship</a>` : `<button class="btn" id="rv-new">+ Create a change by hand</button>`}</div>` +
     grouped.map((g, gi) => `<div class="card rv" data-g="${gi}">
-      ${rvHead(g[0], "Event broadcast", `${esc(ser[g[0].series_id]?.short_name || "")} · one link for ${g.length} races`, rvWho(g[g.length - 1]))}
+      ${rvHead(g[0], "Event broadcast", `${esc(ser[g[0].series_id]?.name || "")} · one link for ${g.length} races`, rvWho(g[g.length - 1]))}
       <div class="rv-b"><div class="rv-col prop"><div class="rv-ch">Proposed link</div><div class="pv">${linkHtml(g[0].payload.watch_url)}</div></div>
       <details class="rv-more"><summary>The ${g.length} races</summary><ul class="rv-races">${g.map(p => `<li><span>${esc(p.events?.start_date ? dLong(p.events.start_date) : "")}</span><b>${esc(p.events?.name || "")}</b></li>`).join("")}</ul></details></div>
       <div class="rv-f"><span class="rv-hint">Approve or reject for all ${g.length} at once.</span><button class="btn bad" data-act="reject">Reject all</button><button class="btn good" data-act="approve">Approve all ${g.length}</button></div></div>`).join("") +
     (single.length || grouped.length ? single.map(p => { const pl = p.payload || {}, nEv = (pl.events || [pl]).length;
-      const title = `${esc(ser[p.series_id]?.short_name || "")}${p.events?.name ? ` · ${esc(p.events.name)}` : ""}`;
+      const title = `${esc(ser[p.series_id]?.name || "")}${p.events?.name ? ` · ${esc(p.events.name)}` : ""}`;
       const sub = `${p.events?.start_date ? esc(dLong(p.events.start_date)) + " · " : ""}${rvWho(p)}`;
       const body = p.kind === "logo" ? `<div id="lgrv-${p.id}-box"></div>`
         : p.kind === "new_season" || p.kind === "new_event" ? `<div class="rv-ch">${nEv} race${nEv > 1 ? "s" : ""} to add</div>${seasonList(pl.events ? pl : { events:[pl] })}<div class="now" hidden></div>`
@@ -1482,7 +1483,7 @@ async function manualProposal(){
   const ser = Object.fromEntries(D.series.map(s => [s.id, s]));
   const r = await drawer("Create a change", [
     { k:"kind", l:"Type", type:"select", empty:false, options:[["timetable","Timetable"],["watch_link","Event broadcast"],["event_change","Race change"]].map(([v,l]) => ({v,l})) },
-    { k:"event_id", l:"Race", type:"select", req:true, options: evs.map(e => ({ v:e.id, l:`${ser[e.series_id]?.short_name} ${e.name} (${fmtD(e.start_date)})` })) },
+    { k:"event_id", l:"Race", type:"select", req:true, options: evs.map(e => ({ v:e.id, l:`${ser[e.series_id]?.name} ${e.name} (${fmtD(e.start_date)})` })) },
     { k:"url", l:"Source (official page)", type:"url" },
     { k:"payload", l:"Data", type:"textarea", ph:'{"sessions":[{"type":"race","label":"Race","local_start":"2027-06-12 16:00","duration_min":1440}]}' }
   ], {}, { ok:"Add to queue" });
@@ -1513,8 +1514,8 @@ async function agentPage(){
       <div class="bar" style="margin:10px 0 0;justify-content:flex-end"><button class="btn pri" id="ag-gsave">Save rules</button></div></section>
 
     <section class="fs ag-sec"><h4><i></i>Rules for one championship <small>Your reasons when you reject a proposal are added here automatically.</small></h4>
-      <div class="ag-list">${D.series.map(s => `<details class="ag-ch" data-s="${s.id}"><summary>${s.logo_url ? `<img src="${esc(s.logo_url)}" alt="">` : ""}<b>${esc(s.short_name || s.name)}</b><span class="muted">${instr[s.id] ? `${instr[s.id].split("\n").filter(Boolean).length} rule${instr[s.id].split("\n").filter(Boolean).length > 1 ? "s" : ""}` : "No rules yet"}</span></summary>
-        <textarea rows="4" aria-label="Rules for ${esc(s.short_name || s.name)}">${esc(instr[s.id] || "")}</textarea>
+      <div class="ag-list">${D.series.map(s => `<details class="ag-ch" data-s="${s.id}"><summary>${s.logo_url ? `<img src="${esc(s.logo_url)}" alt="">` : ""}<b>${esc(s.name)}</b><span class="muted">${instr[s.id] ? `${instr[s.id].split("\n").filter(Boolean).length} rule${instr[s.id].split("\n").filter(Boolean).length > 1 ? "s" : ""}` : "No rules yet"}</span></summary>
+        <textarea rows="4" aria-label="Rules for ${esc(s.name)}">${esc(instr[s.id] || "")}</textarea>
         <div class="bar" style="margin:8px 0 0;justify-content:flex-end"><button class="btn sm pri" data-save="${s.id}">Save</button></div></details>`).join("")}</div></section>
 
     <section class="fs ag-sec"><h4><i></i>What the agent is told <small>The exact instructions, with example values in &lt;brackets&gt;.</small></h4>
@@ -1525,7 +1526,7 @@ async function agentPage(){
 
     <section class="fs ag-sec"><h4><i></i>Recent runs <small>Click one to see what it searched, which pages it opened and what it answered.</small></h4>
       ${runs.length ? `<div class="tbl"><table><tr><th>When</th><th>What</th><th class="hide-m">Check</th><th>Result</th><th style="text-align:right">Cost</th></tr>
-        ${runs.map(r => { const st = RUN_RES[r.result] || ["", r.result]; return `<tr class="click" data-run="${r.id}"><td class="nowrap muted">${new Date(r.ran_at).toLocaleString("en-GB", { day:"numeric", month:"short", hour:"2-digit", minute:"2-digit" })}</td><td><b>${esc(r.series?.short_name || "")}</b> ${esc(r.events?.name || "")}</td><td class="hide-m dim">${esc(RUN_KIND[r.kind] || r.kind)}</td><td><span class="chip ${st[0]}">${esc(st[1])}</span></td><td style="text-align:right" class="muted">${r.usage ? usd(runCost(r.usage)) : "–"}</td></tr>`; }).join("")}</table></div>`
+        ${runs.map(r => { const st = RUN_RES[r.result] || ["", r.result]; return `<tr class="click" data-run="${r.id}"><td class="nowrap muted">${new Date(r.ran_at).toLocaleString("en-GB", { day:"numeric", month:"short", hour:"2-digit", minute:"2-digit" })}</td><td><b>${esc(r.series?.name || "")}</b> ${esc(r.events?.name || "")}</td><td class="hide-m dim">${esc(RUN_KIND[r.kind] || r.kind)}</td><td><span class="chip ${st[0]}">${esc(st[1])}</span></td><td style="text-align:right" class="muted">${r.usage ? usd(runCost(r.usage)) : "–"}</td></tr>`; }).join("")}</table></div>`
       : `<div class="card empty">No runs yet.</div>`}
     </section>`;
   $("#ag-gsave").onclick = () => guard(async () => {
@@ -1549,7 +1550,7 @@ function runDetail(r){
     <section class="fs"><h4><i></i>Pages opened</h4>${tr.opened?.length ? `<ul class="ag-ul">${tr.opened.map(x => `<li>${linkHtml(x)}</li>`).join("")}</ul>` : `<div class="dim" style="font-size:14px">No pages opened.</div>`}</section>
     <section class="fs"><h4><i></i>What it answered</h4><pre class="ag-ans">${esc(JSON.stringify(tr.answer ?? null, null, 2))}</pre></section>`
     : `<section class="fs"><div class="dim" style="font-size:14px">${r.result === "skipped_unchanged" ? "The official pages hadn't changed since the last check, so the AI wasn't asked (free)." : "Searches, pages and answers are recorded for runs from today on."}</div></section>`}`;
-  drawer(`${r.series?.short_name || ""} ${r.events?.name || ""}`.trim() || "Run", [{ html }], {}, { view:true });
+  drawer(`${r.series?.name || ""} ${r.events?.name || ""}`.trim() || "Run", [{ html }], {}, { view:true });
 }
 
 // ---------- AI usage: what each check cost ----------
@@ -1585,7 +1586,7 @@ async function usage(){
         <label style="display:flex;align-items:center;gap:8px;font-size:14px">Max AI checks per day <input id="ac-cap" type="number" min="1" max="500" value="${esc(String(cfg.daily_ai_limit))}" style="width:90px;min-height:36px"></label>
         <button class="btn sm pri" id="ac-save">Save</button></div></section>
     ${runs.length ? `<div class="tbl"><table><tr><th>When</th><th>Championship</th><th class="hide-m">Check</th><th>Result</th><th class="hide-m">Time</th><th style="text-align:right">Cost</th></tr>
-      ${runs.map(r => { const st = RES[r.result] || ["", r.result]; const secs = r.finished_at ? Math.round((new Date(r.finished_at) - new Date(r.ran_at)) / 1000) : null; return `<tr title="${esc(r.summary || r.error || "")}"${r.series?.slug ? ` class="click" data-h="#/championships/${esc(r.series.slug)}${r.event_id ? "/" + r.event_id : ""}"` : ""}><td class="nowrap muted">${new Date(r.ran_at).toLocaleString("en-GB", { day:"numeric", month:"short", hour:"2-digit", minute:"2-digit" })}</td><td><b>${esc(r.series?.short_name || "")}</b>${r.events ? ` <span class="dim">${esc(r.events.name)}</span>` : ""}</td><td class="hide-m">${KIND[r.kind] || r.kind}${r.usage?.model ? `<div class="muted" style="font-size:12px">${esc(r.usage.model.replace(/claude-/g, "").replace(/-5-5/g, ""))}</div>` : ""}</td><td class="nowrap"><span class="chip ${st[0]}">${st[1]}</span></td><td class="hide-m muted">${secs != null ? secs + "s" : "–"}</td><td style="text-align:right" class="nowrap">${r.usage ? usd(runCost(r.usage)) : "–"}</td></tr>`; }).join("")}</table></div>`
+      ${runs.map(r => { const st = RES[r.result] || ["", r.result]; const secs = r.finished_at ? Math.round((new Date(r.finished_at) - new Date(r.ran_at)) / 1000) : null; return `<tr title="${esc(r.summary || r.error || "")}"${r.series?.slug ? ` class="click" data-h="#/championships/${esc(r.series.slug)}${r.event_id ? "/" + r.event_id : ""}"` : ""}><td class="nowrap muted">${new Date(r.ran_at).toLocaleString("en-GB", { day:"numeric", month:"short", hour:"2-digit", minute:"2-digit" })}</td><td><b>${esc(r.series?.name || "")}</b>${r.events ? ` <span class="dim">${esc(r.events.name)}</span>` : ""}</td><td class="hide-m">${KIND[r.kind] || r.kind}${r.usage?.model ? `<div class="muted" style="font-size:12px">${esc(r.usage.model.replace(/claude-/g, "").replace(/-5-5/g, ""))}</div>` : ""}</td><td class="nowrap"><span class="chip ${st[0]}">${st[1]}</span></td><td class="hide-m muted">${secs != null ? secs + "s" : "–"}</td><td style="text-align:right" class="nowrap">${r.usage ? usd(runCost(r.usage)) : "–"}</td></tr>`; }).join("")}</table></div>`
     : `<div class="card empty">No AI checks yet.</div>`}`;
   // a check opens its race (or championship)
   $$("#main [data-h]").forEach(r => r.onclick = () => { location.hash = r.dataset.h; });

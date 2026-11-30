@@ -530,11 +530,11 @@
 .ff-none{text-align:center;color:var(--muted);padding:40px 16px;font-size:15px}
 @media (prefers-reduced-motion:reduce){.ff-search{animation:none}}
 </style>
-<script src="config.js?v=20261130-185713"></script>
-<script src="rnx-social.js?v=20261130-185713"></script>
-<script src="rnx-ui.js?v=20261130-185713"></script>
-<script src="rnx-edit.js?v=20261130-185713"></script>
-<script src="rnx-data.js?v=20261130-185713"></script>
+<script src="config.js?v=20261130-190032"></script>
+<script src="rnx-social.js?v=20261130-190032"></script>
+<script src="rnx-ui.js?v=20261130-190032"></script>
+<script src="rnx-edit.js?v=20261130-190032"></script>
+<script src="rnx-data.js?v=20261130-190032"></script>
 </head>
 <body>
 <div class="wrap">
@@ -1127,6 +1127,31 @@ fitHero(true);
 window.addEventListener("scroll", pageCue, {passive:true});
 window.addEventListener("resize", pageCue);
 pageCue();
+})();
+</script>
+<script>
+/* phones: size the photo so the whole "Next event" card shows on first open, just above the browser's bottom bar */
+(function(){
+  var hero=document.querySelector(".hero"), cd=document.getElementById("cd"); if(!hero||!cd) return;
+  var ua=navigator.userAgent, ios=/iPhone|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
+  var standalone=window.navigator.standalone||matchMedia("(display-mode: standalone)").matches;
+  // iPhone Safari's floating address bar covers the bottom of the page; elsewhere just keep a small gap
+  var reserve=ios&&!standalone?92:20, lastW=0, H=0;
+  function fit(force){
+    if(innerWidth>620){ hero.style.removeProperty("min-height"); lastW=innerWidth; return; }
+    if(!force&&innerWidth===lastW) return;              // ignore the bar showing/hiding while scrolling
+    if(!cd.offsetHeight) return;                       // next event not drawn yet
+    lastW=innerWidth; H=H||innerHeight;
+    var below=cd.getBoundingClientRect().bottom-hero.getBoundingClientRect().bottom;
+    var top=hero.getBoundingClientRect().top+scrollY;
+    var h=Math.round(Math.max(180,Math.min(560,H-top-below-reserve)));
+    hero.style.setProperty("min-height",h+"px");
+  }
+  var t; function soon(){ clearTimeout(t); t=setTimeout(function(){fit(true)},60); }
+  if(window.ResizeObserver) new ResizeObserver(soon).observe(cd);
+  addEventListener("resize",function(){ if(innerWidth!==lastW){ H=0; fit(true); } });
+  addEventListener("orientationchange",function(){ H=0; setTimeout(function(){fit(true)},250); });
+  addEventListener("load",soon); soon();
 })();
 </script>
 </body>

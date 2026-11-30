@@ -78,7 +78,7 @@
     const swap = () => o.simple ? (mode === "signin"
       ? `<div class="rxa-sw"><span>New to Racenxt?</span><button type="button" class="b" data-m="signup">Sign up</button></div>`
       : `<div class="rxa-sw"><span>Already have an account?</span><button type="button" class="b" data-m="signin">Sign in</button></div>`) : "";
-    const tabs = () => o.simple ? "" : `<div class="tabs" role="tablist"><button type="button" role="tab" data-m="signup" aria-selected="${mode === "signup"}">Sign up</button><button type="button" role="tab" data-m="signin" aria-selected="${mode === "signin"}">Sign in</button></div>`;
+    const tabs = () => o.simple || o.signinOnly ? "" : `<div class="tabs" role="tablist"><button type="button" role="tab" data-m="signup" aria-selected="${mode === "signup"}">Sign up</button><button type="button" role="tab" data-m="signin" aria-selected="${mode === "signin"}">Sign in</button></div>`;
     const bindTabs = () => el.querySelectorAll(".tabs button,.rxa-sw [data-m]").forEach(b => b.onclick = () => { if (b.dataset.m === mode) return; const v = el.querySelector("#rxa-e")?.value.trim(); if (v) email = v; mode = b.dataset.m; step1(); });
     const eyeOn = (btn, inp) => { btn.onclick = () => { const on = inp.type === "password"; inp.type = on ? "text" : "password"; btn.textContent = on ? "Hide" : "Show"; }; };
 
@@ -159,7 +159,7 @@
         let has = true;
         try { const q = await fetch(`${C.url}/rest/v1/rpc/email_has_account`, { method: "POST", headers: { ...H, Authorization: `Bearer ${C.key}` }, body: JSON.stringify({ p_email: email }) }); if (q.ok) has = await q.json(); } catch (er) {}
         b.disabled = false; b.textContent = "Sign in";
-        if (has === false) { mode = "signup"; return step1(`No account with ${email} yet. Sign up below.`, "ok"); }
+        if (has === false) { if (o.signinOnly) return show("#rxa-m", "No account with this email.", "bad"); mode = "signup"; return step1(`No account with ${email} yet. Sign up below.`, "ok"); }
         offerCode("Wrong password.");
         p.select();
       };

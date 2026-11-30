@@ -368,6 +368,18 @@
   .rx-lrow .lb{display:grid;gap:1px}.rx-lrow .lb small{font-size:12.5px;font-weight:500;color:#8e919b;overflow:hidden;text-overflow:ellipsis}
   .rx-lrow + .rx-lrow{margin-top:8px}
   .rx-chips-t button{min-width:0;padding:9px 12px;display:block}
+  .rx-cust{display:inline-flex;align-items:center;gap:6px;vertical-align:middle;margin:-4px 0 -2px 8px;padding:0 11px 0 9px;min-height:28px;border-radius:999px;border:1px solid rgba(255,90,31,.45);background:rgba(255,90,31,.1);color:#FF7A45;font:600 12.5px Barlow,system-ui,sans-serif;letter-spacing:0;text-transform:none;cursor:pointer;transition:background .15s,border-color .15s}
+  .rx-cust:hover{background:rgba(255,90,31,.18);border-color:#FF5A1F}
+  .rx-cust svg{width:14px;height:14px;flex:none}
+  .rx-cust:focus-visible{outline:2px solid #FF5A1F;outline-offset:2px}
+  .rx-cust-cd{position:absolute;top:12px;right:52px;margin:0;z-index:2}
+  .rx-cu-off{cursor:default}
+  .rx-cu-off .lb small,.rx-srow2 .lb small{display:block;font-size:12px;font-weight:500;color:#8e919b;margin-top:1px}
+  .rx-cu-off.is-hid .tm,.rx-cu-off.is-hid .lb{opacity:.45}
+  .rx-cu-off.is-hid .lb{text-decoration:line-through;text-decoration-color:rgba(255,255,255,.35)}
+  .rx-cu-eye{flex:none;display:grid;place-items:center;width:36px;height:36px;margin:-6px -4px -6px 0;border:0;border-radius:10px;background:none;color:#a9abb2;cursor:pointer}
+  .rx-cu-eye:hover{background:#262931;color:#fff} .rx-cu-eye svg{width:18px;height:18px}
+  .rx-cu-eye[aria-pressed="true"]{color:#FF7A45}
   .rx-clash{display:inline-flex;align-items:center;vertical-align:middle;margin:-4px 0 -2px 8px;padding:3px 10px;min-height:26px;border-radius:999px;border:1px solid #f2b20f;background:rgba(242,178,15,.12);color:#f2b20f;font:600 12px Barlow,system-ui,sans-serif;letter-spacing:0;text-transform:none;cursor:pointer}
 .rx-clashnote{display:block;width:100%;margin-top:12px;padding:12px 14px;border-radius:12px;border:1px solid rgba(242,178,15,.45);background:rgba(242,178,15,.08);color:#f2b20f;font:600 14px Barlow,system-ui,sans-serif;text-align:left;cursor:pointer}
 .rx-cal-f{display:flex;gap:8px;justify-content:flex-end;margin-top:12px} .rx-cal-f .rx-b{min-height:44px} .rx-cal-f .rx-b[disabled]{opacity:.45;cursor:default}
@@ -1175,6 +1187,129 @@
     }, isNew ? "Event added" : "Saved");
   }
 
+  // ---------- a championship race, made yours: own schedule items, hidden official sessions, own links ----------
+  // Personal to this page: other athletes in the same race never see any of it. Official times can't be changed
+  // (they keep following the championship); a wrong one is reported to us.
+  async function customizeRace(ev) {
+    const eid = ev.uuid, nm = typeof ev.name === "object" ? (ev.name.en || "") : (ev.name || "");
+    const days = daysOf(ev.s, ev.e || ev.s);
+    const ov = (R.overrides || []).find(o => o.event_id === eid) || {};
+    const en = (R.entries || []).find(x => x.series?.slug === ev.series);
+    const ck = c => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const mc = en?.category && (en.series?.classes || []).some(c => ck(c) === ck(en.category)) ? ck(en.category) : "";
+    const [off0, mine0] = await Promise.all([
+      api(`session_times?event_id=eq.${eid}&select=id,label,local_start,duration_min,classes&order=local_start`).catch(() => []),
+      api(`profile_sessions?profile_id=eq.${R.profile.id}&event_id=eq.${eid}&select=*&order=local_start`).catch(() => [])
+    ]);
+    const OFF = off0.filter(x => !mc || !(x.classes || []).length || x.classes.some(c => ck(c) === mc));
+    const HID = new Set(ov.hidden_sessions || []);
+    const hm = (t, add) => { const [h, m] = t.split(":").map(Number), x = (h * 60 + m + add) % 1440; return `${String(Math.floor(x / 60)).padStart(2, "0")}:${String(x % 60).padStart(2, "0")}`; };
+    const mins = (a, b) => { const [h1, m1] = a.split(":").map(Number), [h2, m2] = b.split(":").map(Number); return ((h2 * 60 + m2) - (h1 * 60 + m1) + 1440) % 1440 || 60; };
+    let S = mine0.map(x => ({ day: x.local_start.slice(0, 10), start: x.local_start.slice(11, 16), end: hm(x.local_start.slice(11, 16), x.duration_min || 60), label: x.label }));
+    let LK = (ov.links || []).filter(l => l && l.url).map(l => ({ label: l.label || "", url: l.url }));
+    let comp = null, lcomp = null, rep = false;
+    const EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3 3.9M6.6 6.6C3.9 8.3 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+    const TIMES = []; for (let m = 0; m < 1440; m += 15) TIMES.push(`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
+    const opts = (sel, first) => { const l = sel && !TIMES.includes(sel) ? [...TIMES, sel].sort() : TIMES; return (first ? `<option value="">${first}</option>` : "") + l.map(t => `<option${t === sel ? " selected" : ""}>${t}</option>`).join(""); };
+    const host = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return u; } };
+    const bad = el => { el.classList.remove("rx-shake"); void el.offsetWidth; el.classList.add("rx-shake"); el.focus(); };
+    const r = await sheet(nm, `
+      <div class="rx-help" style="margin:0">Only on your page: other drivers in this race don't see your changes. Official times stay automated.</div>
+      <div><label class="rx-f">Schedule</label><div id="rx-cuS"></div></div>
+      <div><label class="rx-f">Your links</label><div id="rx-cuL"></div></div>`,
+      { ok: "Save", label: "Customize race",
+        after() {
+          function drawS() {
+            const rows = [...OFF.map(x => ({ o: x, day: x.local_start.slice(0, 10), start: x.local_start.slice(11, 16), end: hm(x.local_start.slice(11, 16), x.duration_min || 60), label: x.label })),
+              ...S.map((x, i) => ({ i, ...x }))].sort((a, b) => (a.day + a.start).localeCompare(b.day + b.start));
+            const ds = [...new Set([...days, ...rows.map(x => x.day)])].sort();
+            let h = ds.filter(d => rows.some(x => x.day === d)).map(d => `<div class="rx-sday"><div class="rx-sday-h"><b>${dayLbl(d)}</b></div>${rows.filter(x => x.day === d && !(x.i !== undefined && x.i === comp)).map(x => x.o
+              ? `<div class="rx-srow2 rx-cu-off${HID.has(x.o.id) ? " is-hid" : ""}"><span class="tm">${esc(x.start)}<small>– ${esc(x.end)}</small></span><span class="lb">${esc(x.label)}<small>${HID.has(x.o.id) ? "Hidden from your page" : "Official"}</small></span><button type="button" class="rx-cu-eye" data-h="${x.o.id}" aria-pressed="${HID.has(x.o.id)}" aria-label="${HID.has(x.o.id) ? "Show" : "Hide"} ${esc(x.label)}" title="${HID.has(x.o.id) ? "Show on your page" : "Hide from your page"}">${HID.has(x.o.id) ? EYE_OFF : EYE}</button></div>`
+              : `<button type="button" class="rx-srow2" data-e="${x.i}"><span class="tm">${esc(x.start)}<small>– ${esc(x.end)}</small></span><span class="lb">${esc(x.label)}<small>Yours</small></span>${CHEV}</button>`).join("")}</div>`).join("");
+            if (!rows.length) h += `<div class="rx-help">No official times yet. They appear here by themselves when the championship publishes them.</div>`;
+            if (comp !== null) {
+              const x = comp >= 0 ? S[comp] : { day: days[0], start: "10:00", end: "11:00", label: "" };
+              h += `<div class="rx-comp" id="rx-comp"><b class="rx-comp-t">${comp >= 0 ? "Change your time" : "Add your own time"}</b>
+                ${days.length > 1 ? `<div class="rx-chips" role="radiogroup" aria-label="Day">${days.map(d => `<button type="button" role="radio" data-day="${d}" aria-checked="${d === x.day}">${dayLbl(d).replace(/ \w+$/, "")}<small>${MONTHS[+d.slice(5, 7) - 1]}</small></button>`).join("")}</div>` : ""}
+                <label class="rx-cl">What<input id="rx-cw" value="${esc(x.label)}" placeholder="e.g. Autograph session" maxlength="60" autocomplete="off" enterkeyhint="done" data-form-type="other" data-1p-ignore></label>
+                <div class="rx-c2"><label class="rx-cl">Starts<select id="rx-cs">${opts(x.start, "Choose")}</select></label><label class="rx-cl">Ends<select id="rx-ce">${opts(x.end, "Choose")}</select></label></div>
+                <div class="rx-comp-f">${comp >= 0 ? `<button type="button" class="rx-link bad" id="rx-crm">Remove</button>` : ""}<span style="flex:1"></span><button type="button" class="rx-b" id="rx-ccx">Cancel</button><button type="button" class="rx-b pri" id="rx-cok">${comp >= 0 ? "Save time" : "Add time"}</button></div></div>`;
+            } else h += `<button type="button" class="rx-b rx-add-s" id="rx-son">${PLUS.replace("<svg", '<svg width="16" height="16"')} Add your own time</button>`;
+            h += `<div class="rx-help">Local time at the circuit. Autograph session, team presentation, pit walk… Fans see them with the official times.</div>`;
+            h += rep ? `<div class="rx-comp" id="rx-rep"><b class="rx-comp-t">Report a wrong time</b><label class="rx-cl">What's wrong?<textarea id="rx-rept" maxlength="500" rows="3" placeholder="e.g. Qualifying is at 15:10, not 14:10"></textarea></label>
+                <div class="rx-comp-f"><span style="flex:1"></span><button type="button" class="rx-b" id="rx-repx">Cancel</button><button type="button" class="rx-b pri" id="rx-repok">Send</button></div></div>`
+              : OFF.length ? `<button type="button" class="rx-link" id="rx-repon" style="margin-top:2px">Report a wrong official time</button>` : "";
+            $("#rx-cuS").innerHTML = h;
+            $$("#rx-cuS [data-h]").forEach(b => b.onclick = () => { const id = b.dataset.h; HID.has(id) ? HID.delete(id) : HID.add(id); drawS(); });
+            $$("#rx-cuS [data-e]").forEach(b => b.onclick = () => { comp = +b.dataset.e; drawS(); window.rnxReveal?.($("#rx-comp")); });
+            if ($("#rx-son")) $("#rx-son").onclick = () => { comp = -1; drawS(); $("#rx-cw").focus(); window.rnxReveal?.($("#rx-comp")); };
+            if ($("#rx-repon")) $("#rx-repon").onclick = () => { rep = true; drawS(); $("#rx-rept").focus(); window.rnxReveal?.($("#rx-rep")); };
+            if (rep) {
+              $("#rx-repx").onclick = () => { rep = false; drawS(); };
+              $("#rx-repok").onclick = async () => {
+                const t = $("#rx-rept").value.trim(); if (t.length < 2) return bad($("#rx-rept"));
+                $("#rx-repok").disabled = true; $("#rx-repok").textContent = "Sending…";
+                try { await ins("time_reports", { profile_id: R.profile.id, event_id: eid, message: t }); rep = false; drawS(); $("#rx-repon")?.replaceWith(Object.assign(document.createElement("div"), { className: "rx-help", textContent: "Thanks. We'll check it against the official timetable." })); }
+                catch (e) { $("#rx-repok").disabled = false; $("#rx-repok").textContent = "Send"; alert("Couldn't send: " + e.message); }
+              };
+            }
+            if (comp === null) return;
+            let day = comp >= 0 ? S[comp].day : days[0];
+            $$("#rx-comp [data-day]").forEach(b => b.onclick = () => { day = b.dataset.day; $$("#rx-comp [data-day]").forEach(o => o.setAttribute("aria-checked", o === b)); });
+            $("#rx-cs").onchange = () => { const s = $("#rx-cs").value; if (s && (!$("#rx-ce").value || $("#rx-ce").value <= s)) $("#rx-ce").value = hm(s, 60); };
+            $("#rx-cw").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("#rx-cw").blur(); } };
+            $("#rx-ccx").onclick = () => { comp = null; drawS(); };
+            if ($("#rx-crm")) $("#rx-crm").onclick = () => { S.splice(comp, 1); comp = null; drawS(); };
+            $("#rx-cok").onclick = () => {
+              const w = $("#rx-cw").value.trim(), s = $("#rx-cs").value, e = $("#rx-ce").value;
+              if (!w) return bad($("#rx-cw")); if (!s) return bad($("#rx-cs")); if (!e) return bad($("#rx-ce"));
+              const item = { day, start: s, end: e, label: w };
+              if (comp >= 0) S[comp] = item; else S.push(item);
+              comp = null; drawS();
+            };
+          }
+          function drawL() {
+            let h = LK.map((l, i) => i === lcomp ? "" : `<button type="button" class="rx-srow2 rx-lrow" data-l="${i}"><span class="lic">${LI.link}</span><span class="lb">${esc(l.label)}<small>${esc(host(l.url))}</small></span>${CHEV}</button>`).join("");
+            if (lcomp !== null) {
+              const l = lcomp >= 0 ? LK[lcomp] : { label: "", url: "" };
+              h += `<div class="rx-comp" id="rx-lcomp"><b class="rx-comp-t">${lcomp >= 0 ? "Change link" : "New link"}</b>
+                <label class="rx-cl">Button text<input id="rx-lname" value="${esc(l.label)}" maxlength="30" placeholder="e.g. Team live stream, Onboard, Tickets" autocomplete="off" autocorrect="off" enterkeyhint="next" data-form-type="other" data-1p-ignore></label>
+                <label class="rx-cl">Link<input id="rx-lurl" type="url" value="${esc(l.url)}" inputmode="url" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="https://" enterkeyhint="done" data-form-type="other" data-1p-ignore></label>
+                <div class="rx-comp-f">${lcomp >= 0 ? `<button type="button" class="rx-link bad" id="rx-lrm">Remove</button>` : ""}<span style="flex:1"></span><button type="button" class="rx-b" id="rx-lcx">Cancel</button><button type="button" class="rx-b pri" id="rx-lok">${lcomp >= 0 ? "Save link" : "Add link"}</button></div></div>`;
+            } else if (LK.length < 8) h += `<button type="button" class="rx-b rx-add-s" id="rx-lon">${PLUS.replace("<svg", '<svg width="16" height="16"')} ${LK.length ? "Add another link" : "Add a link"}</button>`;
+            h += `<div class="rx-help">Shown with Broadcast and Live timing on this race.</div>`;
+            $("#rx-cuL").innerHTML = h;
+            if ($("#rx-lon")) $("#rx-lon").onclick = () => { lcomp = -1; drawL(); $("#rx-lname").focus(); window.rnxReveal?.($("#rx-lcomp")); };
+            $$("#rx-cuL [data-l]").forEach(b => b.onclick = () => { lcomp = +b.dataset.l; drawL(); window.rnxReveal?.($("#rx-lcomp")); });
+            if (lcomp === null) return;
+            $("#rx-lname").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("#rx-lurl").focus(); } };
+            $("#rx-lurl").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("#rx-lok").click(); } };
+            $("#rx-lcx").onclick = () => { lcomp = null; drawL(); };
+            if ($("#rx-lrm")) $("#rx-lrm").onclick = () => { LK.splice(lcomp, 1); lcomp = null; drawL(); };
+            $("#rx-lok").onclick = () => {
+              const name = $("#rx-lname").value.trim(), raw = $("#rx-lurl").value.trim();
+              if (!name) return bad($("#rx-lname"));
+              const url = /^https?:\/\//i.test(raw) ? raw : raw ? "https://" + raw.replace(/^\/+/, "") : "";
+              if (!/^https?:\/\/[^\s/]+\.[^\s]{2,}/i.test(url)) return bad($("#rx-lurl"));
+              if (lcomp >= 0) LK[lcomp] = { label: name, url }; else LK.push({ label: name, url });
+              lcomp = null; drawL();
+            };
+          }
+          drawS(); drawL();
+        },
+        collect() {
+          if ($("#rx-comp")) { alert("Add or cancel the time you're editing first."); window.rnxReveal?.($("#rx-comp")); return null; }
+          if ($("#rx-lcomp")) { alert("Add or cancel the link you're editing first."); window.rnxReveal?.($("#rx-lcomp")); return null; }
+          return { ok: true };
+        } });
+    if (!r) return;
+    save(async () => {
+      await api("event_overrides?on_conflict=profile_id,event_id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ profile_id: R.profile.id, event_id: eid, links: LK, hidden_sessions: [...HID] }) });
+      await api(`profile_sessions?profile_id=eq.${R.profile.id}&event_id=eq.${eid}`, { method: "DELETE" });
+      if (S.length) await ins("profile_sessions", S.map(x => ({ profile_id: R.profile.id, event_id: eid, label: x.label, local_start: `${x.day}T${x.start}:00`, duration_min: mins(x.start, x.end) })));
+    }, "Saved");
+  }
+
   // ---------- put the controls on the page ----------
   function mount() {
     const st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
@@ -1253,6 +1388,7 @@
     $("#rx-eadd").onclick = () => editEvent();
     evCard.querySelectorAll("[data-ev]").forEach(b => b.onclick = () => editEvent(evs.find(x => x.id === b.dataset.ev)));
 
+    const customIds0 = new Set((R.customEvents || []).map(e => e.id));
     // custom event cards on the page: a pencil to edit them right there
     const pens = () => document.querySelectorAll("#list article.ev").forEach(a => {
       if (a.querySelector(".rx-evpen")) return;
@@ -1262,6 +1398,27 @@
       a.querySelector(".ev-name")?.appendChild(b);
     });
     pens(); const lst = $("#list"); if (lst) new MutationObserver(pens).observe(lst, { childList: true });
+
+    // championship races: "Customize" on the card and on the next-race card (own times, hidden sessions, own links)
+    const SLIDERS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>';
+    const champEv = x => x && x.uuid && !customIds0.has(x.uuid) && !String(x.series || "").startsWith("x-");
+    const custBtn = ev => { const b = document.createElement("button"); b.type = "button"; b.className = "rx-cust rx-only"; b.innerHTML = `${SLIDERS}<span>Customize</span>`; b.setAttribute("aria-label", `Customize ${typeof ev.name === "object" ? ev.name.en : ev.name}: your times and links`); b.onclick = e => { e.stopPropagation(); customizeRace(ev); }; return b; };
+    const custCards = () => document.querySelectorAll("#list article.ev").forEach(a => {
+      if (a.querySelector(".rx-cust")) return;
+      const ev = (R.events || []).find(x => "race-" + x.id === a.id); if (!champEv(ev)) return;
+      a.querySelector(".ev-name")?.appendChild(custBtn(ev));
+    });
+    const custCd = () => ["cd", "cd2"].forEach(id => {
+      const box = document.getElementById(id); if (!box || box.querySelector(".rx-cust")) return;
+      const i = box.querySelector("[data-i]")?.dataset.i;
+      const ev = i != null ? (R.events || [])[+i] : (R.events || []).find(x => x.e >= TODAY);
+      if (!champEv(ev)) return;
+      const b = custBtn(ev); b.classList.add("rx-cust-cd"); box.appendChild(b);
+    });
+    custCards(); custCd();
+    if (lst) new MutationObserver(custCards).observe(lst, { childList: true, subtree: true });
+    ["cd", "cd2"].forEach(id => { const box = document.getElementById(id); if (box) new MutationObserver(custCd).observe(box, { childList: true }); });
+    { const host = document.getElementById("cd")?.parentNode; if (host) new MutationObserver(custCd).observe(host, { childList: true }); }
 
     // ---------- clashes: two of your races on the same weekend (different championships) ----------
     // You pick the one you're doing (the other is hidden from fans) or keep both (then it's no longer flagged).

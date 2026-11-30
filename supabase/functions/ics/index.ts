@@ -31,7 +31,12 @@ Deno.serve(async (req) => {
   try {
     // one race's sessions ("Add to calendar"): race sessions are public data, so this also works while the page is in preview
     if (ids.length) {
-      const ss = await get(`session_times?id=in.(${ids.join(",")})&select=id,event_id,type,label,start_utc,end_utc&order=start_utc`);
+      // official sessions and the athlete's own schedule items
+      const [o1, o2] = await Promise.all([
+        get(`session_times?id=in.(${ids.join(",")})&select=id,event_id,type,label,start_utc,end_utc&order=start_utc`),
+        get(`profile_session_times?id=in.(${ids.join(",")})&select=id,event_id,label,start_utc,end_utc`).catch(() => [])
+      ]);
+      const ss = [...o1, ...o2].sort((a: any, b: any) => String(a.start_utc).localeCompare(String(b.start_utc)));
       if (!ss.length) return new Response("Not found", { status: 404 });
       const evs = await get(`events?id=in.(${[...new Set(ss.map((x: any) => x.event_id))].join(",")})&select=id,series_id,name,venues(name,city,country),series(short_name,website_url)`);
       const [pf] = await get(`profiles?slug=eq.${slug}&select=display_name`);
@@ -53,8 +58,9 @@ Deno.serve(async (req) => {
     const [prof] = await get(`profiles?slug=eq.${slug}&published=eq.true&select=id,display_name,first_name`);
     if (!prof) return new Response("Not found", { status: 404 });
     const entries = await get(`entries?profile_id=eq.${prof.id}&select=series_id,year,category,series(short_name,website_url,classes)`);
-    const overrides = await get(`event_overrides?profile_id=eq.${prof.id}&hidden=eq.true&select=event_id`);
-    const hidden = new Set(overrides.map((o: any) => o.event_id));
+    const overrides = await get(`event_overrides?profile_id=eq.${prof.id}&select=event_id,hidden,hidden_sessions`);
+    const hidden = new Set(overrides.filter((o: any) => o.hidden).map((o: any) => o.event_id));
+    const hidSess = new Set(overrides.flatMap((o: any) => o.hidden_sessions || []));
     const ors = entries.map((e: any) => `and(series_id.eq.${e.series_id},year.eq.${e.year})`);
     ors.push(`owner_profile_id.eq.${prof.id}`);
     // shared calendars (e.g. IMSA): only the races where the athlete's class races
@@ -70,7 +76,12 @@ Deno.serve(async (req) => {
     const evIds = events.map((e: any) => e.id);
     let sessions: any[] = evIds.length ? await get(`session_times?event_id=in.(${evIds.join(",")})&select=id,event_id,type,label,start_utc,end_utc,classes&order=start_utc`) : [];
     // the athlete's class only (karting: each class has its own sessions; WEC/ELMS: split qualifying); untagged sessions are for everyone
-    sessions = sessions.filter((s: any) => { const e = evById[s.event_id]; const mc = e?.series_id && myCls[e.series_id + "|" + e.year]; return !mc || !(s.classes || []).length || s.classes.some((c: any) => ck(c) === mc); });
+    sessions = sessions.filter((s: any) => !hidSess.has(s.id)).filter((s: any) => { const e = evById[s.event_id]; const mc = e?.series_id && myCls[e.series_id + "|" + e.year]; return !mc || !(s.classes || []).length || s.classes.some((c: any) => ck(c) === mc); });
+    // the athlete's own schedule items (autograph session, team presentation…) go in with the rest
+    if (evIds.length) {
+      const own = await get(`profile_session_times?profile_id=eq.${prof.id}&event_id=in.(${evIds.join(",")})&select=id,event_id,label,start_utc,end_utc`).catch(() => []);
+      sessions = [...sessions, ...own.map((x: any) => ({ ...x, type: "other", classes: [] }))].sort((a: any, b: any) => String(a.start_utc).localeCompare(String(b.start_utc)));
+    }
     if (ids.length) sessions = sessions.filter(s => ids.includes(s.id));
     else if (kind === "qr") sessions = sessions.filter(s => s.type === "qualifying" || s.type === "race");
     else if (kind === "r") sessions = sessions.filter(s => s.type === "race");

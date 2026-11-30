@@ -37,8 +37,12 @@
   const SES_FR = [[/^free practice\b/i, "Essais libres"], [/^practice\b/i, "Essais"], [/^qualifying\b/i, "Qualifications"], [/^warm[- ]?up\b/i, "Warm-up"], [/^race\b/i, "Course"], [/^collective tests?\b/i, "Essais collectifs"], [/^official tests?\b/i, "Essais officiels"], [/^tests?\b/i, "Essais"]];
   const sesLabel = l => { const en = String(l || ""); let fr = en; for (const [re, t] of SES_FR) if (re.test(en)) { fr = en.replace(re, t); break; } return { en, fr }; };
   function build(raw) {
-    const { prof, entries, overrides, sponsors, events, sessions } = raw;
+    const { prof, entries, overrides, sponsors, events, sessions, mine = [] } = raw;
     const hidden = new Set(overrides.filter(o => o.hidden).map(o => o.event_id));
+    // the athlete's own add-ons to a race: official sessions they hid, their own schedule items and links (this page only)
+    const hidSess = new Set(overrides.flatMap(o => o.hidden_sessions || []));
+    const ovLinks = Object.fromEntries(overrides.filter(o => (o.links || []).length).map(o => [o.event_id, o.links]));
+    const own = new Set(mine.map(x => x.id));
     const notes = Object.fromEntries(overrides.filter(o => o.note).map(o => [o.event_id, o.note]));
     const series = [], logo = {}, label = {}, official = {}, watch = {}, tv = {}, timing = {}, carOf = {}, cars = {}, team = {}, color = {}, square = {};
     for (const en of entries) {
@@ -63,7 +67,9 @@
     }
     const slugOfSeries = Object.fromEntries(entries.filter(e => e.series).map(e => [e.series_id, e.series.slug]));
     const byEvent = {};
-    for (const s of sessions) (byEvent[s.event_id] = byEvent[s.event_id] || []).push(s);
+    for (const s of sessions) if (!hidSess.has(s.id)) (byEvent[s.event_id] = byEvent[s.event_id] || []).push(s);
+    for (const s of mine) (byEvent[s.event_id] = byEvent[s.event_id] || []).push({ ...s, type: "other", classes: [] });
+    for (const k in byEvent) byEvent[k].sort((a, b) => String(a.start_utc).localeCompare(String(b.start_utc)));
     const EVENTS = [], TT = {};
     // shared calendars (e.g. IMSA): only the races where the athlete's class races
     const ck = c => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -83,10 +89,10 @@
       EVENTS.push({
         s: e.start_date, e: e.end_date, series: sl, id, uuid: e.id, name: e.name, dur: e.duration_label || "",
         where: v.name ? (v.city ? `${v.name} · ${v.city}` : v.name) : "", country: countryOf(v), flag: flagOf(v.country_code),
-        note: notes[e.id] || e.note || undefined, watch: e.watch_url || "", timing: e.timing_url || "", carKey, links: (e.links || []).filter(l => l && /^https?:\/\//.test(l.url || ""))
+        note: notes[e.id] || e.note || undefined, watch: e.watch_url || "", timing: e.timing_url || "", carKey, links: [...(e.links || []), ...(ovLinks[e.id] || [])].filter(l => l && /^https?:\/\//.test(l.url || ""))
       });
       // sessions of the athlete's class + sessions for everyone (karting: each class has its own; WEC/ELMS: split qualifying)
-      const ss = (byEvent[e.id] || []).filter(x => !mc || !(x.classes || []).length || x.classes.some(c => ck(c) === mc));
+      const ss = (byEvent[e.id] || []).filter(x => own.has(x.id) || !mc || !(x.classes || []).length || x.classes.some(c => ck(c) === mc));
       if (ss && ss.length) {
         TT[id] = {
           src: official[sl] || "", tz: ss[0].timezone, missing: [],
@@ -141,9 +147,12 @@
       ors.push(`owner_profile_id.eq.${prof.id}`);
       const events = await get(`events?or=(${ors.join(",")})&select=*,venues(*),vehicles(*)&order=start_date`);
       const ids = events.map(e => e.id);
-      const sessions = ids.length ? await get(`session_times?event_id=in.(${ids.join(",")})&select=*&order=local_start`) : [];
+      const [sessions, mine] = ids.length ? await Promise.all([
+        get(`session_times?event_id=in.(${ids.join(",")})&select=*&order=local_start`),
+        get(`profile_session_times?profile_id=eq.${prof.id}&select=*`).catch(() => [])
+      ]) : [[], []];
       fetch(C.url + "/rest/v1/rpc/track_view", { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ p_slug: slug }) }).catch(() => {});
-      const R = build({ prof, entries, overrides, sponsors, events, sessions });
+      const R = build({ prof, entries, overrides, sponsors, events, sessions, mine });
       if (window.rnxEditInit) window.rnxEditInit(R, EDIT);   // editor address: edit controls; fan address: just an "Edit my page" shortcut for the owner
       return R;
     } catch (err) {

@@ -7,9 +7,9 @@
 <title>Racenxt Admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
-<script src="config.js?v=20261130-165902"></script>
-<script src="rnx-auth.js?v=20261130-165902"></script>
-<script src="rnx-ui.js?v=20261130-165902"></script>
+<script src="config.js?v=20261130-171813"></script>
+<script src="rnx-auth.js?v=20261130-171813"></script>
+<script src="rnx-ui.js?v=20261130-171813"></script>
 <style>
   :root{--bg:#0b0c0f;--side:#101115;--panel:#15161b;--panel2:#1b1c22;--line:#26282e;--line2:#33363d;--text:#f4f4f2;--dim:#a9abb2;--mute:#7d808a;--acc:#FF5A1F;--good:#5fcf6e;--warn:#f2b20f;--bad:#e8352f;--side-w:232px}
   *{box-sizing:border-box}
@@ -1310,6 +1310,7 @@ async function review(slug){
   let only = slug ? D.series.find(x => x.slug === slug) : null;
   const ps = await api(`proposals?status=eq.pending${only ? `&series_id=eq.${only.id}` : ""}&select=*,events(name,start_date,venues(name,timezone)),check_runs(kind,ran_at)&order=created_at`);
   const reqs = only ? [] : await api("championship_requests?status=eq.pending&select=*,profiles(display_name,slug)&order=created_at").catch(() => []);
+  const treps = only ? [] : await api("time_reports?status=eq.open&select=*,profiles(display_name,slug),events(name,start_date,series_id)&order=created_at").catch(() => []);
   const ser = Object.fromEntries(D.series.map(s => [s.id, s]));
   const KIND = { logo:"Logo", new_event:"New race", event_change:"Race change", event_cancelled:"Race cancelled", timetable:"Timetable", watch_link:"Race links", new_season:"New season", series_links:"Where to watch (championship)", classes:"Classes", cars:"Cars", class_format:"Class format", series_status:"Championship status" };
   // the same where-to-watch link for several races of a championship: one card, approved or rejected together
@@ -1359,6 +1360,17 @@ async function review(slug){
         guard(async () => { await upd("championship_requests", r.id, { status:"declined", reason:(d.reason || "").trim() || null, decided_at:new Date().toISOString() }); route(); }, "Request declined");
       };
     }
+  }
+  // an athlete says an official time is wrong
+  if (treps.length){
+    $(".ph").insertAdjacentHTML("afterend", treps.map(t => { const sr = D.series.find(x => x.id === t.events?.series_id); return `<div class="card rv" data-tr="${t.id}">
+      <div class="rv-h"><a class="rv-lg" href="${sr ? `#/championships/${esc(sr.slug)}` : "#/review"}">${rvLogo(sr)}</a><div class="rv-t"><b class="rv-kind k-bad">Wrong time reported</b><span class="rv-what">${esc(sr?.name || "")}${t.events?.name ? ` · ${esc(t.events.name)}` : ""}</span>
+        <small>${t.profiles ? `by <a href="#/users/${esc(t.profile_id)}">${esc(t.profiles.display_name)}</a> · ` : ""}${ago(t.created_at)}${t.events?.start_date ? " · " + esc(dLong(t.events.start_date)) : ""}</small></div></div>
+      <div class="rv-b"><div class="kv"><span>From the athlete</span><b style="font-weight:500">${esc(t.message)}</b></div>
+        <p class="dim" style="font-size:12.5px;margin:10px 0 0">Check it against the official timetable and fix the race's schedule if needed. Their page and every page in this race update together.</p></div>
+      <div class="rv-f">${sr ? `<a class="btn" href="#/championships/${esc(sr.slug)}">Open championship</a>` : ""}<button class="btn good" data-act="done">Done</button></div></div>`; }).join(""));
+    $(".card.empty")?.remove();
+    for (const t of treps) document.querySelector(`[data-tr="${t.id}"] [data-act="done"]`).onclick = () => guard(async () => { await upd("time_reports", t.id, { status:"done" }); route(); }, "Marked as done");
   }
   grouped.forEach((g, gi) => {
     const box = document.querySelector(`[data-g="${gi}"]`);

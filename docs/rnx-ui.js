@@ -1,4 +1,34 @@
 // Racenxt shared UI pieces: photo framing (drag + zoom with live previews) and logo cropping (AI finds the logo, you adjust).
+// Units & time format: visitors in the US get 12-hour times and imperial units; everyone else 24-hour and metric.
+// The car spec sheet has a Metric / Imperial switch; the choice is remembered on that device.
+(function () {
+  let tz = ""; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) {}
+  const US = /^(America\/(New_York|Detroit|Chicago|Denver|Phoenix|Los_Angeles|Anchorage|Juneau|Sitka|Metlakatla|Nome|Yakutat|Adak|Boise|Menominee|Indiana\/.+|Kentucky\/.+|North_Dakota\/.+)|Pacific\/Honolulu|US\/.+)$/.test(tz);
+  const get = () => { try { return localStorage.getItem("rnx_units"); } catch (e) { return null; } };
+  const nf = n => Math.round(n).toLocaleString("en-US");
+  const U = {
+    us: US,
+    h12: US,
+    imperial() { const v = get(); return v ? v === "imperial" : US; },
+    setUnits(v) { try { localStorage.setItem("rnx_units", v); } catch (e) {} },
+    // "15:10" -> "3:10 PM" for US visitors, unchanged elsewhere
+    hm(t) { if (!US || !/^\d{1,2}:\d{2}/.test(t || "")) return t; let [h, m] = t.split(":").map(Number); const ap = h < 12 ? "AM" : "PM"; h = h % 12 || 12; return `${h}:${String(m).padStart(2, "0")} ${ap}`; },
+    // options for toLocaleTimeString
+    tOpts(extra) { return Object.assign(US ? { hour: "numeric", minute: "2-digit", hourCycle: "h12" } : { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }, extra || {}); },
+    weight(v) { return v.weight_kg ? (U.imperial() ? `${nf(v.weight_kg * 2.20462)} lb` : `${nf(v.weight_kg)} kg`) : v.weight; },
+    top(v) { return v.top_speed_kmh ? (U.imperial() ? `${nf(v.top_speed_kmh * 0.621371)} mph` : `${v.top_speed_kmh} km/h`) : v.top_speed; },
+    dims(v) {
+      if (!U.imperial()) return v.dimensions;
+      const i = mm => nf(mm / 25.4);
+      if (v.length_mm && v.width_mm && v.height_mm) return `${i(v.length_mm)} × ${i(v.width_mm)} × ${i(v.height_mm)} in${v.wheelbase_mm ? `, wheelbase ${i(v.wheelbase_mm)} in` : ""}`;
+      if (v.wheelbase_mm && v.kind === "bike") return `Wheelbase ${i(v.wheelbase_mm)} in`;
+      return v.dimensions;
+    },
+    // a spec sheet has numbers we can convert (otherwise no switch is shown)
+    convertible(v) { return !!(v && (v.weight_kg || v.top_speed_kmh || v.length_mm || v.wheelbase_mm)); }
+  };
+  window.RNX_U = U;
+})();
 (function () {
   const C = window.RNX_CONFIG;
   const CSS = `

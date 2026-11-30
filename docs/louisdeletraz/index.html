@@ -579,12 +579,18 @@
   .hero-sup .rnx:hover{filter:brightness(1.15)}
   .hero-sup .rnx:focus-visible{outline:2px solid var(--lm);outline-offset:3px;border-radius:3px}
   @media (max-width:620px){.hero-sup{font-size:8px}.hero-sup .rnx{font-size:11px}}
+  /* car specs: Metric / Imperial */
+  .u-sw{display:flex;justify-content:flex-end;margin:14px 0 0}
+  .u-sw > span{display:inline-flex;padding:3px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.03)}
+  .u-sw button{border:0;background:none;color:var(--muted);font:600 12px Barlow,system-ui,sans-serif;letter-spacing:.02em;padding:5px 11px;border-radius:999px;cursor:pointer}
+  .u-sw button[aria-pressed="true"]{background:var(--text);color:var(--bg)}
+  .u-sw button:focus-visible{outline:2px solid var(--lm);outline-offset:2px}
 </style>
-<script src="config.js?v=20261130-215700"></script>
-<script src="rnx-social.js?v=20261130-215700"></script>
-<script src="rnx-ui.js?v=20261130-215700"></script>
-<script src="rnx-edit.js?v=20261130-215700"></script>
-<script src="rnx-data.js?v=20261130-215700"></script>
+<script src="config.js?v=20261130-220126"></script>
+<script src="rnx-social.js?v=20261130-220126"></script>
+<script src="rnx-ui.js?v=20261130-220126"></script>
+<script src="rnx-edit.js?v=20261130-220126"></script>
+<script src="rnx-data.js?v=20261130-220126"></script>
 </head>
 <body>
 <div class="wrap">
@@ -635,13 +641,13 @@ if (!RNX) return;
 // ===== Langue / Language =====
 rnxDecorate(RNX);
 const I18N = {
-  en:{wTitle:"Where to watch", wLinks:"Links", searchEv:"Search events", searchPh:"Search an event, a place…", noEv:"No event found", wStream:"Official stream", wTiming:"Live timing", wSubTimingRace:"This race’s live timing", wSubTimingAll:"Positions and lap times, live", wTv:"TV broadcast", wSubRace:"Channels for this race", wSubAll:"Channels in your country", wOpens:"Opens the official website", wClose:"Close", docTitle:"Louis Race Hub", eyebrow:"Louis Delétraz · Season 2027", title:"Louis <em>Race Hub</em>", photoAlt:"Louis Delétraz with his Cadillac Hypercar",
+  en:{units:"Units", unitsM:"Metric", unitsI:"Imperial", wTitle:"Where to watch", wLinks:"Links", searchEv:"Search events", searchPh:"Search an event, a place…", noEv:"No event found", wStream:"Official stream", wTiming:"Live timing", wSubTimingRace:"This race’s live timing", wSubTimingAll:"Positions and lap times, live", wTv:"TV broadcast", wSubRace:"Channels for this race", wSubAll:"Channels in your country", wOpens:"Opens the official website", wClose:"Close", docTitle:"Louis Race Hub", eyebrow:"Louis Delétraz · Season 2027", title:"Louis <em>Race Hub</em>", photoAlt:"Louis Delétraz with his Cadillac Hypercar",
       socials:"Social media", website:"Website", partners:"Partners", filterBy:"Filter by championship", all:"All", lmFull:"24 Hours of Le Mans",
       disclaimer:"Dates are provisional and subject to change.", poweredBy:"Powered by", shareLocal:"local time,", shareSoon:"Schedule: coming soon", shareMore:"Where to watch, times in your own time zone + add to your calendar:", close:"Close", next:"Next", raceLength:"Race length", maps:"View on Google Maps",
       schedule:"Schedule", watch:"Where to watch", nextRace:"Next event", sameWeekend:"Same weekend", now:"Right now", racing:"Racing 🏁", season:"Season 2027", over:"Over — thanks for the support!",
       days:"days", hours:"hours", min:"min", sec:"sec", notYet:"Not published yet.<br>Schedules usually come out a few weeks before the race.",
       official:"View on the official website ↗", localTrack:"Local track time", partialLM:"practice, qualifying and Hyperpole not published yet", locale:"en-GB", timeMode:"Time zone", trackTime:"Track time", myTime:"My time", yourTime:"Your local time", addOne:"Add to my calendar", addAll:"Add all to my calendar", calNote:"Saved in your phone’s calendar in your own time zone, with an alert 15 minutes before each session.", selectAll:"Select all", carShort:"Car", drivers:"Drivers", raceWord:"Race", ofWord:"of", seePast:"See past races", hidePast:"Hide past races", sharePage:"Share this page", seasonDone:"Season complete", share:"Share", shareText:"Follow Louis at {race}, {dates} 🏁", copied:"Link copied", copyLink:"Copy link", filter:"Filter", allChamps:"All races", n_imsa:"IMSA WeatherTech Championship", n_elms:"European Le Mans Series", n_alms:"Asian Le Mans Series", n_lm:"Le Mans 24 Hours", nextSession:"Next session", endsAround:"Ends around", then:"then", yourTimeShort:"your time", carSpecs:"Car specs", bopNote:"Power and weight subject to Balance of Performance.", more:"More", moreRaces:"More events", cancel:"Cancel", calHint:"Tap the calendar icon next to a session to add it — you can then select several at once. Saved in your own time zone, with an alert 15 minutes before.", selectNone:"Clear selection", pickNone:"Select sessions to add", addOneSel:"Add 1 session to my calendar", addN:"Add {n} sessions to my calendar", subscribe:"Subscribe to the calendar", incomplete:"Incomplete schedule — not published yet:", cat_fp:"free practice", cat_q:"qualifying", cat_r:"race", subTitle:"Subscribe to Louis’s calendar", subIntro:"Pick what you want on your phone. Race weekends are always included, and new schedules are added automatically.", sub_all:"Everything", sub_all_d:"Free practice, qualifying and races", sub_qr:"Qualifying & races", sub_qr_d:"No free practice", sub_r:"Races only", sub_r_d:"Just the race starts", subNote:"All race weekends and schedules, updated automatically on your phone."},
-  fr:{wTitle:"Où regarder", wLinks:"Liens", searchEv:"Chercher un événement", searchPh:"Chercher un événement, un lieu…", noEv:"Aucun événement trouvé", wStream:"Stream officiel", wTiming:"Live timing", wSubTimingRace:"Le live timing de cette course", wSubTimingAll:"Classement et temps au tour, en direct", wTv:"Diffusion TV", wSubRace:"Chaînes pour cette course", wSubAll:"Chaînes dans ton pays", wOpens:"Ouvre le site officiel", wClose:"Fermer", docTitle:"Louis Race Hub", eyebrow:"Louis Delétraz · Saison 2027", title:"Louis <em>Race Hub</em>", photoAlt:"Louis Delétraz à côté de sa Cadillac Hypercar",
+  fr:{units:"Unités", unitsM:"Métrique", unitsI:"Impérial", wTitle:"Où regarder", wLinks:"Liens", searchEv:"Chercher un événement", searchPh:"Chercher un événement, un lieu…", noEv:"Aucun événement trouvé", wStream:"Stream officiel", wTiming:"Live timing", wSubTimingRace:"Le live timing de cette course", wSubTimingAll:"Classement et temps au tour, en direct", wTv:"Diffusion TV", wSubRace:"Chaînes pour cette course", wSubAll:"Chaînes dans ton pays", wOpens:"Ouvre le site officiel", wClose:"Fermer", docTitle:"Louis Race Hub", eyebrow:"Louis Delétraz · Saison 2027", title:"Louis <em>Race Hub</em>", photoAlt:"Louis Delétraz à côté de sa Cadillac Hypercar",
       socials:"Réseaux sociaux", website:"Site web", partners:"Partenaires", filterBy:"Filtrer par championnat", all:"Tout", lmFull:"24 Heures du Mans",
       disclaimer:"Dates indicatives, susceptibles de changer.", poweredBy:"Propulsé par", shareLocal:"heure locale,", shareSoon:"Horaires : bientôt disponibles", shareMore:"Où regarder, les horaires à ton heure + ajout au calendrier :", close:"Fermer", next:"Prochaine", raceLength:"Durée de course", maps:"Voir sur Google Maps",
       schedule:"Horaires", watch:"Où regarder", nextRace:"Prochain événement", sameWeekend:"Même week-end", now:"En ce moment", racing:"En course 🏁", season:"Saison 2027", over:"Terminée — merci pour le soutien !",
@@ -789,7 +795,7 @@ function fillTT(i){
     t.sessions.forEach((s, k) => {
       const dt = new Date(s.utc);
       let dl = dt.toLocaleDateString(T("locale"), {timeZone:zone, weekday:"short", day:"numeric", month:"short"}); dl = dl.charAt(0).toUpperCase()+dl.slice(1);
-      const tm = dt.toLocaleTimeString(T("locale"), {timeZone:zone, hour:"2-digit", minute:"2-digit", hourCycle:"h23"});
+      const tm = dt.toLocaleTimeString(TLOC(), RNX_U.tOpts({timeZone:zone}));
       let g = days[days.length-1]; if (!g || g.label !== dl) { g = {label:dl, rows:[]}; days.push(g); }
       const nowT = NOW(), isLive = sesStart(s) <= nowT && nowT < sesEnd(s), isDone = nowT >= sesEnd(s);
       g.rows.push(`<label class="tt-row pick${isDone ? " done" : ""}${isLive ? " is-live" : ""}"><span>${tm}</span><span>${isLive ? '<span class="live-badge sm"><i></i>LIVE</span>' : ""}${esc(L(s.label))}</span><input type="checkbox" class="tt-pick" data-k="${k}" aria-label="${esc(L(s.label))}"><i class="box" aria-hidden="true"></i><button type="button" class="cal-ico" data-k="${k}" aria-label="${T("addOne")} – ${esc(L(s.label))}" title="${T("addOne")}">${CALICON}</button></label>`);
@@ -899,7 +905,8 @@ function fillCar(series){
   const c = CARS[CAR_OF[series]], tm = TEAM[series]; if (!c) return;
   document.getElementById("tt-hdc").innerHTML = `<div class="tt-head ${series}"><h3 id="tt-title">${esc(c.name)}</h3><small>${LABEL[series]}${tm ? " · #" + tm.num : ""}</small></div>`;
   const teamBlock = tm ? `<div class="team-box"><span class="team-num">#${tm.num}</span><div><b>${esc(tm.team)}</b><span>${T("drivers")}: ${[P.display_name, ...tm.mates].map(esc).join(", ")}</span></div></div>` : "";
-  document.getElementById("tt-body").innerHTML = `${c.img ? `<img class="car-img" src="${c.img}" alt="${esc(c.name)}">` : ""}${teamBlock}<div class="car-specs">${c.specs.map(([k,v]) => `<div class="spec"><span>${esc(L(k))}</span><span>${esc(L(v))}</span></div>`).join("")}</div>${c.bop ? `<p class="bop-note" style="margin:14px 0 0;font-size:12px;line-height:1.4;opacity:.62">${T("bopNote")}</p>` : ""}`;
+  document.getElementById("tt-body").innerHTML = `${c.img ? `<img class="car-img" src="${c.img}" alt="${esc(c.name)}">` : ""}${teamBlock}<div class="car-specs">${(c.veh && window.RNX_CARSPECS ? RNX_CARSPECS(c.veh) : c.specs).map(([k,v]) => `<div class="spec"><span>${esc(L(k))}</span><span>${esc(L(v))}</span></div>`).join("")}</div>${c.bop ? `<p class="bop-note" style="margin:14px 0 0;font-size:12px;line-height:1.4;opacity:.62">${T("bopNote")}</p>` : ""}${RNX_U.convertible(c.veh) ? `<div class="u-sw"><span role="group" aria-label="${T("units")}"><button type="button" data-u="metric" aria-pressed="${!RNX_U.imperial()}">${T("unitsM")}</button><button type="button" data-u="imperial" aria-pressed="${RNX_U.imperial()}">${T("unitsI")}</button></span></div>` : ""}`;
+  document.getElementById("tt-body").querySelectorAll(".u-sw [data-u]").forEach(b => b.onclick = () => { RNX_U.setUnits(b.dataset.u); fillCar(series); document.querySelector(`.u-sw [data-u="${b.dataset.u}"]`)?.focus(); });
   document.getElementById("tt-ft").innerHTML = "";
 }
 document.addEventListener("click", e => {
@@ -955,7 +962,7 @@ function shareMsg(ev, dl){
     let day = "";
     tt.sessions.filter(x => !/GT3/.test(x.label.en || "")).forEach(x => {
       if (x.date !== day){ day = x.date; const lab = new Date(x.date + "T12:00:00Z").toLocaleDateString(loc, {weekday:"short", day:"numeric", month:"short", timeZone:"UTC"}); lines.push(`*${lab.charAt(0).toUpperCase() + lab.slice(1)}*`); }
-      lines.push(`${x.time}  ${L(x.label)}`);
+      lines.push(`${RNX_U.hm(x.time)}  ${L(x.label)}`);
     });
   } else {
     lines.push(`🕒 ${T("shareSoon")}`);
@@ -1064,8 +1071,10 @@ function sessionState(ev, now){
   const next = t.sessions.find(s => sesStart(s) > now);
   return {live, next};
 }
-const fmtLocal = dt => { let x = dt.toLocaleString(T("locale"), {weekday:"short", hour:"2-digit", minute:"2-digit", hourCycle:"h23"}); return x.charAt(0).toUpperCase()+x.slice(1); };
-const fmtTime = dt => dt.toLocaleTimeString(T("locale"), {hour:"2-digit", minute:"2-digit", hourCycle:"h23"});
+// US visitors reading in English: "3:10 PM" (US English), not "3:10 pm"
+function TLOC(){ const l = T("locale"); return RNX_U.us && l === "en-GB" ? "en-US" : l; }
+const fmtLocal = dt => { let x = dt.toLocaleString(TLOC(), RNX_U.tOpts({weekday:"short"})); return x.charAt(0).toUpperCase()+x.slice(1); };
+const fmtTime = dt => dt.toLocaleTimeString(TLOC(), RNX_U.tOpts());
 let cdKey = null;
 // two races on the same weekend (Louis kept both, or hasn't chosen yet): fans see both cards, one above the other
 function tick(){

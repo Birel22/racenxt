@@ -6,6 +6,7 @@
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const YEAR = new Date().getFullYear(), TODAY = new Date().toISOString().slice(0, 10);
   const COLORS = ["#FF5A1F", "#E8352F", "#F2B20F", "#5FCF6E", "#1FB5A8", "#2F80ED", "#7B61FF", "#D946EF", "#F4F4F2", "#8A8D96"];
+  const HM = t => (window.RNX_U ? RNX_U.hm(t) : t);
   const VFIELDS = [["engine", "Engine"], ["hybrid", "Hybrid system"], ["power", "Power"], ["gearbox", "Gearbox"], ["weight", "Weight"], ["dimensions", "Dimensions"]];
   const DRIVE = { awd: "AWD", rwd: "RWD", fwd: "FWD" };
   const PEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg>';
@@ -1132,13 +1133,13 @@
           // schedule: a clean list, and one small form to add or change a time
           let comp = null; // null = closed, -1 = new time, n = editing S[n]
           const TIMES = []; for (let m = 0; m < 1440; m += 15) TIMES.push(`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
-          const opts = (sel, first) => { const l = sel && !TIMES.includes(sel) ? [...TIMES, sel].sort() : TIMES; return (first ? `<option value="">${first}</option>` : "") + l.map(t => `<option${t === sel ? " selected" : ""}>${t}</option>`).join(""); };
+          const opts = (sel, first) => { const l = sel && !TIMES.includes(sel) ? [...TIMES, sel].sort() : TIMES; return (first ? `<option value="">${first}</option>` : "") + l.map(t => `<option value="${t}"${t === sel ? " selected" : ""}>${HM(t)}</option>`).join(""); };
           const sortS = () => S.sort((a, b) => (a.day + a.start).localeCompare(b.day + b.start));
           function drawSched() {
             const days = daysOf(D.start, D.end || D.start);
             $("#rx-sjson").value = JSON.stringify(S);
             const off = S.filter(x => !days.includes(x.day));
-            const list = days.filter(d => S.some(x => x.day === d)).map(d => `<div class="rx-sday"><div class="rx-sday-h"><b>${dayLbl(d)}</b></div>${S.map((x, i) => x.day === d && i !== comp ? `<button type="button" class="rx-srow2" data-e="${i}"><span class="tm">${esc(x.start)}${x.end ? `<small>– ${esc(x.end)}</small>` : ""}</span><span class="lb">${esc(x.label)}</span>${CHEV}</button>` : "").join("")}</div>`).join("");
+            const list = days.filter(d => S.some(x => x.day === d)).map(d => `<div class="rx-sday"><div class="rx-sday-h"><b>${dayLbl(d)}</b></div>${S.map((x, i) => x.day === d && i !== comp ? `<button type="button" class="rx-srow2" data-e="${i}"><span class="tm">${esc(HM(x.start))}${x.end ? `<small>– ${esc(HM(x.end))}</small>` : ""}</span><span class="lb">${esc(x.label)}</span>${CHEV}</button>` : "").join("")}</div>`).join("");
             let html = list + (off.length ? `<div class="rx-help warn">${off.length} time${off.length > 1 ? "s are" : " is"} outside the new dates and won't be saved.</div>` : "");
             if (comp !== null) {
               const x = comp >= 0 ? S[comp] : { day: (S.length && days.includes(S[S.length - 1].day) ? S[S.length - 1].day : days[0]), start: S.length ? S[S.length - 1].end || hm(S[S.length - 1].start, 60) : "09:00", end: "", label: "" };
@@ -1221,7 +1222,7 @@
     let comp = null, lcomp = null, rep = false;
     const EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3 3.9M6.6 6.6C3.9 8.3 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
     const TIMES = []; for (let m = 0; m < 1440; m += 15) TIMES.push(`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
-    const opts = (sel, first) => { const l = sel && !TIMES.includes(sel) ? [...TIMES, sel].sort() : TIMES; return (first ? `<option value="">${first}</option>` : "") + l.map(t => `<option${t === sel ? " selected" : ""}>${t}</option>`).join(""); };
+    const opts = (sel, first) => { const l = sel && !TIMES.includes(sel) ? [...TIMES, sel].sort() : TIMES; return (first ? `<option value="">${first}</option>` : "") + l.map(t => `<option value="${t}"${t === sel ? " selected" : ""}>${HM(t)}</option>`).join(""); };
     const host = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return u; } };
     const bad = el => { el.classList.remove("rx-shake"); void el.offsetWidth; el.classList.add("rx-shake"); el.focus(); };
     const r = await sheet(nm, `
@@ -1234,8 +1235,8 @@
               ...S.map((x, i) => ({ i, ...x }))].sort((a, b) => (a.day + a.start).localeCompare(b.day + b.start));
             const ds = [...new Set([...days, ...rows.map(x => x.day)])].sort();
             let h = ds.filter(d => rows.some(x => x.day === d)).map(d => `<div class="rx-sday"><div class="rx-sday-h"><b>${dayLbl(d)}</b></div>${rows.filter(x => x.day === d && !(x.i !== undefined && x.i === comp)).map(x => x.o
-              ? `<div class="rx-srow2 rx-cu-off${HID.has(x.o.id) ? " is-hid" : ""}"><span class="tm">${esc(x.start)}<small>– ${esc(x.end)}</small></span><span class="lb">${esc(x.label)}<small>${HID.has(x.o.id) ? "Hidden" : "Official"}</small></span><button type="button" class="rx-cu-eye" data-h="${x.o.id}" aria-pressed="${HID.has(x.o.id)}" aria-label="${HID.has(x.o.id) ? "Show" : "Hide"} ${esc(x.label)}" title="${HID.has(x.o.id) ? "Show" : "Hide"}">${HID.has(x.o.id) ? EYE_OFF : EYE}</button></div>`
-              : `<button type="button" class="rx-srow2" data-e="${x.i}"><span class="tm">${esc(x.start)}<small>– ${esc(x.end)}</small></span><span class="lb">${esc(x.label)}<small>Yours</small></span>${CHEV}</button>`).join("")}</div>`).join("");
+              ? `<div class="rx-srow2 rx-cu-off${HID.has(x.o.id) ? " is-hid" : ""}"><span class="tm">${esc(HM(x.start))}<small>– ${esc(HM(x.end))}</small></span><span class="lb">${esc(x.label)}<small>${HID.has(x.o.id) ? "Hidden" : "Official"}</small></span><button type="button" class="rx-cu-eye" data-h="${x.o.id}" aria-pressed="${HID.has(x.o.id)}" aria-label="${HID.has(x.o.id) ? "Show" : "Hide"} ${esc(x.label)}" title="${HID.has(x.o.id) ? "Show" : "Hide"}">${HID.has(x.o.id) ? EYE_OFF : EYE}</button></div>`
+              : `<button type="button" class="rx-srow2" data-e="${x.i}"><span class="tm">${esc(HM(x.start))}<small>– ${esc(HM(x.end))}</small></span><span class="lb">${esc(x.label)}<small>Yours</small></span>${CHEV}</button>`).join("")}</div>`).join("");
             if (!rows.length) h += `<div class="rx-help">No official times yet.</div>`;
             if (comp !== null) {
               const x = comp >= 0 ? S[comp] : { day: days[0], start: "10:00", end: "11:00", label: "" };

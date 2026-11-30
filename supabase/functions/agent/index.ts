@@ -909,7 +909,8 @@ The sheet:
 - engine: required.
   · engine_cc: displacement in cc (cm³), a whole number (a 5.5 L engine is 5500, a 125 cc kart engine is 125).
   · engine_layout: one of V6, V8, V10, V12, inline-3, inline-4, inline-6, flat-4, flat-6, V4, V-twin, parallel-twin, single-cylinder.
-  · engine_aspiration: exactly one of "naturally aspirated", "turbo", "twin-turbo", "supercharged".
+  · engine_aspiration: exactly one of "naturally aspirated", "turbo", "twin-turbo", "supercharged", "electric".
+  · fully electric vehicles (Formula E, MotoE…): engine_aspiration "electric", engine_cc null, engine_layout = the motor set-up if the source gives it (e.g. "dual-motor"), otherwise null.
   · engine_maker: ONLY when the engine is built by a company other than the car's manufacturer: the company and its engine model code if known, nothing else, no brackets ("Gibson GK428", "Mecachrome V634"); otherwise null.
 - hybrid: only if the car has a hybrid system: a short line with where it drives and its power as ONE number in kW (the higher if a range is given), e.g. "Rear-axle electric motor, 50 kW". No brand names in brackets. null if the car has none.
 - power: required. ONE number, never a range: if two figures or a range are given, take the higher. For a hybrid, the combined total (engine + electric). Give the number in the unit the source uses in "power_value" and that unit in "power_unit" ("hp", "bhp", "kW" or "PS"); we convert it.
@@ -929,14 +930,14 @@ const specsPrompt = (c: any) => `Car: ${c.name}${c.manufacturer ? ` (manufacture
 ${(c.classes || []).length ? `Races in classes: ${c.classes.join(", ")}\n` : ""}${c.kind ? `Kind set in our app: ${c.kind} (correct it if wrong)\n` : ""}${c.known ? `Already known (check, and keep unless a better source says otherwise): ${c.known}\n` : ""}Today: ${new Date().toISOString().slice(0, 10)}
 JSON schema:
 {"suggested_name": string|null, "manufacturer": string|null, "kind": "proto"|"gt"|"formula"|"kart"|"bike"|null,
- "engine_cc": number|null, "engine_layout": string|null, "engine_aspiration": "naturally aspirated"|"turbo"|"twin-turbo"|"supercharged"|null, "engine_maker": string|null,
+ "engine_cc": number|null, "engine_layout": string|null, "engine_aspiration": "naturally aspirated"|"turbo"|"twin-turbo"|"supercharged"|"electric"|null, "engine_maker": string|null,
  "hybrid": string|null, "power_value": number|null, "power_unit": "hp"|"bhp"|"kW"|"PS"|null, "drivetrain": "rwd"|"awd"|"fwd"|null,
  "gears": number|null, "gearbox_detail": string|null, "weight_value": number|null, "weight_unit": "kg"|"lb"|null,
  "length": number|null, "width": number|null, "height": number|null, "wheelbase": number|null, "dimension_unit": "mm"|"in"|null,
  "bop": boolean|null, "sources": {"engine": string|null, "hybrid": string|null, "power": string|null, "gearbox": string|null, "weight": string|null, "dimensions": string|null},
  "notes": string}`;
-const LAYOUTS = ["V6", "V8", "V10", "V12", "inline-3", "inline-4", "inline-6", "flat-4", "flat-6", "V4", "V-twin", "parallel-twin", "single-cylinder"];
-const ASPIRATION = ["naturally aspirated", "turbo", "twin-turbo", "supercharged"];
+const LAYOUTS = ["V6", "V8", "V10", "V12", "inline-3", "inline-4", "inline-6", "flat-4", "flat-6", "V4", "V-twin", "parallel-twin", "single-cylinder", "single-motor", "dual-motor"];
+const ASPIRATION = ["naturally aspirated", "turbo", "twin-turbo", "supercharged", "electric"];
 const KINDS = ["proto", "gt", "formula", "kart", "bike"];
 // the required figures of the sheet (gearbox, hybrid and wheelbase are not required)
 const SPEC_REQUIRED = ["kind", "engine_cc", "engine_layout", "engine_aspiration", "power_hp", "drivetrain", "weight_kg", "length_mm", "width_mm", "height_mm"];
@@ -949,7 +950,7 @@ function specSheet(o: any) {
   s.kind = pick(o.kind, KINDS);
   s.engine_cc = num(o.engine_cc, 20, 20000);
   s.engine_layout = pick(String(o.engine_layout ?? "").replace(/^(i|l|straight)[- ]?(\d)$/i, "inline-$2"), LAYOUTS);
-  s.engine_aspiration = pick(String(o.engine_aspiration ?? "").replace(/^(na|n\/a|atmospheric)$/i, "naturally aspirated").replace(/^twin[- ]?turbo(charged)?$/i, "twin-turbo").replace(/^turbo(charged)?$/i, "turbo"), ASPIRATION);
+  s.engine_aspiration = pick(String(o.engine_aspiration ?? "").replace(/^(na|n\/a|atmospheric)$/i, "naturally aspirated").replace(/^twin[- ]?turbo(charged)?$/i, "twin-turbo").replace(/^turbo(charged)?$/i, "turbo").replace(/^(ev|bev|full[- ]?electric|electric( motors?)?)$/i, "electric"), ASPIRATION);
   s.engine_maker = txt(o.engine_maker, 60);
   s.hybrid = txt(o.hybrid, 120);
   const pv = Number(o.power_value), pu = String(o.power_unit || "hp").toLowerCase();
@@ -986,7 +987,8 @@ async function specsJob(runId: string) {
     const found = Object.keys(s).filter(k => s[k] != null && !["sources", "notes", "suggested_name", "manufacturer"].includes(k) && !(k === "bop" && s[k] === false));
     if (!found.length) continue;
     // what the sheet still misses once these figures are in (an admin sees it; a later try looks again)
-    const missing = SPEC_REQUIRED.filter(k => s[k] == null && v[k] == null);
+    const elec = (s.engine_aspiration ?? v.engine_aspiration) === "electric";
+    const missing = SPEC_REQUIRED.filter(k => s[k] == null && v[k] == null && !(elec && (k === "engine_cc" || k === "engine_layout")));
     Object.values(s.sources).forEach((u: any) => pages.push(u));
     // nothing is published yet: it waits for an admin (Vehicles › Specs to review)
     await patch("vehicles", `id=eq.${v.id}`, { specs_pending: { ...s, missing, found_at: new Date().toISOString() } });

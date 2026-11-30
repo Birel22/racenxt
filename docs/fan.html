@@ -528,17 +528,17 @@
     .cd-btns{gap:6px}
     .watch{padding:6px 10px}
   }
-  /* phones: another ~2.5 mm off the Next event card, same layout */
+  /* phones: Next event card a touch roomier again (buttons close to their original size) */
   @media (max-width:620px){
-    .countdown{padding:9px 13px;gap:9px}
+    .countdown{padding:10px 13px;gap:9px}
     .cd-label small{font-size:10.5px}
     .cd-label b{font-size:19px}
     .cd-label span{font-size:12.5px}
-    .cd-right{gap:7px}
-    .cd-units div{padding:3px 4px}
-    .cd-units b{font-size:18px}
-    .cd-btns{gap:5px}
-    .watch{padding:5px 10px}
+    .cd-right{gap:8px}
+    .cd-units div{padding:5px 4px}
+    .cd-units b{font-size:20px}
+    .cd-btns{gap:7px}
+    .watch{padding:8px 10px}
   }
   /* language: small globe at top right, opens a menu with flag + name */
   .lang-m{position:absolute;top:20px;right:20px;z-index:5}
@@ -558,11 +558,11 @@
   .lang-m .lang button[aria-pressed="true"] .lang-ck{opacity:1}
   @media (max-width:620px){.lang-m{top:12px;right:12px}.lang-b{width:36px;height:36px}}
 </style>
-<script src="config.js?v=20261130-211306"></script>
-<script src="rnx-social.js?v=20261130-211306"></script>
-<script src="rnx-ui.js?v=20261130-211306"></script>
-<script src="rnx-edit.js?v=20261130-211306"></script>
-<script src="rnx-data.js?v=20261130-211306"></script>
+<script src="config.js?v=20261130-211738"></script>
+<script src="rnx-social.js?v=20261130-211738"></script>
+<script src="rnx-ui.js?v=20261130-211738"></script>
+<script src="rnx-edit.js?v=20261130-211738"></script>
+<script src="rnx-data.js?v=20261130-211738"></script>
 </head>
 <body>
 <div class="wrap">
@@ -1142,7 +1142,7 @@ function fitHero(force){
   if (window.innerWidth > 620) { hero.style.minHeight = ""; return; }
   const below = cd.getBoundingClientRect().bottom - hero.getBoundingClientRect().bottom;
   const top = hero.getBoundingClientRect().top + window.scrollY;
-  const cueSpace = (cue.offsetHeight || 32) + 2 + 10 + 31; // + a bit of air under the Next event card (photo ~2.5 mm shorter)
+  const cueSpace = (cue.offsetHeight || 32) + 2 + 10 + 7; // + a little air under the Next event card
   // phones keep the tall photo: never less than about half the screen (on screens tall enough), whatever the language
   const floor = window.innerHeight >= 700 ? window.innerHeight * 0.50 : 200;
   const h = Math.round(Math.max(floor, Math.min(560, window.innerHeight - top - below - cueSpace)));

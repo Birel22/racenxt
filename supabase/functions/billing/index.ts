@@ -159,6 +159,7 @@ Deno.serve(async (req) => {
       if (cron !== (await secret("cron"))) return json({ error: "bad secret" }, 403);
       const b = await req.json();
       if (b.action === "end_trial" || b.action === "cancel_trial") return await trialDecision(b);
+      if (b.action === "health") { const t = await stripe("GET", "tax/settings"); return json({ stripe: "ok", livemode: t.livemode, tax: t.status, webhook: !!(await secret("stripe_webhook")) }); }
       return json({ error: "unknown action" }, 400);
     }
     const user = await userOf(req);

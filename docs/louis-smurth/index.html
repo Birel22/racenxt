@@ -574,17 +574,17 @@
   @media (max-width:620px){.lang-m{top:12px;right:12px}.lang-b{width:36px;height:36px}}
   /* "by RACENXT" attached right after "Hub", like a trademark, so it always moves with the title */
   .hero-nw{white-space:nowrap}
-  .hero-sup{display:inline-flex;align-items:center;gap:4px;vertical-align:top;margin:.3em 0 0 .3em;line-height:1;font:600 8.5px Barlow,system-ui,sans-serif;font-style:normal;letter-spacing:.14em;text-transform:uppercase;color:rgba(244,244,242,.62);-webkit-text-fill-color:currentColor}
+  .hero-sup{display:inline-flex;align-items:center;gap:4px;vertical-align:top;margin:.3em 0 0 .04em;line-height:1;font:600 8.5px Barlow,system-ui,sans-serif;font-style:normal;letter-spacing:.14em;text-transform:uppercase;color:rgba(244,244,242,.62);-webkit-text-fill-color:currentColor}
   .hero-sup .rnx{font-size:12px;letter-spacing:.02em;text-decoration:none}
   .hero-sup .rnx:hover{filter:brightness(1.15)}
   .hero-sup .rnx:focus-visible{outline:2px solid var(--lm);outline-offset:3px;border-radius:3px}
   @media (max-width:620px){.hero-sup{font-size:8px}.hero-sup .rnx{font-size:11px}}
 </style>
-<script src="config.js?v=20261130-213021"></script>
-<script src="rnx-social.js?v=20261130-213021"></script>
-<script src="rnx-ui.js?v=20261130-213021"></script>
-<script src="rnx-edit.js?v=20261130-213021"></script>
-<script src="rnx-data.js?v=20261130-213021"></script>
+<script src="config.js?v=20261130-213209"></script>
+<script src="rnx-social.js?v=20261130-213209"></script>
+<script src="rnx-ui.js?v=20261130-213209"></script>
+<script src="rnx-edit.js?v=20261130-213209"></script>
+<script src="rnx-data.js?v=20261130-213209"></script>
 </head>
 <body>
 <div class="wrap">
@@ -1203,7 +1203,7 @@ pageCue();
     if(!last){ h.insertAdjacentHTML("beforeend",SUP); return; }
     var v=last.nodeValue.replace(/\s+$/,""), i=v.search(/\S+$/);
     last.nodeValue=v.slice(0,i);
-    var s=document.createElement("span"); s.className="hero-nw"; s.textContent=v.slice(i); s.insertAdjacentHTML("beforeend",SUP);
+    var s=document.createElement("span"); s.className="hero-nw"; s.textContent=v.slice(i)+" "; s.insertAdjacentHTML("beforeend",SUP);
     last.parentNode.insertBefore(s,last.nextSibling);
   }
   new MutationObserver(glue).observe(h,{childList:true,subtree:true}); glue();

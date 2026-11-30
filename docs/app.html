@@ -7,10 +7,10 @@
 <title>Racenxt · Your Race Hub</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
-<script src="config.js?v=20261130-223933"></script>
-<script src="rnx-social.js?v=20261130-223933"></script>
-<script src="rnx-auth.js?v=20261130-223933"></script>
-<script src="rnx-ui.js?v=20261130-223933"></script>
+<script src="config.js?v=20261130-234507"></script>
+<script src="rnx-social.js?v=20261130-234507"></script>
+<script src="rnx-auth.js?v=20261130-234507"></script>
+<script src="rnx-ui.js?v=20261130-234507"></script>
 <style>
   :root{--bg:#0b0c0f;--panel:#15161b;--panel2:#1b1c22;--field:#0d0e11;--line:#2a2c33;--line2:#3b3e47;--text:#f4f4f2;--dim:#a9abb2;--mute:#7d808a;--acc:#FF5A1F;--good:#5fcf6e;--warn:#f2b20f;--bad:#e8352f}
   *{box-sizing:border-box}
@@ -409,10 +409,10 @@ async function heroPhoto(file){
   cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
   return await new Promise(r => cv.toBlob(r, "image/jpeg", .88));
 }
-const OB = { step:1, first:"", last:"", slug:"", touched:false, avail:false, photo:null, photoUrl:"", pos:null, logo:null, socials:{}, website:"", email:"", picked:new Set(), det:{}, requests:[] };
+const OB = { step:1, first:"", last:"", slug:"", touched:false, avail:false, photo:null, photoUrl:"", pos:null, logo:null, socials:{}, website:"", store:"", email:"", picked:new Set(), det:{}, requests:[] };
 let FRAMER = null;
 async function onboarding(another){
-  if (another) Object.assign(OB, { step:1, first:"", last:"", slug:"", touched:false, avail:false, photo:null, photoUrl:"", pos:null, logo:null, socials:{}, website:"", email:"", picked:new Set(), requests:[] });
+  if (another) Object.assign(OB, { step:1, first:"", last:"", slug:"", touched:false, avail:false, photo:null, photoUrl:"", pos:null, logo:null, socials:{}, website:"", store:"", email:"", picked:new Set(), requests:[] });
   if (!ST.series.length) try { ST.series = await api("series?select=id,slug,name,short_name,aliases,sport,logo_url,classes,class_format&order=name"); } catch(e){}
   try { const ds = await api("disciplines?select=key,name,icon_svg&order=sort,name"); if (ds.length) SPORT = Object.fromEntries(ds.map(d => [d.key, { l:d.name, i:d.icon_svg }])); } catch(e){}
   OB.another = another;
@@ -443,6 +443,7 @@ function obStep(){
     <div class="field"><label class="f" for="o-slug">Your page link</label><div class="link" style="max-width:none;padding:0 0 0 14px"><code style="flex:none;color:var(--mute)">${esc(PAGE_BASE.replace(/^https?:\/\//, ""))}</code><input id="o-slug" value="${esc(OB.slug)}" style="border:0;background:none;padding-left:2px" autocapitalize="off" autocomplete="off" spellcheck="false"></div><div class="help" id="o-avail">Letters, numbers and dashes.</div></div>`;
   if (n === 2) body = `
     <div class="ob-list">${SOCIALS.map(s => `<div class="field"><label class="f" for="o-${s.k}">${s.l}</label><input id="o-${s.k}" value="${esc(handleOf(s.k, OB.socials[s.k]))}" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="help">${s.help}</div></div>`).join("")}
+    <div class="field"><label class="f" for="o-store">Merch store</label><input id="o-store" value="${esc(OB.store)}" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="e.g. shop.yourname.com"><div class="help">Your official shop: caps, t-shirts, model cars… Optional.</div></div>
     <div class="field"><label class="f" for="o-web">Website</label><input id="o-web" value="${esc(OB.website)}" inputmode="url" autocomplete="url" autocapitalize="off"></div>
     <div class="field"><label class="f" for="o-mail">Contact email</label><input id="o-mail" value="${esc(OB.email)}" type="email" inputmode="email" autocomplete="email"><div class="help">Shown on your page so teams, media and partners can reach you.</div></div></div>`;
   if (n === 3){
@@ -488,7 +489,7 @@ function obStep(){
       // a second try after an error carries on: the page and the championships already saved aren't created again
       const id = OB.createdId || (OB.createdId = await rpc("create_profile", { p_slug: OB.slug, p_display_name: `${OB.first} ${OB.last}`, p_first_name: OB.first, p_sport: "motorsport" }));
       OB.savedEntries = OB.savedEntries || new Set();
-      const row = { last_name: OB.last, socials: { ...OB.socials, ...(OB.website ? { website: OB.website } : {}) }, contact_email: OB.email || null, updated_at: new Date().toISOString() };
+      const row = { last_name: OB.last, socials: { ...OB.socials, ...(OB.website ? { website: OB.website } : {}), ...(OB.store ? { store: OB.store } : {}) }, contact_email: OB.email || null, updated_at: new Date().toISOString() };
       if (OB.photo){ let pic; try { pic = await heroPhoto(OB.photo); } catch(e){ pic = OB.photo; } row.photo_url = await upload(pic, `profiles/${id}-${Date.now()}.jpg`); if (OB.pos) row.photo_pos = OB.pos; }
       if (OB.logo && (OB.lgs || 1) !== 1) row.photo_pos = { ...(row.photo_pos || {}), lg: OB.lgs };   // logo size on the page
       if (OB.logo?.out){ const stamp = Date.now(); if (OB.logo.src) row.logo_src_url = await upload(OB.logo.src, `profiles/${id}-logo-${stamp}-src.png`); row.logo_url = await upload(OB.logo.out, `profiles/${id}-logo-${stamp}-${OB.logo.mode}.png`); row.logo_style = OB.logo.mode; }
@@ -692,7 +693,7 @@ async function carPic(file){
 const obPick = () => new Promise(res => { const i = document.createElement("input"); i.type = "file"; i.accept = "image/*"; i.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0"; document.body.appendChild(i); i.onchange = () => { res(i.files[0] || null); setTimeout(() => i.remove(), 1000); }; i.click(); });
 function obSave(){
   if ($("#o-first")){ OB.first = $("#o-first").value.trim(); OB.last = $("#o-last").value.trim(); OB.slug = $("#o-slug").value.trim().toLowerCase(); }
-  if ($("#o-web")){ SOCIALS.forEach(s => { const v = toUrl(s.k, $("#o-" + s.k).value); if (v) OB.socials[s.k] = v; else delete OB.socials[s.k]; }); OB.website = toUrl("website", $("#o-web").value); OB.email = $("#o-mail").value.trim(); }
+  if ($("#o-web")){ SOCIALS.forEach(s => { const v = toUrl(s.k, $("#o-" + s.k).value); if (v) OB.socials[s.k] = v; else delete OB.socials[s.k]; }); OB.website = toUrl("website", $("#o-web").value); OB.store = toUrl("website", $("#o-store").value); OB.email = $("#o-mail").value.trim(); }
 }
 
 // ---------- start ----------

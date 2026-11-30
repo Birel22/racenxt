@@ -447,11 +447,13 @@ Task: the race calendar, nothing else.
 7. Official announcements often show the calendar only as a picture, which you can't read: give the address of the official page announcing the ${year + 1} calendar in "announcement_url" (we read its pictures), even if its text has no dates.
 8. Fallback, only for rounds whose exact dates the official sites don't give in text: reliable motorsport press or the circuit's own official website (e.g. formula1.com, motorsport.com, autosport.com, the-race.com, racer.com, sportscar365.com, dailysportscar.com, endurance-info.com, speedweek.com). Use such a round only when at least 2 independent sources give the same race day (the last day of the weekend); the first day often differs between sources (some count practice or the Thursday): that is not a disagreement, use the earliest first day given. Then set "source": "press" and list the addresses in "sources". If the race days differ, keep the round in "tbc" with both versions in "when". Rounds read on official pages have "source": "official".
 9. Classes: only for a championship whose classes race TOGETHER, on track at the same time in the same race, when not every class races at every round (e.g. IMSA: GTP, LMP2, GTD PRO, GTD share each race; some rounds are GT only). Separate championships that only share race weekends, each with its own races and title, are NOT classes (e.g. MotoGP, Moto2 and Moto3, WorldSBK and WorldSSP, IMSA and Michelin Pilot Challenge, F1 and F2, WRC and Junior WRC): then "classes" is []. When it applies, list the classes in "classes" with their official short names${(series.classes || []).length ? " (use the known classes' names)" : ""}. Otherwise "classes" is []. (Which class races where is checked separately: don't research it.)
+10. If you find NO race still to come (this year's season is over and next season's calendar has none for this championship), find out why from the organiser's official news: was it renamed, replaced by another series (give that series' exact official name), merged, cancelled, paused for a year, or simply not announced yet? Put the answer in "series_status" with the official page that says it. If races are coming, "series_status" is null.
 JSON schema:
 {"website_url": string|null, "calendar_url": string|null, "announcement_url": string|null, "classes": [string],
  "seasons": [{"year": number, "events": [{"round": number|null, "round_to": number|null, "name": string, "start_date": "YYYY-MM-DD", "end_date": "YYYY-MM-DD", "duration_label": string|null, "source": "official"|"press", "sources": [string],
    "circuit": {"name": string, "city": string|null, "country": string, "country_code": string|null, "timezone": string, "lat": number|null, "lng": number|null}}]}],
  "tbc": [{"year": number, "round": number|null, "name": string|null, "circuit": string|null, "when": string|null}],
+ "series_status": {"status": "renamed"|"replaced"|"merged"|"cancelled"|"paused"|"not_announced", "new_name": string|null, "url": string|null, "details": string}|null,
  "doubts": [string], "notes": string}`;
 }
 // agent 3, schedule: one race at a time
@@ -733,6 +735,20 @@ async function discover(series: any, src: any, runId: string, kind = "discover")
   const pastN = fresh.filter((e: any) => (e.end_date || e.start_date) < todayD).length;
   if (pastN) { for (let i = fresh.length - 1; i >= 0; i--) if ((fresh[i].end_date || fresh[i].start_date) < todayD) fresh.splice(i, 1); }
   if (pastN && !fresh.length) props.push(`no upcoming races published yet (${pastN} past race${pastN > 1 ? "s" : ""} left out)`);
+  // nothing coming at all: why? (renamed, replaced, cancelled…): a note for the admin, once per finding
+  const st = out.series_status && typeof out.series_status === "object" ? out.series_status : null;
+  const STS = ["renamed", "replaced", "merged", "cancelled", "paused", "not_announced"];
+  const upcomingKnown = known.some((k: any) => (k.end_date || k.start_date) >= todayD);
+  if (st && STS.includes(st.status) && !fresh.length && !upcomingKnown) {
+    const [same] = await db(`proposals?series_id=eq.${series.id}&kind=eq.series_status&status=in.(pending,rejected)&created_at=gte.${new Date(Date.now() - 60 * 86400000).toISOString()}&select=payload&order=created_at.desc&limit=1`).catch(() => [null]);
+    if (!same || same.payload?.status !== st.status || (same.payload?.new_name || "") !== (st.new_name || "")) {
+      const nm = typeof st.new_name === "string" && st.new_name.trim() ? st.new_name.trim().slice(0, 120) : null;
+      await ins("proposals", { run_id: runId, series_id: series.id, kind: "series_status",
+        payload: { status: st.status, new_name: nm, url: okUrl(st.url) ? st.url : null, details: String(st.details || "").slice(0, 600) },
+        evidence: { url: okUrl(st.url) ? st.url : (series.website_url || ""), excerpt: String(st.details || "").slice(0, 600) } });
+      props.push(`championship ${st.status.replace("_", " ")}${nm ? `: ${nm}` : ""}`);
+    }
+  }
   // classes: a shared calendar (e.g. IMSA). Which class races where is a separate job with its own time budget:
   // started now for the races we already have, or when the new races are approved (database trigger)
   if (out.classes.length > 1 && !fresh.length) {

@@ -7,10 +7,10 @@
 <title>Racenxt · Your Race Hub</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
-<script src="config.js?v=20261130-164230"></script>
-<script src="rnx-social.js?v=20261130-164230"></script>
-<script src="rnx-auth.js?v=20261130-164230"></script>
-<script src="rnx-ui.js?v=20261130-164230"></script>
+<script src="config.js?v=20261130-165902"></script>
+<script src="rnx-social.js?v=20261130-165902"></script>
+<script src="rnx-auth.js?v=20261130-165902"></script>
+<script src="rnx-ui.js?v=20261130-165902"></script>
 <style>
   :root{--bg:#0b0c0f;--panel:#15161b;--panel2:#1b1c22;--field:#0d0e11;--line:#2a2c33;--line2:#3b3e47;--text:#f4f4f2;--dim:#a9abb2;--mute:#7d808a;--acc:#FF5A1F;--good:#5fcf6e;--warn:#f2b20f;--bad:#e8352f}
   *{box-sizing:border-box}
@@ -207,7 +207,7 @@
   .cls-box > .cs-f{flex:none;margin:0 -18px;padding:12px 18px calc(14px + env(safe-area-inset-bottom));border-top:1px solid #24262d}
   .cs-q{position:sticky;top:0;z-index:1;background:#16181d;padding-bottom:10px;margin-bottom:0 !important}
   .cs-cars{gap:6px} .cs-cars .cls-row{min-height:46px;padding:0 14px;font-size:15.5px;border-radius:12px} .cs-cars .oc-h{margin:10px 0 4px}
-  .cs-cars .cls-row small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
+  .cs-cars{min-width:0;max-width:100%;overflow-x:hidden;grid-template-columns:minmax(0,1fr)} .cs-cars .cls-row{width:100%;min-width:0;box-sizing:border-box;padding:10px 14px} .cs-cars .cls-row span{min-width:0;overflow-wrap:anywhere}
   /* keyboard up: the window gives its room to what you're typing (same as the page editor's sheets) */
   html.kb-open .cls-box{border-radius:16px 16px 0 0;padding-top:12px}
   html.kb-open .cls-box .cs-dots,html.kb-open .cls-box .cls-k,html.kb-open .cls-box > .cs-f{display:none}
@@ -616,8 +616,8 @@ function champSetup(ser, d0){
           const q = b.querySelector("#cs-q").value.trim().toLowerCase();
           const m = VEHS.filter(v => !q || (v.name + " " + (v.manufacturer || "")).toLowerCase().includes(q));
           const top = m.filter(v => ids.has(v.id)), rest = m.filter(v => !ids.has(v.id));
-          const row = v => { const cl = (v.classes && v.classes.length ? v.classes : [v.category]).filter(Boolean).filter(x => x !== "kart chassis"); return `<button type="button" class="cls-row${d.vehicle?.id === v.id ? " on" : ""}" data-v="${v.id}"><span>${esc(v.name)}</span>${cl.length ? `<small>${esc(cl.join(" · "))}</small>` : ""}</button>`; };
-          b.querySelector("#cs-cars").innerHTML = (top.length ? `<div class="oc-h">In ${esc(ser.short_name || ser.name)}${d.category ? " · " + esc(d.category) : ""}</div>${top.map(row).join("")}` : "")
+          const row = v => `<button type="button" class="cls-row${d.vehicle?.id === v.id ? " on" : ""}" data-v="${v.id}"><span>${esc(v.name)}</span></button>`;
+          b.querySelector("#cs-cars").innerHTML = (top.length ? `<div class="oc-h">In ${esc(ser.name)}${d.category ? " · " + esc(d.category) : ""}</div>${top.map(row).join("")}` : "")
             + (rest.length ? `${top.length ? `<div class="oc-h">All cars</div>` : ""}${rest.slice(0, q ? 30 : 12).map(row).join("")}` : "")
             + (q && !VEHS.some(v => carK(v.name) === carK(q)) ? `${m.length ? "" : `<div class="cs-none">Your car isn't in our system yet</div>`}<button type="button" class="cls-row cs-add" id="cs-add">+ Add “${esc(b.querySelector("#cs-q").value.trim())}”</button>` : "");
           b.querySelectorAll("[data-v]").forEach(x => x.onclick = () => { d.vehicle = VEHS.find(v => v.id === x.dataset.v); delete d.newCar; next(); });

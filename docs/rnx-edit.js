@@ -1378,9 +1378,9 @@
     const steps = [
       { el: ".rx-edit-b", t: "Your profile", d: "Your photo, name, logo and social links. Tap Edit profile any time to change them." },
       { el: "#rx-share", t: "Share your page", d: "Your page link. Copy it in one tap for your bio, a message or a post." },
-      { el: "#rx-season", t: "Your season", d: "The championships you race in, with your class, car and number. Your races and their schedules appear on your page by themselves." },
-      { el: "#rx-events", t: "Custom events", d: "Add what isn't on a championship calendar: tests, media days, autograph sessions." },
-      { el: "#rx-partners", t: "Your partners", d: "Add your partners' logos. The first 6 show right under your photo, all of them at the bottom of the page." },
+      { el: "#rx-season", t: "Your season", d: "The championships you race in, with your car and race number. Races, schedules, broadcast and live timing are automated." },
+      { el: "#rx-events", t: "Custom events", d: "Add your fully personalised events: dates, schedule, links and more." },
+      { el: "#rx-partners", t: "Your partners", d: "Add your partners' logos." },
       { el: ".rx-mode", t: "See it as a fan", d: "Switch to Fan view to check your page exactly as fans see it, then come back to editing." },
     ].filter(x => document.querySelector(x.el));
     if (!steps.length) return done && done();

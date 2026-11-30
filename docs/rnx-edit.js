@@ -715,13 +715,15 @@
   async function newVehicle() {
     let drive = "";
     const fld = ([k, l]) => `<div><label class="rx-f" for="rx-v-${k}">${l}</label><input id="rx-v-${k}" autocomplete="off"></div>`;
-    const r = await sheet("Add your car", `<div class="rx-help" style="margin:0">Fill in what you know. Leave a box empty if it doesn't apply. It's on your page right away.</div>
-      <div><label class="rx-f" for="rx-v-name">Name</label><input id="rx-v-name" autocomplete="off"></div>
+    const r = await sheet("Add your car", `<div class="rx-help" style="margin:0">It's on your page right away.</div>
+      <div><label class="rx-f" for="rx-v-name">Car name <span style="color:var(--acc,#FF5A1F)">*</span></label><input id="rx-v-name" autocomplete="off" maxlength="80"></div>
+      <button type="button" class="rx-link" id="rx-v-more" style="justify-self:start;color:var(--acc,#FF5A1F);font-weight:600;min-height:44px">+ Add car specs <span style="color:var(--mute,#7d808a);font-weight:400">(can be done later)</span></button>
+      <div id="rx-v-specs" hidden style="display:grid;gap:12px">
       ${VFIELDS.slice(0, 3).map(fld).join("")}
       <div><label class="rx-f" id="rx-dl">Drivetrain</label><div class="rx-seg" role="radiogroup" aria-labelledby="rx-dl" id="rx-ds">${Object.entries(DRIVE).map(([k, l]) => `<button type="button" role="radio" data-d="${k}" aria-checked="false">${l}</button>`).join("")}</div></div>
-      <div class="rx-two">${VFIELDS.slice(3, 5).map(fld).join("")}</div><div class="rx-two">${VFIELDS.slice(5).map(fld).join("")}</div>
+      <div class="rx-two">${VFIELDS.slice(3, 5).map(fld).join("")}</div><div class="rx-two">${VFIELDS.slice(5).map(fld).join("")}</div></div>
       <label class="rx-sug"><input type="checkbox" id="rx-v-sug"><span><b>Suggest this car for the Racenxt library</b><small>We'll review it and add it for everyone. Standard cars only, not modified ones. Either way, it's on your page right away.</small></span></label>`,
-      { ok: "Add car", after() { $$("#rx-ds button").forEach(b => b.onclick = () => { drive = drive === b.dataset.d ? "" : b.dataset.d; $$("#rx-ds button").forEach(x => x.setAttribute("aria-checked", x.dataset.d === drive)); }); },
+      { ok: "Add car", after() { $("#rx-v-more").onclick = () => { $("#rx-v-specs").hidden = false; $("#rx-v-more").remove(); $("#rx-v-" + VFIELDS[0][0])?.focus(); }; $$("#rx-ds button").forEach(b => b.onclick = () => { drive = drive === b.dataset.d ? "" : b.dataset.d; $$("#rx-ds button").forEach(x => x.setAttribute("aria-checked", x.dataset.d === drive)); }); },
         collect() { if (!need("#rx-v-name", "Give the car a name.")) return null; const row = { name: $("#rx-v-name").value.trim(), drivetrain: drive || null }; VFIELDS.forEach(([k]) => row[k] = $("#rx-v-" + k).value.trim() || null); row.suggested = !!$("#rx-v-sug")?.checked; return row; } });
     if (!r) return null;
     // already in the library under the same name (e.g. "Oreca-07" = "ORECA 07"): use it

@@ -551,7 +551,7 @@
   }
   // ---------- subscription (Stripe Checkout and Customer Portal, through the billing function) ----------
   let BILL_ON = false;
-  api("rpc/billing_on", { method: "POST", body: "{}" }).then(v => { BILL_ON = v === true; }).catch(() => {});
+  const BILL_P = api("rpc/billing_on", { method: "POST", body: "{}" }).then(v => { BILL_ON = v === true; return BILL_ON; }).catch(() => false);
   async function billingCall(body) {
     const t = await token();
     const r = await fetch(`${C.url}/functions/v1/billing`, { method: "POST", headers: { apikey: C.key, Authorization: `Bearer ${t}`, "Content-Type": "application/json" }, body: JSON.stringify({ profile_id: R.profile.id, return_url: location.origin + location.pathname, ...body }) });
@@ -574,6 +574,28 @@
     const go = await sheet("Subscribe", `<div class="rx-help" style="font-size:15px;color:#d5d6d9"><b>Race Hub Standard</b> · 9.90 USD a month, 12 months</div>
       <div class="rx-help">Your page, with calendars, timetables and where to watch updated automatically all season. You pay on Stripe's secure page; your invoices are emailed to you.</div>`, { ok: "Subscribe" });
     if (go) billingCall({ action: "checkout" });
+  }
+  // after the tutorial (and on every later visit until it's done): the page needs a subscription
+  async function billingGate() {
+    if (!(await BILL_P)) return true;
+    if (new URLSearchParams(location.search).get("billing") === "done") return true;   // just paid: Stripe's notice may still be on its way
+    const b = await billingRow();
+    if (b && LIVE_SUB.includes(b.status)) return true;
+    window.rnxThumbBtn && window.rnxThumbBtn("", "rx-gate-css", "");   // shared sheet styles
+    const TICK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#FF5A1F" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+    const ov = document.createElement("div"); ov.className = "rxe"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "Subscribe");
+    ov.innerHTML = `<div class="rxe-back"></div><div class="rxe-box">
+      <div class="rxe-h"><div><small>Your page is ready</small><b>Subscribe to keep it running</b></div></div>
+      <div class="rxe-b">
+        <div style="display:grid;gap:10px;font-size:15.5px;color:#d5d6d9">${["Calendars and timetables updated automatically, all season", "Where to watch and live timing for every race", "Your car, team and partners, one link to share with fans"].map(t => `<div style="display:flex;gap:10px;align-items:flex-start">${TICK}<span>${t}</span></div>`).join("")}</div>
+        <div style="padding:14px 16px;border-radius:14px;background:#17191e;border:1px solid #2a2d34"><div style="font:700 26px 'Barlow Condensed',sans-serif;color:#f2f2ef">9.90 USD <span style="font:500 15px Barlow,sans-serif;color:#9a9ca3">a month · 12 months</span></div><div style="color:#9a9ca3;font-size:13.5px;margin-top:4px">Pay on Stripe's secure page. Invoices are emailed to you.</div></div>
+      </div>
+      <div class="rxe-f"><button type="button" id="rx-gate-out">Log out</button><button type="button" class="pri" id="rx-gate-go">Subscribe</button></div></div>`;
+    document.body.appendChild(ov); requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add("on")));
+    ov.querySelector("#rx-gate-out").onclick = () => { S.set(null); localStorage.removeItem("rnx_profile"); location.reload(); };
+    ov.querySelector("#rx-gate-go").onclick = async e => { e.target.disabled = true; e.target.textContent = "Opening…"; if (!(await billingCall({ action: "checkout" }))) { e.target.disabled = false; e.target.textContent = "Subscribe"; } };
+    ov.querySelector("#rx-gate-go").focus();
+    return false;
   }
   // back from Stripe
   try { const q = new URLSearchParams(location.search).get("billing"); if (q) { history.replaceState(null, "", location.pathname + location.hash); setTimeout(() => { busy(true); busy(false, q === "done" ? "Thanks! Your subscription is set up." : "No payment made."); }, 900); } } catch (e) {}
@@ -1317,8 +1339,8 @@
       setTimeout(() => document.addEventListener("click", function off(e3) { if (!m.contains(e3.target)) { closeMenu(); document.removeEventListener("click", off); } }), 0);
     };
     let tourDue = false; try { tourDue = localStorage.getItem("rnx_tour") === p.id; } catch (e) {}
-    if (tourDue) setTimeout(() => tour(() => { if (!R.entries.length) addChampionship(); }), 700);
-    else if (!R.entries.length) setTimeout(addChampionship, 500);
+    if (tourDue) setTimeout(() => tour(async () => { if ((await billingGate()) && !R.entries.length) addChampionship(); }), 700);
+    else setTimeout(async () => { if ((await billingGate()) && !R.entries.length) addChampionship(); }, 500);
   }
 
   // ---------- first visit after creating the page: a short guided tour ----------

@@ -7,9 +7,9 @@
 <title>Racenxt Admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
-<script src="config.js?v=20261130-220647"></script>
-<script src="rnx-auth.js?v=20261130-220647"></script>
-<script src="rnx-ui.js?v=20261130-220647"></script>
+<script src="../config.js?v=20261130-221911"></script>
+<script src="../rnx-auth.js?v=20261130-221911"></script>
+<script src="../rnx-ui.js?v=20261130-221911"></script>
 <style>
   :root{--bg:#0b0c0f;--side:#101115;--panel:#15161b;--panel2:#1b1c22;--line:#26282e;--line2:#33363d;--text:#f4f4f2;--dim:#a9abb2;--mute:#7d808a;--acc:#FF5A1F;--good:#5fcf6e;--warn:#f2b20f;--bad:#e8352f;--side-w:232px}
   *{box-sizing:border-box}
@@ -1797,7 +1797,7 @@ async function users(){
     ${loose.length ? `<h3>Accounts without a page</h3><p class="muted" style="margin:-4px 0 8px;font-size:13px">Signed up but never finished their page. Deleting a page now also deletes its owner's account, so this list only keeps unfinished sign-ups.</p><div class="tbl"><table><tr><th>Email</th><th>Joined</th><th></th></tr>${loose.map(a => `<tr><td>${esc(a.email)}</td><td class="muted">${ago(a.created_at)}</td><td style="text-align:right"><button class="btn sm" data-delacct="${a.user_id}">Delete</button></td></tr>`).join("")}</table></div>` : ""}`;
   $("#u-add").onclick = () => editProfile();
   $$("[data-pid]").forEach(r => r.onclick = () => { location.hash = "#/users/" + r.dataset.pid; });
-  $("#u-test").onclick = () => window.open("app.html?new=1&test=1", "_blank", "noopener");
+  $("#u-test").onclick = () => window.open("../app.html?new=1&test=1", "_blank", "noopener");
   $$("[data-delacct]").forEach(b => b.onclick = async ev => { ev.stopPropagation(); const a = loose.find(x => x.user_id === b.dataset.delacct); if (!confirm(`Delete the account ${a.email}? It has no page. This can't be undone.`)) return; await guard(async () => { await rpc("admin_delete_account", { p_user: a.user_id }); route(); }, "Account deleted"); });
   $("#u-q").oninput = e => { const q = e.target.value.toLowerCase(); $$("tr[data-pid]").forEach(tr => tr.hidden = !tr.textContent.toLowerCase().includes(q)); };
 }
@@ -2024,7 +2024,7 @@ async function start(){
     S.set(ns); return start();
   }
   let isAdmin = !!(stt && stt.admin);
-  if (!isAdmin && new URLSearchParams(location.search).get("stay") === null){ location.replace("app.html"); return; }
+  if (!isAdmin && new URLSearchParams(location.search).get("stay") === null){ location.replace("../app.html"); return; }
   if (!isAdmin){
     $("#app").innerHTML = `<div class="login"><div class="brand" style="font-size:40px">RACEN<span class="x">X</span>T</div><div class="card" style="margin-top:20px;text-align:left"><b>Signed in as ${esc(ME.email)}</b><p class="dim">This account isn't an admin yet. Share this ID with the Racenxt team to get access:</p><pre>${esc(ME.id)}</pre><button class="btn" id="lo" style="margin-top:10px">Sign out</button></div></div>`;
     $("#lo").onclick = () => { S.set(null); location.reload(); };

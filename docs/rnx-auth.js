@@ -1,5 +1,5 @@
-/* Racenxt sign-in: two clear tabs, "Create account" (email + a password you choose, confirmed by a code by email)
-   and "Sign in" (email + password). Both also offer a 6-digit code by email instead of a password.
+/* Racenxt sign-in: "Sign in" (email + password) and "Sign up" (first name, last name, email, phone (optional), password,
+   confirmed by a code by email). A wrong password offers a sign-in code by email; an email with no account switches to Sign up.
    rnxAuth(container, { title, sub, mode: "signup"|"signin", onSession(session), offerPassword }) draws it into container.
    rnxSetPassword({ token, first }) opens "choose a password". Sessions are { access_token, refresh_token, expires_at }. */
 (function () {
@@ -31,6 +31,9 @@
   .rxa .tabs button[aria-selected="true"]{background:#23262d;color:#f4f4f2}
   .rxa .hint{font-size:13px;color:#8e919b;margin-top:-6px}
   .rxa h2.sh{font-size:20px;letter-spacing:.06em}
+  .rxa .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .rxa label small{font-weight:500;color:#6f727b}
+  .rxa .msg .lnk{display:inline;padding:0;font-size:14px}
   .rxa .rxa-sw{display:grid;gap:10px;margin-top:6px;padding-top:18px;border-top:1px solid #2a2d35;text-align:center;font-size:14px;color:#a9abb2}
   .rxa .rxa-sw .b{border-color:#FF5A1F;color:#FF5A1F;background:transparent}
   .rxa .msg:empty{min-height:0;margin:-7px 0}
@@ -73,9 +76,9 @@
     let mode = o.mode === "signin" || o.mode === "signup" ? o.mode : (localStorage.getItem("rnx_last_email") ? "signin" : "signup");
     // simple: no title, no tabs; sign in first, a clear way to create an account under it (and back)
     const swap = () => o.simple ? (mode === "signin"
-      ? `<div class="rxa-sw"><span>New to Racenxt?</span><button type="button" class="b" data-m="signup">Create your Race Hub</button></div>`
+      ? `<div class="rxa-sw"><span>New to Racenxt?</span><button type="button" class="b" data-m="signup">Sign up</button></div>`
       : `<div class="rxa-sw"><span>Already have an account?</span><button type="button" class="b" data-m="signin">Sign in</button></div>`) : "";
-    const tabs = () => o.simple ? "" : `<div class="tabs" role="tablist"><button type="button" role="tab" data-m="signup" aria-selected="${mode === "signup"}">Create account</button><button type="button" role="tab" data-m="signin" aria-selected="${mode === "signin"}">Sign in</button></div>`;
+    const tabs = () => o.simple ? "" : `<div class="tabs" role="tablist"><button type="button" role="tab" data-m="signup" aria-selected="${mode === "signup"}">Sign up</button><button type="button" role="tab" data-m="signin" aria-selected="${mode === "signin"}">Sign in</button></div>`;
     const bindTabs = () => el.querySelectorAll(".tabs button,.rxa-sw [data-m]").forEach(b => b.onclick = () => { if (b.dataset.m === mode) return; const v = el.querySelector("#rxa-e")?.value.trim(); if (v) email = v; mode = b.dataset.m; step1(); });
     const eyeOn = (btn, inp) => { btn.onclick = () => { const on = inp.type === "password"; inp.type = on ? "text" : "password"; btn.textContent = on ? "Hide" : "Show"; }; };
 
@@ -85,24 +88,31 @@
 
     function signupForm(note, cls) {
       el.innerHTML = `<form class="rxa" id="rxa-f" novalidate>
-        ${o.simple ? "" : `<h2>${esc(o.title || "Create your account")}</h2>${o.sub ? `<div class="sub">${o.sub}</div>` : ""}`}
+        ${o.simple ? "" : `<h2>${esc(o.title || "Sign up")}</h2>${o.sub ? `<div class="sub">${o.sub}</div>` : ""}`}
         ${tabs()}
+        <div class="two"><label>First name<input id="rxa-fn" autocomplete="given-name" autocapitalize="words" value="${esc(o.first || "")}" required></label><label>Last name<input id="rxa-ln" autocomplete="family-name" autocapitalize="words" value="${esc(o.last || "")}" required></label></div>
         <label>Email<input id="rxa-e" type="email" autocomplete="email" inputmode="email" autocapitalize="off" value="${esc(email)}" required></label>
-        <label>Choose a password<span class="pw"><input id="rxa-p" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters"><button type="button" id="rxa-eye">Show</button></span></label>
-        <button class="b pri" id="rxa-in">Create account</button>
-        <div class="hint">We'll email you a 6-digit code to confirm it's your address.</div>
-        <button type="button" class="rxa-link" id="rxa-code">No password? Email me a code instead</button>
-        <div class="msg${cls ? " " + cls : ""}" id="rxa-m">${note ? esc(note) : ""}</div>${swap()}
+        <label><span>Phone number <small>· optional</small></span><input id="rxa-ph" type="tel" autocomplete="tel" inputmode="tel" placeholder="+41 79 123 45 67"></label>
+        <label>Password<span class="pw"><input id="rxa-p" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters"><button type="button" id="rxa-eye">Show</button></span></label>
+        <div class="msg${cls ? " " + cls : ""}" id="rxa-m">${note ? esc(note) : ""}</div>
+        <button class="b pri" id="rxa-in">Sign up</button>
+        <div class="hint">We'll email you a 6-digit code to confirm your address.</div>${swap()}
       </form>`;
       bindTabs();
-      const e = el.querySelector("#rxa-e"), p = el.querySelector("#rxa-p");
+      const fn = el.querySelector("#rxa-fn"), ln = el.querySelector("#rxa-ln"), e = el.querySelector("#rxa-e"), ph = el.querySelector("#rxa-ph"), p = el.querySelector("#rxa-p");
       eyeOn(el.querySelector("#rxa-eye"), p);
       el.querySelector("#rxa-f").onsubmit = async ev => {
-        ev.preventDefault(); if (!okEmail(e)) return;
-        if (p.value.length < 8) { show("#rxa-m", "Choose a password of at least 8 characters, or use “Email me a code instead”.", "bad"); p.focus(); return; }
+        ev.preventDefault();
+        if (!fn.value.trim()) { show("#rxa-m", "Type your first name.", "bad"); fn.focus(); return; }
+        if (!ln.value.trim()) { show("#rxa-m", "Type your last name.", "bad"); ln.focus(); return; }
+        if (!okEmail(e)) return;
+        const phone = ph.value.trim();
+        if (phone && !/^\+?[0-9 ()./-]{6,20}$/.test(phone)) { show("#rxa-m", "Check the phone number, or leave it empty.", "bad"); ph.focus(); return; }
+        if (p.value.length < 8) { show("#rxa-m", "Choose a password of at least 8 characters.", "bad"); p.focus(); return; }
         const b = el.querySelector("#rxa-in"); b.disabled = true; b.textContent = "Creating your account…";
-        const r = await post(`signup?redirect_to=${encodeURIComponent(location.origin + location.pathname)}`, { email, password: p.value, data: { has_password: true } });
-        b.disabled = false; b.textContent = "Create account";
+        const data = { has_password: true, first_name: fn.value.trim(), last_name: ln.value.trim(), ...(phone ? { phone } : {}) };
+        const r = await post(`signup?redirect_to=${encodeURIComponent(location.origin + location.pathname)}`, { email, password: p.value, data });
+        b.disabled = false; b.textContent = "Sign up";
         if (!r.ok) {
           const x = await errText(r);
           if (x.code === "user_already_exists" || /already registered/i.test(x.msg)) { mode = "signin"; return step1("You already have an account with this email: sign in.", "ok"); }
@@ -114,11 +124,10 @@
         if (j.access_token) { const s = await second(sess(j)); return s ? o.onSession(s) : step1("Sign-in cancelled."); }
         // an existing address comes back with no identities (the server doesn't say so, to protect privacy)
         const u = j.user || j;
-        if (u && Array.isArray(u.identities) && u.identities.length === 0) { mode = "signin"; return step1("You already have an account with this email: sign in with your password, or get a code.", "ok"); }
+        if (u && Array.isArray(u.identities) && u.identities.length === 0) { mode = "signin"; return step1("You already have an account with this email: sign in.", "ok"); }
         step2(false, "signup");
       };
-      el.querySelector("#rxa-code").onclick = async () => { if (!okEmail(e)) return; await sendCode(); };
-      (email ? p : e).focus({ preventScroll: true });
+      (o.first ? (email ? p : e) : fn).focus({ preventScroll: true });
     }
 
     function signinForm(note, cls) {
@@ -127,29 +136,33 @@
         ${tabs()}
         <label>Email<input id="rxa-e" type="email" autocomplete="username email" inputmode="email" autocapitalize="off" value="${esc(email)}" required></label>
         <label>Password<span class="pw"><input id="rxa-p" type="password" autocomplete="current-password"><button type="button" id="rxa-eye">Show</button></span></label>
-        <button class="b pri" id="rxa-in">Sign in</button>
-        <div class="or">or</div>
-        <button type="button" class="b" id="rxa-code">Email me a sign-in code</button>
-        <div class="hint">No password, or forgot it? The code signs you in.</div>
-        <div class="msg${cls ? " " + cls : ""}" id="rxa-m">${note ? esc(note) : ""}</div>${swap()}
+        <div class="msg${cls ? " " + cls : ""}" id="rxa-m">${note ? esc(note) : ""}</div>
+        <button class="b pri" id="rxa-in">Sign in</button>${swap()}
       </form>`;
       bindTabs();
       const e = el.querySelector("#rxa-e"), p = el.querySelector("#rxa-p");
       eyeOn(el.querySelector("#rxa-eye"), p);
+      const offerCode = lead => {
+        show("#rxa-m", `${lead} Can't remember your password? <button type="button" class="lnk" id="rxa-code">Get a sign-in code by email</button>`, "bad");
+        el.querySelector("#rxa-code").onclick = async () => { if (!okEmail(e)) return; await sendCode(); };
+      };
       el.querySelector("#rxa-f").onsubmit = async ev => {
         ev.preventDefault(); if (!okEmail(e)) return;
-        if (!p.value) { show("#rxa-m", "Type your password, or use “Email me a sign-in code”.", "bad"); p.focus(); return; }
+        if (!p.value) { offerCode("Type your password."); p.focus(); return; }
         const b = el.querySelector("#rxa-in"); b.disabled = true; b.textContent = "Signing in…";
         const r = await post("token?grant_type=password", { email, password: p.value });
-        b.disabled = false; b.textContent = "Sign in";
-        if (r.ok) { const s = await second(sess(await r.json())); return s ? o.onSession(s) : step1("Sign-in cancelled."); }
+        if (r.ok) { b.disabled = false; b.textContent = "Sign in"; const s = await second(sess(await r.json())); return s ? o.onSession(s) : step1("Sign-in cancelled."); }
         const x = await errText(r);
-        show("#rxa-m", r.status === 429 ? "Too many tries. Wait a minute, or use a sign-in code."
-          : x.code === "email_not_confirmed" ? "Your email isn't confirmed yet: use “Email me a sign-in code”, it confirms it too."
-          : `Wrong email or password. Forgot it? Use “Email me a sign-in code”. New here? <button type="button" class="lnk" id="rxa-tosu" style="padding:0">Create an account</button>`, "bad");
-        const tosu = el.querySelector("#rxa-tosu"); if (tosu) tosu.onclick = () => { mode = "signup"; step1(); };
+        if (r.status === 429) { b.disabled = false; b.textContent = "Sign in"; return offerCode("Too many tries. Wait a minute."); }
+        if (x.code === "email_not_confirmed") { b.disabled = false; b.textContent = "Sign in"; return offerCode("Your email isn't confirmed yet: a sign-in code confirms it too."); }
+        // no account with this email: straight to Sign up, email kept
+        let has = true;
+        try { const q = await fetch(`${C.url}/rest/v1/rpc/email_has_account`, { method: "POST", headers: { ...H, Authorization: `Bearer ${C.key}` }, body: JSON.stringify({ p_email: email }) }); if (q.ok) has = await q.json(); } catch (er) {}
+        b.disabled = false; b.textContent = "Sign in";
+        if (has === false) { mode = "signup"; return step1(`No account with ${email} yet. Sign up below.`, "ok"); }
+        offerCode("Wrong password.");
+        p.select();
       };
-      el.querySelector("#rxa-code").onclick = async () => { if (!okEmail(e)) return; await sendCode(); };
       (email ? p : e).focus({ preventScroll: true });
     }
     const okEmail = e => { email = e.value.trim().toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { show("#rxa-m", "Type your email address first.", "bad"); e.focus(); return false; } localStorage.setItem("rnx_last_email", email); return true; };

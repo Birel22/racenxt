@@ -7,10 +7,10 @@
 <title>Racenxt · Your Race Hub</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
-<script src="config.js?v=20261130-220647"></script>
-<script src="rnx-social.js?v=20261130-220647"></script>
-<script src="rnx-auth.js?v=20261130-220647"></script>
-<script src="rnx-ui.js?v=20261130-220647"></script>
+<script src="config.js?v=20261130-221911"></script>
+<script src="rnx-social.js?v=20261130-221911"></script>
+<script src="rnx-auth.js?v=20261130-221911"></script>
+<script src="rnx-ui.js?v=20261130-221911"></script>
 <style>
   :root{--bg:#0b0c0f;--panel:#15161b;--panel2:#1b1c22;--field:#0d0e11;--line:#2a2c33;--line2:#3b3e47;--text:#f4f4f2;--dim:#a9abb2;--mute:#7d808a;--acc:#FF5A1F;--good:#5fcf6e;--warn:#f2b20f;--bad:#e8352f}
   *{box-sizing:border-box}
@@ -416,6 +416,8 @@ async function onboarding(another){
   if (!ST.series.length) try { ST.series = await api("series?select=id,slug,name,short_name,aliases,sport,logo_url,classes,class_format&order=name"); } catch(e){}
   try { const ds = await api("disciplines?select=key,name,icon_svg&order=sort,name"); if (ds.length) SPORT = Object.fromEntries(ds.map(d => [d.key, { l:d.name, i:d.icon_svg }])); } catch(e){}
   OB.another = another;
+  // first page: the name from Sign up is filled in (still editable)
+  if (!another && !OB.first && !OB.last) { const md = (ST.me && ST.me.user_metadata) || {}; OB.first = String(md.first_name || "").trim(); OB.last = String(md.last_name || "").trim(); if (!OB.touched && (OB.first || OB.last)) OB.slug = slugify(OB.first && OB.last ? `${OB.first}-${OB.last}` : OB.first || OB.last); }
   // new pages can be closed for now (admin setting); the database refuses them anyway
   let open = true; try { open = await rpc("new_pages_open"); } catch(e){}
   if (open === false) {

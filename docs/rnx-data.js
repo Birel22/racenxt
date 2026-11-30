@@ -28,6 +28,11 @@
     document.body.innerHTML = `<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#0f1013;color:#f4f4f2;font-family:Barlow,system-ui,sans-serif;text-align:center"><div><div style="font:800 italic 34px 'Barlow Condensed',sans-serif;letter-spacing:-.5px">RACEN<span style="background:linear-gradient(90deg,#FF5A1F 50%,#F4F4F2 50%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent">X</span>T</div><h1 style="font:700 24px 'Barlow Condensed',sans-serif;margin:22px 0 8px;text-transform:uppercase;letter-spacing:.04em">${title}</h1><p style="margin:0;color:#a9abb2">${text}</p></div></div>`;
   }
 
+  // French names for countries (from the ISO code) and for the usual session names; English stays as written
+  let frRegion = null; try { frRegion = new Intl.DisplayNames(["fr"], { type: "region" }); } catch (e) {}
+  const countryOf = v => { const en = v.country || ""; let fr = en; try { if (frRegion && /^[A-Z]{2}$/.test(v.country_code || "")) fr = frRegion.of(v.country_code) || en; } catch (e) {} return { en, fr }; };
+  const SES_FR = [[/^free practice\b/i, "Essais libres"], [/^practice\b/i, "Essais"], [/^qualifying\b/i, "Qualifications"], [/^warm[- ]?up\b/i, "Warm-up"], [/^race\b/i, "Course"], [/^collective tests?\b/i, "Essais collectifs"], [/^official tests?\b/i, "Essais officiels"], [/^tests?\b/i, "Essais"]];
+  const sesLabel = l => { const en = String(l || ""); let fr = en; for (const [re, t] of SES_FR) if (re.test(en)) { fr = en.replace(re, t); break; } return { en, fr }; };
   function build(raw) {
     const { prof, entries, overrides, sponsors, events, sessions } = raw;
     const hidden = new Set(overrides.filter(o => o.hidden).map(o => o.event_id));
@@ -74,7 +79,7 @@
       if (!e.series_id && e.vehicles) { carKey = "e-" + e.id.slice(0, 8); carOf[carKey] = carKey; label[carKey] = e.name; cars[carKey] = { name: e.vehicles.name, img: e.car_photo_url || "", specs: carSpecs(e.vehicles), bop: !!e.vehicles.bop, kind: window.rnxVehKind ? rnxVehKind(e.vehicles, "") : "" }; }
       EVENTS.push({
         s: e.start_date, e: e.end_date, series: sl, id, uuid: e.id, name: e.name, dur: e.duration_label || "",
-        where: v.name ? (v.city ? `${v.name} · ${v.city}` : v.name) : "", country: v.country || "", flag: flagOf(v.country_code),
+        where: v.name ? (v.city ? `${v.name} · ${v.city}` : v.name) : "", country: countryOf(v), flag: flagOf(v.country_code),
         note: notes[e.id] || e.note || undefined, watch: e.watch_url || "", timing: e.timing_url || "", carKey, links: (e.links || []).filter(l => l && /^https?:\/\//.test(l.url || ""))
       });
       // sessions of the athlete's class + sessions for everyone (karting: each class has its own; WEC/ELMS: split qualifying)
@@ -83,7 +88,7 @@
         TT[id] = {
           src: official[sl] || "", tz: ss[0].timezone, missing: [],
           title: sl.startsWith("x-") ? e.name : `${label[sl]} ${e.name}`, loc: [v.name, v.city, v.country].filter(Boolean).join(", "),
-          sessions: ss.map(x => ({ id: x.id, date: x.local_start.slice(0, 10), time: x.local_start.slice(11, 16), label: x.label, min: x.duration_min, utc: new Date(x.start_utc).toISOString() }))
+          sessions: ss.map(x => ({ id: x.id, date: x.local_start.slice(0, 10), time: x.local_start.slice(11, 16), label: sesLabel(x.label), min: x.duration_min, utc: new Date(x.start_utc).toISOString() }))
         };
       }
     }
@@ -95,7 +100,7 @@
     return {
       profile: prof, first, season, series, events: EVENTS, timetables: TT, logo, label, official, watch, tv, timing, carOf, cars, team, color, square,
       sponsors, pageUrl: location.origin + (window.RNX_BASE || "/") + encodeURIComponent(prof.slug) + "/", /* the public address, with its link preview */ entries,
-      customEvents: events.filter(e => !e.series_id)
+      customEvents: events.filter(e => !e.series_id), overrides
     };
   }
 

@@ -368,7 +368,9 @@
   .rx-lrow .lb{display:grid;gap:1px}.rx-lrow .lb small{font-size:12.5px;font-weight:500;color:#8e919b;overflow:hidden;text-overflow:ellipsis}
   .rx-lrow + .rx-lrow{margin-top:8px}
   .rx-chips-t button{min-width:0;padding:9px 12px;display:block}
-  .rx-evpen{display:inline-grid;place-items:center;vertical-align:middle;width:30px;height:30px;margin:-6px 0 -4px 2px;padding:0;border:0;border-radius:50%;background:none;color:#FF5A1F;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .rx-clash{display:inline-flex;align-items:center;vertical-align:middle;margin:-4px 0 -2px 8px;padding:3px 10px;min-height:26px;border-radius:999px;border:1px solid #f2b20f;background:rgba(242,178,15,.12);color:#f2b20f;font:600 12px Barlow,system-ui,sans-serif;letter-spacing:0;text-transform:none;cursor:pointer}
+.rx-clashnote{display:block;width:100%;margin-top:12px;padding:12px 14px;border-radius:12px;border:1px solid rgba(242,178,15,.45);background:rgba(242,178,15,.08);color:#f2b20f;font:600 14px Barlow,system-ui,sans-serif;text-align:left;cursor:pointer}
+.rx-evpen{display:inline-grid;place-items:center;vertical-align:middle;width:30px;height:30px;margin:-6px 0 -4px 2px;padding:0;border:0;border-radius:50%;background:none;color:#FF5A1F;cursor:pointer;-webkit-tap-highlight-color:transparent}
   .rx-evpen svg{width:16px;height:16px}
   .rx-evpen:hover,.rx-evpen:focus-visible{background:rgba(255,90,31,.14)}
   @keyframes rxShake{0%,100%{translate:0}25%{translate:-5px 0}75%{translate:5px 0}}
@@ -1169,6 +1171,46 @@
       a.querySelector(".ev-name")?.appendChild(b);
     });
     pens(); const lst = $("#list"); if (lst) new MutationObserver(pens).observe(lst, { childList: true });
+
+    // ---------- clashes: two of your races on the same weekend (different championships) ----------
+    // You pick the one you're doing (the other is hidden from fans) or keep both (then it's no longer flagged).
+    const keepBoth = new Set((R.overrides || []).filter(o => o.keep_both).map(o => o.event_id));
+    const customIds = new Set((R.customEvents || []).map(e => e.id));
+    const races = (R.events || []).filter(e => e.uuid && !customIds.has(e.uuid));
+    const clashOf = ev => races.filter(o => o !== ev && o.series !== ev.series && o.s <= ev.e && ev.s <= o.e && !(keepBoth.has(o.uuid) && keepBoth.has(ev.uuid)));
+    const clashed = races.filter(ev => clashOf(ev).length);
+    const clashSheet = async ev => {
+      const group = [ev, ...clashOf(ev)].sort((a, b) => a.s.localeCompare(b.s));
+      let pick = null;
+      const lbl = x => (R.label && R.label[x.series]) || "";
+      const nm = x => typeof x.name === "object" ? (x.name.en || "") : (x.name || "");
+      const r = await sheet("Same weekend", `<div class="rx-help" style="margin:0">These races are on the same weekend. Which one are you doing? The other one is hidden from your page.</div>
+        <div class="rx-rds" role="radiogroup" aria-label="Which race are you doing?">${group.map(g => `<button type="button" class="rx-rd" role="radio" aria-checked="false" data-c="${g.uuid}"><i></i><span class="rx-rd-d">${fmtR(g.s, g.e)}</span><span class="rx-rd-t"><b>${esc(nm(g))}</b><small>${esc(lbl(g))}</small></span></button>`).join("")}
+          <button type="button" class="rx-rd" role="radio" aria-checked="false" data-c="both"><i></i><span class="rx-rd-d"></span><span class="rx-rd-t"><b>Keep both</b><small>Both stay on your page</small></span></button></div>`,
+        { ok: "Save", label: "Your season",
+          after() { $$("#rx-b [data-c]").forEach(b => b.onclick = () => { pick = b.dataset.c; $$("#rx-b [data-c]").forEach(x => x.setAttribute("aria-checked", x === b)); }); },
+          collect() { if (!pick) { alert("Choose the race you're doing, or Keep both."); return null; } return { pick }; } });
+      if (!r) return;
+      const rows = group.map(g => r.pick === "both" ? { profile_id: R.profile.id, event_id: g.uuid, hidden: false, keep_both: true }
+        : { profile_id: R.profile.id, event_id: g.uuid, hidden: g.uuid !== r.pick, keep_both: false });
+      save(() => api("event_overrides", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(rows) }), r.pick === "both" ? "Both kept" : "Saved");
+    };
+    const clashBadges = () => clashed.forEach(ev => {
+      const a = document.getElementById("race-" + ev.id); if (!a || a.querySelector(".rx-clash")) return;
+      const b = document.createElement("button"); b.className = "rx-clash rx-only"; b.type = "button"; b.textContent = "Clash";
+      b.setAttribute("aria-label", "Same weekend as another race: choose which one you're doing"); b.title = "Same weekend as another race";
+      b.onclick = e => { e.stopPropagation(); clashSheet(ev); };
+      a.querySelector(".ev-name")?.appendChild(b);
+    });
+    if (clashed.length) {
+      clashBadges(); if (lst) new MutationObserver(clashBadges).observe(lst, { childList: true, subtree: true });
+      // in Your season: how many weekends need a choice, one tap to the first
+      const pairs = new Set(); clashed.forEach(ev => clashOf(ev).forEach(o => pairs.add([ev.uuid, o.uuid].sort().join("|"))));
+      const n = document.createElement("button"); n.type = "button"; n.className = "rx-clashnote";
+      n.textContent = pairs.size === 1 ? "1 weekend has two of your races: choose which one you're doing" : `${pairs.size} weekends have two of your races: choose which one you're doing`;
+      n.onclick = () => clashSheet(clashed[0]);
+      strip.appendChild(n);
+    }
 
     // partners
     const sps = [...(R.sponsors || [])].sort((a, b) => (a.sort || 0) - (b.sort || 0));

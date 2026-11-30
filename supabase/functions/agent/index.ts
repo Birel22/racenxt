@@ -179,6 +179,8 @@ function cleanName(name: string, series: any) {
   let n = orig;
   const names = [series.name, series.short_name, String(series.name || "").replace(/^FIA\s+/i, "")].filter((x: string) => x && x.length > 1).sort((a: string, b: string) => b.length - a.length);
   for (const x of names) n = n.replace(new RegExp(`\\s*\\(?\\s*(?:by\\s+)?\\b${reEsc(x)}\\b(?:\\s+round\\s+\\d+)?\\s*\\)?\\s*[-–—:]?\\s*`, "ig"), " ");
+  // a sponsor tagged on the end goes ("Chevrolet Detroit Grand Prix presented by Lear" -> "Chevrolet Detroit Grand Prix")
+  n = n.replace(/\s*[-–—,]?\s*\b(?:presented|powered)\s+by\b.*$/i, " ");
   n = n.replace(/\(\s*round\s*\d+\s*\)/ig, " ").replace(/\b(19|20)\d{2}\b/g, " ").replace(/^\s*(?:R|Rd|Round)\s*\d+\s*[-–—:]\s*/i, "")
     .replace(/\(\s*\)/g, " ").replace(/^\s*[-–—:]\s*|\s*[-–—:]\s*$/g, "").replace(/\s{2,}/g, " ").trim();
   return n.length >= 3 ? n : orig;

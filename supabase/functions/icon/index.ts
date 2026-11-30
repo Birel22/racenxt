@@ -1,4 +1,4 @@
-// Racenxt: draws a discipline icon (Sportscars, Formula, Karting…) from a short description.
+// whatsthelink: draws a discipline icon (Sportscars, Formula, Karting…) from a short description.
 // POST { name, prompt } -> { svg, cost_usd }   Admins only. Claude Sonnet 5.5, about $0.01–0.03 per icon.
 // The SVG is cleaned to a small set of drawing elements before it is returned.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
@@ -13,7 +13,7 @@ const EXAMPLES = `<svg class="sp-ic" viewBox="-0.6 0.1 23.4 6.8" fill="none" str
 <svg class="sp-ic" viewBox="-0.6 0.1 23.6 7.3" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"><path stroke-width="0.95" d="M0.2 5.4 L2.6 5.4 M2.4 4.6 L6.4 4 L8.8 3.5 L10 2.9 L12.6 2.5 Q15.4 2.3 17.2 3.1 L19.8 4 L19.8 5.1"/><path stroke-width="0.95" d="M6.2 5.3 L16.4 5.3"/><path stroke-width="0.8" d="M9.7 3.1 Q10.8 1.7 12.4 2.5"/><path stroke-width="0.8" d="M19.9 1.2 L22.6 1.2 M22.3 1.2 L22.3 4.7 M20.8 1.2 L21.1 4"/><circle stroke-width="0.95" cx="4.4" cy="5" r="1.65"/><circle stroke-width="0.95" cx="18.1" cy="5" r="1.65"/></svg>
 <svg class="sp-ic" viewBox="-0.4 -0.2 14 8.2" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"><circle stroke-width="0.85" cx="2.5" cy="5.2" r="2"/><circle stroke-width="0.85" cx="11" cy="5.2" r="2"/><path stroke-width="0.85" d="M2.5 5.2 L4.3 1.4 M3.6 1.4 L5.2 1.4"/><path stroke-width="0.85" d="M4.6 2.3 Q6 1.4 7.6 1.8 L9.2 2.1 L11.6 1.3 M4.9 3.6 L8.6 3.3 L11 5.2 M6 5.2 L8.6 3.3"/></svg>`;
 
-const SYSTEM = `You draw small line icons for Racenxt, a motorsport calendar app. Every icon must match the style of these existing icons exactly:
+const SYSTEM = `You draw small line icons for whatsthelink, a motorsport calendar app. Every icon must match the style of these existing icons exactly:
 ${EXAMPLES}
 Style rules:
 - A side-view (profile) silhouette of the vehicle or object, facing right, drawn with thin strokes only: fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" on the <svg>, stroke-width between 0.7 and 1 in the same units.

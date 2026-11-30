@@ -1,4 +1,4 @@
-// Racenxt: shows who a social username belongs to, so users can confirm "this is me".
+// whatsthelink: shows who a social username belongs to, so users can confirm "this is me".
 // Platforms don't allow public account search, so we look up the exact username as it's typed.
 (function () {
   const C = window.RNX_CONFIG;

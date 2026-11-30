@@ -1,7 +1,7 @@
-// Racenxt fan page: loads an athlete's data from the database and maps it to the page's structures.
+// whatsthelink fan page: loads an athlete's data from the database and maps it to the page's structures.
 (function () {
   const C = window.RNX_CONFIG;
-  // The page owner (signed in on the Racenxt app in this browser) can preview an unpublished page
+  // The page owner (signed in on the whatsthelink app in this browser) can preview an unpublished page
   const sess = (() => { for (const k of ["rnx_sess", "rnx_user_sess", "rnx_admin_sess"]) { try { const s = JSON.parse(localStorage.getItem(k) || "null"); if (s && s.access_token && s.expires_at > Date.now() / 1000 + 30) return s; } catch (e) {} } return null; })();
   const H = { apikey: C.key, Authorization: "Bearer " + (sess ? sess.access_token : C.key) };
   // two addresses: /<slug> is always the fan page; /<slug>/edit is always the athlete's editor
@@ -17,7 +17,7 @@
   window.RNX_CARSPECS = carSpecs;
   const get = p => fetch(C.url + "/rest/v1/" + p, { headers: H }).then(r => { if (!r.ok) throw new Error(r.status + " " + p); return r.json(); });
 
-  // Page address: racenxt.com/<slug> (served by 404.html on static hosting) or ?a=<slug>
+  // Page address: louisdeletraz.app/<slug> (served by 404.html on static hosting) or ?a=<slug>
   function slugFromUrl() {
     const q = new URLSearchParams(location.search).get("a");
     if (q) return q.toLowerCase();
@@ -117,7 +117,7 @@
 
   window.rnxLoad = async function () {
     const slug = slugFromUrl();
-    if (!slug) { message("Race Hub", "Open an athlete's page, for example racenxt.com/louis"); return null; }
+    if (!slug) { message("Race Hub", "Open an athlete's page, for example louisdeletraz.app/louis"); return null; }
     let signed = !!sess;
     if (EDIT) {   // the editor: renew the sign-in first; not signed in → sign in, then straight back here
       const t = window.rnxToken ? await window.rnxToken().catch(() => null) : (sess && sess.access_token);
@@ -136,7 +136,7 @@
       if (!prof.published) {
         // only members get here (RLS): show a small preview banner
         const b = document.createElement("div"); b.id = "rnx-preview";
-        b.textContent = "Hidden by Racenxt · only you and your team can see this page";
+        b.textContent = "Hidden by whatsthelink · only you and your team can see this page";
         b.style.cssText = "position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:9999;background:#FF5A1F;color:#fff;font:600 13px Barlow,system-ui,sans-serif;padding:7px 14px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.4);white-space:nowrap";
         document.addEventListener("DOMContentLoaded", () => document.body.appendChild(b)); if (document.body) document.body.appendChild(b);
       }

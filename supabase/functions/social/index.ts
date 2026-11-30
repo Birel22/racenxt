@@ -1,4 +1,4 @@
-// Racenxt: "is this you?" check for social usernames typed at sign-up.
+// whatsthelink: "is this you?" check for social usernames typed at sign-up.
 // GET ?p=x|facebook|tiktok|youtube|instagram&u=<username>
 // Returns { found: true|false|null, name, image, url }. found=null means the platform doesn't let us check (Instagram).
 // Platforms don't offer public search, so we look up the exact username and show who it is.

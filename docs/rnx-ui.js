@@ -1,4 +1,4 @@
-// Racenxt shared UI pieces: photo framing (drag + zoom with live previews) and logo cropping (AI finds the logo, you adjust).
+// whatsthelink shared UI pieces: photo framing (drag + zoom with live previews) and logo cropping (AI finds the logo, you adjust).
 // Units & time format, from the time zone set on the visitor's phone:
 //  · 12-hour clock: US, English-speaking Canada, Australia, New Zealand, India, Pakistan, Bangladesh, Philippines, Egypt, Saudi Arabia
 //  · imperial units: US (plus Liberia, Myanmar); the UK: mph for speeds, metric for the rest

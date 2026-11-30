@@ -1,4 +1,4 @@
-// Racenxt: finds the logo in a picture (screenshot, photo, flyer) so the app can cut it out.
+// whatsthelink: finds the logo in a picture (screenshot, photo, flyer) so the app can cut it out.
 // POST { image: <base64 JPEG, max ~1024 px> }  ->  { found, box: [left, top, right, bottom] as fractions of the image }
 // POST { images: [<base64 JPEG>, …up to 8], name, short }  ->  { index (0-based, -1 = none), box, badge }
 //   picks the championship's own logo among candidates found on its website

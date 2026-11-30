@@ -1,4 +1,4 @@
-/* Racenxt sign-in: "Sign in" (email + password) and "Sign up" (first name, last name, email, phone (optional), password,
+/* whatsthelink sign-in: "Sign in" (email + password) and "Sign up" (first name, last name, email, phone (optional), password,
    confirmed by a code by email). A wrong password offers a sign-in code by email; an email with no account switches to Sign up.
    rnxAuth(container, { title, sub, mode: "signup"|"signin", onSession(session), offerPassword }) draws it into container.
    rnxSetPassword({ token, first }) opens "choose a password". Sessions are { access_token, refresh_token, expires_at }. */
@@ -76,7 +76,7 @@
     let mode = o.mode === "signin" || o.mode === "signup" ? o.mode : (localStorage.getItem("rnx_last_email") ? "signin" : "signup");
     // simple: no title, no tabs; sign in first, a clear way to create an account under it (and back)
     const swap = () => o.simple ? (mode === "signin"
-      ? `<div class="rxa-sw"><span>New to Racenxt?</span><button type="button" class="b" data-m="signup">Sign up</button></div>`
+      ? `<div class="rxa-sw"><span>New to whatsthelink?</span><button type="button" class="b" data-m="signup">Sign up</button></div>`
       : `<div class="rxa-sw"><span>Already have an account?</span><button type="button" class="b" data-m="signin">Sign in</button></div>`) : "";
     const tabs = () => o.simple || o.signinOnly ? "" : `<div class="tabs" role="tablist"><button type="button" role="tab" data-m="signup" aria-selected="${mode === "signup"}">Sign up</button><button type="button" role="tab" data-m="signin" aria-selected="${mode === "signin"}">Sign in</button></div>`;
     const bindTabs = () => el.querySelectorAll(".tabs button,.rxa-sw [data-m]").forEach(b => b.onclick = () => { if (b.dataset.m === mode) return; const v = el.querySelector("#rxa-e")?.value.trim(); if (v) email = v; mode = b.dataset.m; step1(); });
@@ -268,7 +268,7 @@
     return new Promise(resolve => {
       const ov = document.createElement("div"); ov.className = "rxa-ov";
       ov.innerHTML = `<div class="rxa-box" role="dialog" aria-modal="true" aria-labelledby="rxa-mt"><form class="rxa" id="rxa-mf" novalidate>
-        <h2 id="rxa-mt">${esc(title || "Two-step sign-in")}</h2><div class="sub">${esc(sub || "Open your authenticator app and type the 6-digit code for Racenxt.")}</div>
+        <h2 id="rxa-mt">${esc(title || "Two-step sign-in")}</h2><div class="sub">${esc(sub || "Open your authenticator app and type the 6-digit code for whatsthelink.")}</div>
         <label>Code from your app<input id="rxa-mc" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••"></label>
         <button class="b pri" id="rxa-mok">Continue</button><button type="button" class="b" id="rxa-mx">Cancel</button>
         <div class="msg" id="rxa-mm"></div></form></div>`;
@@ -297,7 +297,7 @@
     style();
     const u = await authGet("user", token);
     for (const f of totpOf(u).filter(f => f.status !== "verified")) await fetch(`${C.url}/auth/v1/factors/${f.id}`, { method: "DELETE", headers: { apikey: C.key, Authorization: `Bearer ${token}` } });
-    const r = await post("factors", { factor_type: "totp", friendly_name: "Racenxt " + new Date().toISOString().slice(0, 10), issuer: "Racenxt" }, token);
+    const r = await post("factors", { factor_type: "totp", friendly_name: "whatsthelink " + new Date().toISOString().slice(0, 10), issuer: "whatsthelink" }, token);
     if (!r.ok) { alert("Couldn't start the set-up. Try again in a minute."); return null; }
     const f = await r.json(), qr = f.totp?.qr_code || "", secret = f.totp?.secret || "", uri = f.totp?.uri || "";
     return new Promise(resolve => {

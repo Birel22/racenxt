@@ -1,4 +1,4 @@
-// Racenxt research agents. Six agents, each with one job:
+// whatsthelink research agents. Six agents, each with one job:
 //   calendar (dates and circuits, this year and next) · logo · schedule (one race at a time) · where to watch · checker (rereads the source, attaches proof) · cars (entry list + specs)
 // POST { action: "discover", series_id }  -> calendar agent, then logo, where to watch and the checker; files proposals
 // POST { action: "check_event", event_id } -> schedule agent (+ where to watch in race week) and the checker; files proposals
@@ -406,7 +406,7 @@ async function unchanged(filter: string, maxAgeDays: number) {
 }
 const SKIPPED = "Official pages unchanged since the last check: AI not needed.";
 
-const RULES = `You are the research agent of Racenxt, an app that shows athletes' race calendars to their fans.
+const RULES = `You are the research agent of whatsthelink, an app that shows athletes' race calendars to their fans.
 Rules:
 - Use OFFICIAL sources only: the championship's or its organiser's website, the circuit's official website, and official documents (timetables, supplementary regulations, entry lists, often PDFs; official timing providers count). Never take dates or times from news sites, fan sites, forums, Wikipedia or ticket resellers, unless the task explicitly allows reliable press as a fallback (then follow its conditions; Wikipedia, fan sites and forums never count).
 - Times: copy them exactly as the page shows them (format YYYY-MM-DD HH:MM, 24-hour) and do NOT convert them yourself. Instead, report which time zone the page uses in "times_zone": "local" if the page says local / track / circuit time, "UTC" if it says GMT or UTC, or the IANA zone / UTC offset it states. Many official sites show times in GMT or in the visitor's time zone when read by a program: look for labels such as "GMT", "UTC", "your time", "my time", "track time", "local time". IMPORTANT: only when the page really shows a switch such as "My time / Track time" or "Your time / Local time" are you reading the reader's time; as a program your time zone is UTC, so then write "UTC". Never assume a switch you can't see. If the page doesn't say which zone its times are in, write "unknown". Also copy, in "zone_label", the exact words on the page that tell the zone (e.g. "GMT", "Local time", "My time / Track time"), or null if there are none. Exception: an official timetable document of the event itself (e.g. the organiser's or circuit's timetable PDF) that shows no time zone is in local circuit time: write "local".
@@ -417,9 +417,9 @@ Rules:
 - Be economical: open each page at most once, go straight to the calendar / race pages, and stop as soon as you have the answer.
 - Finish with ONE fenced \`\`\`json code block that follows the requested schema, and nothing after it.`;
 
-// extra rules written by the Racenxt team on the Agent page, added to every task
+// extra rules written by the whatsthelink team on the Agent page, added to every task
 let GUIDANCE = "";
-const SYS = () => RULES + (GUIDANCE.trim() ? `\nExtra rules from the Racenxt team (they take priority):\n${GUIDANCE.trim()}` : "");
+const SYS = () => RULES + (GUIDANCE.trim() ? `\nExtra rules from the whatsthelink team (they take priority):\n${GUIDANCE.trim()}` : "");
 async function loadGuidance() { try { const [g] = await db(`app_settings?key=eq.agent_guidance&select=value`); GUIDANCE = String(g?.value?.text || ""); } catch (_) { /* keep the last */ } }
 
 // ---------- the instructions for each task (also shown on the admin Agent page) ----------
@@ -436,7 +436,7 @@ function discoverPrompt(series: any, src: any, year: number) {
 Sport category: ${series.sport}
 Known official website: ${series.website_url || "unknown"}
 ${(series.classes || []).length ? `Known classes: ${series.classes.join(", ")}\n` : ""}Today: ${new Date().toISOString().slice(0, 10)}
-${src?.agent_instructions ? `Instructions from the Racenxt team:\n${src.agent_instructions}\n` : ""}
+${src?.agent_instructions ? `Instructions from the whatsthelink team:\n${src.agent_instructions}\n` : ""}
 Task: the race calendar, nothing else.
 1. Find the official website of this championship. It may be published by its organiser together with other championships (e.g. a "Cup Series" running several classes): then use the organiser's calendar and keep only this championship's rounds.
 2. Read the official calendar for ${year} and ${year + 1} (only seasons officially published). Give every round that is still to come (today is ${new Date().toISOString().slice(0, 10)}); skip rounds already raced, we only show what's coming. When this year's season is over, next season's calendar is what matters: look hard for it. Next season's calendar is often announced in a news article on the official site before the calendar page changes: search for "${series.short_name || series.name} ${year + 1} calendar" too.
@@ -464,7 +464,7 @@ ${(src?.urls || []).length ? `Official pages we know: ${(src.urls || []).map((u:
 Dates: ${ev.start_date} to ${ev.end_date}
 Circuit: ${[v.name, v.city, v.country].filter(Boolean).join(", ")} (local time zone ${v.timezone || "unknown"})
 Today: ${new Date().toISOString().slice(0, 10)}
-${src?.agent_instructions ? `Instructions from the Racenxt team:\n${src.agent_instructions}\n` : ""}${ev._anchor ? `The official timetable approved for this race is here: ${ev._anchor}. Read it first, and the race's official page in case a newer version of the timetable is linked there. Don't use news articles for this race. Search the web only if that document is gone.\n` : src?.tt_url ? `Last time, this championship's timetable was found here: ${src.tt_url} (look at the same place for this race first).\n` : ""}${fmtText(series.weekend_format) ? `A full race weekend of this championship usually has ${fmtText(series.weekend_format)} (it can vary, e.g. sprint weekends or double headers).\n` : ""}${classLine(series)}
+${src?.agent_instructions ? `Instructions from the whatsthelink team:\n${src.agent_instructions}\n` : ""}${ev._anchor ? `The official timetable approved for this race is here: ${ev._anchor}. Read it first, and the race's official page in case a newer version of the timetable is linked there. Don't use news articles for this race. Search the web only if that document is gone.\n` : src?.tt_url ? `Last time, this championship's timetable was found here: ${src.tt_url} (look at the same place for this race first).\n` : ""}${fmtText(series.weekend_format) ? `A full race weekend of this championship usually has ${fmtText(series.weekend_format)} (it can vary, e.g. sprint weekends or double headers).\n` : ""}${classLine(series)}
 Task:
 1. Find the official timetable (schedule) of this race weekend. Search strategy:
    a. Open the race's page on the championship website (and its documents / downloads section).
@@ -1029,7 +1029,7 @@ function classFormatPrompt(series: any, year: number, src: any = null) {
 Sport category: ${series.sport}
 Official website: ${series.website_url || "unknown"}
 ${(series.classes || []).length ? `Classes we have so far: ${series.classes.join(", ")}\n` : ""}Today: ${new Date().toISOString().slice(0, 10)}
-${src?.agent_instructions ? `Instructions from the Racenxt team (they take priority):\n${src.agent_instructions}\n` : ""}Task: understand how this championship's classes (categories) work. Past events are the best evidence: the next timetable may not be out yet.
+${src?.agent_instructions ? `Instructions from the whatsthelink team (they take priority):\n${src.agent_instructions}\n` : ""}Task: understand how this championship's classes (categories) work. Past events are the best evidence: the next timetable may not be out yet.
 Official sources only: the championship's or organiser's website, official documents (PDF results, timetables, entry lists, supplementary regulations), or the official timing provider.
 1. The classes: open the official RESULTS (race classification) of the most recent race of this championship already raced (${year} or ${year - 1}). Results list every car with its class / category / cup column (e.g. "Pro", "Gold", "Silver", "Bronze", "Pro-Am", "LMP2"): collect every value of that column. If the championship has different kinds of events (e.g. GT World Challenge Sprint and Endurance rounds), read the results of one event of each kind, because some categories only race in one kind (e.g. the Gold Cup only in Endurance). The latest entry list helps too.
 2. List the classes (categories) of this championship, with the short names the championship uses (e.g. KZ2, OK, OKJ, MINI; or Hypercar, LMP2, LMP3, LMGT3; or Pro, Gold, Silver, Bronze).

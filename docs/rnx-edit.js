@@ -1,4 +1,4 @@
-// Racenxt: edit mode on the Race Hub page itself. Fans see the exact same page; the owner (signed in) gets
+// whatsthelink: edit mode on the Race Hub page itself. Fans see the exact same page; the owner (signed in) gets
 // small edit controls on top of it. Every change is saved to the database and the page reloads with it.
 (function () {
   const C = window.RNX_CONFIG;
@@ -876,7 +876,7 @@
     // already in the library under the same name (e.g. "Oreca-07" = "ORECA 07"): use it
     const ck = t => (t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "").replace(/lmgt3/g, "gt3");
     const lib = VEH.find(v => v.status === "approved" && ck(v.name) === ck(r.name));
-    if (lib && confirm(`${lib.name} is already in the Racenxt library, with its specs. Use it?`)) return lib;
+    if (lib && confirm(`${lib.name} is already in the whatsthelink library, with its specs. Use it?`)) return lib;
     try { const [v] = await ins("vehicles", { ...r, status: "pending", created_by_profile: R.profile.id }); VEH.push(v); return v; }
     catch (e) { alert("Couldn't add the car: " + e.message); return null; }
   }
@@ -1395,7 +1395,7 @@
       top.querySelectorAll("[data-m]").forEach(b => b.onclick = () => preview(b.dataset.m === "fan"));
       if (!photo) { const ph = document.createElement("button"); ph.type = "button"; ph.className = "rx-photo-ph rx-only"; ph.innerHTML = `${CAM}<span>Add your photo</span>`; ph.onclick = editProfile; ph.style.cssText = "position:absolute;inset:0;border-radius:inherit;padding-bottom:18%"; hero.prepend(ph); }
       const eb = document.createElement("button"); eb.type = "button"; eb.className = "rx-edit-b rx-only"; eb.innerHTML = PEN; eb.setAttribute("aria-label", "Edit profile"); eb.title = "Edit profile"; eb.onclick = editProfile;
-      // on the "Powered by Racenxt" line, at its right end; editors also see when the page is still hidden
+      // on the "Powered by whatsthelink" line, at its right end; editors also see when the page is still hidden
       const ht = hero.querySelector(".hero-text"), pw = hero.querySelector(".hero-pow");
       if (!p.published) { const hs = `<span class="rx-status rx-only" title="Only you can see this page for now"><i></i>Hidden</span>`; if (pw) pw.insertAdjacentHTML("beforeend", hs); else hero.querySelector("h1")?.insertAdjacentHTML("afterend", `<div class="rx-pow rx-only">${hs}</div>`); }
       eb.classList.add("rx-corner"); hero.appendChild(eb);

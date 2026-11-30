@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0c0f">
-<title>Racenxt · Your Race Hub</title>
+<title>whatsthelink · Your Race Hub</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
-<script src="config.js?v=20261201-005404"></script>
-<script src="rnx-social.js?v=20261201-005404"></script>
-<script src="rnx-auth.js?v=20261201-005404"></script>
-<script src="rnx-ui.js?v=20261201-005404"></script>
+<script src="config.js?v=20261201-005827"></script>
+<script src="rnx-social.js?v=20261201-005827"></script>
+<script src="rnx-auth.js?v=20261201-005827"></script>
+<script src="rnx-ui.js?v=20261201-005827"></script>
 <style>
   :root{--bg:#0b0c0f;--panel:#15161b;--panel2:#1b1c22;--field:#0d0e11;--line:#2a2c33;--line2:#3b3e47;--text:#f4f4f2;--dim:#a9abb2;--mute:#7d808a;--acc:#FF5A1F;--good:#5fcf6e;--warn:#f2b20f;--bad:#e8352f}
   *{box-sizing:border-box}
@@ -425,7 +425,7 @@ async function onboarding(another){
   // new pages can be closed for now (admin setting); the database refuses them anyway
   let open = true; try { open = await rpc("new_pages_open"); } catch(e){}
   if (open === false) {
-    shell(`<div class="card" style="max-width:520px;margin:40px auto;text-align:center;padding:28px"><h2 style="margin:0 0 8px">New pages are closed for now</h2><p class="dim" style="margin:0 0 18px">Racenxt is in private testing. You'll be able to create your page soon.</p>${ST.members?.length ? `<button class="btn pri" id="ob-back">Back to my page</button>` : `<button class="btn" id="ob-out">Sign out</button>`}</div>`);
+    shell(`<div class="card" style="max-width:520px;margin:40px auto;text-align:center;padding:28px"><h2 style="margin:0 0 8px">New pages are closed for now</h2><p class="dim" style="margin:0 0 18px">whatsthelink is in private testing. You'll be able to create your page soon.</p>${ST.members?.length ? `<button class="btn pri" id="ob-back">Back to my page</button>` : `<button class="btn" id="ob-out">Sign out</button>`}</div>`);
     if ($("#ob-back")) $("#ob-back").onclick = () => location.reload();
     if ($("#ob-out")) $("#ob-out").onclick = () => { S.set(null); localStorage.removeItem(CUR); location.reload(); };
     return;

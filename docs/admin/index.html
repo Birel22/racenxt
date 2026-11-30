@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>Racenxt Admin</title>
+<title>whatsthelink Admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
-<script src="../config.js?v=20261201-005404"></script>
-<script src="../rnx-auth.js?v=20261201-005404"></script>
-<script src="../rnx-ui.js?v=20261201-005404"></script>
+<script src="../config.js?v=20261201-005827"></script>
+<script src="../rnx-auth.js?v=20261201-005827"></script>
+<script src="../rnx-ui.js?v=20261201-005827"></script>
 <style>
   :root{--bg:#0b0c0f;--side:#101115;--panel:#15161b;--panel2:#1b1c22;--line:#26282e;--line2:#33363d;--text:#f4f4f2;--dim:#a9abb2;--mute:#7d808a;--acc:#FF5A1F;--good:#5fcf6e;--warn:#f2b20f;--bad:#e8352f;--side-w:232px}
   *{box-sizing:border-box}
@@ -1093,7 +1093,7 @@ function sameGuard(find, what, open){
     Object.assign(st, find());
     const box = $("#dup-box"), ok = $("#dr-ok"); if (!box) return;
     const items = l => l.map(x => `<a href="${open(x)}">${esc(x.name)}${x.city ? ` <span class="dim">· ${esc(x.city)}</span>` : ""} – Open</a>`).join("");
-    if (st.strong.length){ box.hidden = false; box.className = "dup bad"; box.innerHTML = `<b>Already in Racenxt</b>${items(st.strong)}<span>One ${what}, one entry: open it instead of adding it again.</span>`; }
+    if (st.strong.length){ box.hidden = false; box.className = "dup bad"; box.innerHTML = `<b>Already in whatsthelink</b>${items(st.strong)}<span>One ${what}, one entry: open it instead of adding it again.</span>`; }
     else if (st.similar.length){ box.hidden = false; box.className = "dup warn"; box.innerHTML = `<b>Is it one of these?</b>${items(st.similar)}<label class="sw"><input type="checkbox" id="dup-ok"> It's a different ${what}</label>`; $("#dup-ok").onchange = () => { if (ok) ok.disabled = !$("#dup-ok").checked; }; }
     else { box.hidden = true; box.innerHTML = ""; }
     if (ok) ok.disabled = !!st.strong.length || (!!st.similar.length && !$("#dup-ok")?.checked);
@@ -1144,7 +1144,7 @@ function sameSeriesGuard(selfId){
     if (!box) return;
     if (st.strong.length){
       box.hidden = false; box.className = "dup bad";
-      box.innerHTML = `<b>Already in Racenxt</b>${st.strong.map(s => `<a href="#/championships/${esc(s.slug)}">${label(s)} – Open</a>`).join("")}<span>One championship, one entry: open it instead of adding it again.</span>`;
+      box.innerHTML = `<b>Already in whatsthelink</b>${st.strong.map(s => `<a href="#/championships/${esc(s.slug)}">${label(s)} – Open</a>`).join("")}<span>One championship, one entry: open it instead of adding it again.</span>`;
     } else if (st.similar.length){
       box.hidden = false; box.className = "dup warn";
       box.innerHTML = `<b>Is it one of these?</b>${st.similar.map(s => `<a href="#/championships/${esc(s.slug)}">${label(s)} – Open</a>`).join("")}<label class="sw"><input type="checkbox" id="dup-ok"> It's a different championship</label>`;
@@ -1156,7 +1156,7 @@ function sameSeriesGuard(selfId){
   return { html, after(){ ["#f_name", "#f_short_name"].forEach(q => { const el = $(q); if (el) el.addEventListener("input", draw); }); draw(); },
     validate(){ draw(); if (st.strong.length || (st.similar.length && !$("#dup-ok")?.checked)){ $("#dup-box")?.scrollIntoView({ block:"nearest" }); return false; } return true; } };
 }
-const dupMsg = e => /already in (Racenxt|the library)|series_same/i.test(e.message || "") ? e.message.replace(/^.*?(This (championship|circuit|car) is already)/, "$1") + ". Open it instead of adding it again." : e.message;
+const dupMsg = e => /already in (Racenxt|whatsthelink|the library)|series_same/i.test(e.message || "") ? e.message.replace(/^.*?(This (championship|circuit|car) is already)/, "$1") + ". Open it instead of adding it again." : e.message;
 
 async function addSeries(req){
   const sp = sportPicker(""), dg = sameSeriesGuard(null);
@@ -1808,7 +1808,7 @@ async function users(){
 async function editProfile(p){
   const r = await drawer(p ? `Edit ${p.display_name}` : "Add page", [
     { row:[{ k:"display_name", l:"Full name", req:true }, { k:"first_name", l:"First name", help:"Shown as “<Name> Race Hub”" }] },
-    { row:[{ k:"slug", l:"Page address", req:true, ph:"louis", help:"racenxt.com/…" }, { k:"sport", l:"Sport", def:"motorsport" }] },
+    { row:[{ k:"slug", l:"Page address", req:true, ph:"louis", help:"louisdeletraz.app/…" }, { k:"sport", l:"Sport", def:"motorsport" }] },
     { k:"hero_url", l:"Main photo (image link)", type:"url" },
     { row:[{ k:"photo_url", l:"Profile photo (image link)", type:"url" }, { k:"logo_url", l:"Personal logo (image link)", type:"url" }] },
     { html:`<h3 style="margin:8px 0 0">Social links</h3>` },
@@ -2030,7 +2030,7 @@ async function start(){
   let isAdmin = !!(stt && stt.admin);
   if (!isAdmin && new URLSearchParams(location.search).get("stay") === null){ location.replace("../app.html"); return; }
   if (!isAdmin){
-    $("#app").innerHTML = `<div class="login"><div class="brand wtl" style="font-size:34px" role="img" aria-label="whatsthelink">whats<i>[</i>the<i>]</i>link</div><div class="card" style="margin-top:20px;text-align:left"><b>Signed in as ${esc(ME.email)}</b><p class="dim">This account isn't an admin yet. Share this ID with the Racenxt team to get access:</p><pre>${esc(ME.id)}</pre><button class="btn" id="lo" style="margin-top:10px">Sign out</button></div></div>`;
+    $("#app").innerHTML = `<div class="login"><div class="brand wtl" style="font-size:34px" role="img" aria-label="whatsthelink">whats<i>[</i>the<i>]</i>link</div><div class="card" style="margin-top:20px;text-align:left"><b>Signed in as ${esc(ME.email)}</b><p class="dim">This account isn't an admin yet. Share this ID with the whatsthelink team to get access:</p><pre>${esc(ME.id)}</pre><button class="btn" id="lo" style="margin-top:10px">Sign out</button></div></div>`;
     $("#lo").onclick = () => { S.set(null); location.reload(); };
     return;
   }

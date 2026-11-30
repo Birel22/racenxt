@@ -591,12 +591,35 @@
         <div style="display:grid;gap:10px;font-size:15.5px;color:#d5d6d9">${["Calendars and timetables updated automatically, all season", "Where to watch and live timing for every race", "Your car, team and partners, one link to share with fans"].map(t => `<div style="display:flex;gap:10px;align-items:flex-start">${TICK}<span>${t}</span></div>`).join("")}</div>
         <div style="padding:14px 16px;border-radius:14px;background:#17191e;border:1px solid #2a2d34"><div style="font:700 26px 'Barlow Condensed',sans-serif;color:#f2f2ef">9.90 USD <span style="font:500 15px Barlow,sans-serif;color:#9a9ca3">a month · 12 months</span></div><div style="color:#9a9ca3;font-size:13.5px;margin-top:4px">Pay on Stripe's secure page. Invoices are emailed to you.</div></div>
       </div>
-      <div class="rxe-f"><button type="button" id="rx-gate-out">Log out</button><button type="button" class="pri" id="rx-gate-go">Subscribe</button></div></div>`;
+      <div class="rxe-f"><button type="button" id="rx-gate-later">Give me a minute</button><button type="button" class="pri" id="rx-gate-go">Subscribe</button></div>
+      <button type="button" class="rx-gate-out" id="rx-gate-out">Log out</button></div>`;
     document.body.appendChild(ov); requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add("on")));
     ov.querySelector("#rx-gate-out").onclick = () => { S.set(null); localStorage.removeItem("rnx_profile"); location.reload(); };
+    // explore first: the page is theirs to try for a minute, with a reminder bar; then the screen comes back
+    ov.querySelector("#rx-gate-later").onclick = () => {
+      ov.classList.remove("on"); setTimeout(() => ov.remove(), 300);
+      gateBar(true);
+      clearTimeout(window.__rxGateT); window.__rxGateT = setTimeout(() => { if (!document.querySelector(".rxe.on")) billingGate(); else window.__rxGateT = setTimeout(billingGate, 15000); }, 60000);
+    };
     ov.querySelector("#rx-gate-go").onclick = async e => { e.target.disabled = true; e.target.textContent = "Opening…"; if (!(await billingCall({ action: "checkout" }))) { e.target.disabled = false; e.target.textContent = "Subscribe"; } };
     ov.querySelector("#rx-gate-go").focus();
     return false;
+  }
+  // the reminder bar while they explore before subscribing
+  function gateBar(on) {
+    document.getElementById("rx-gatebar")?.remove();
+    if (!on) return;
+    if (!document.getElementById("rx-gatebar-css")) { const st = document.createElement("style"); st.id = "rx-gatebar-css"; st.textContent = `
+      #rx-gatebar{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;z-index:950;display:flex;align-items:center;gap:14px;padding:8px 8px 8px 16px;border-radius:999px;background:rgba(20,21,26,.82);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);border:1px solid rgba(255,255,255,.09);box-shadow:0 12px 40px rgba(0,0,0,.45);font:500 14px Barlow,system-ui,sans-serif;color:#d9dadd;white-space:nowrap;transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .35s}
+      #rx-gatebar.on{transform:translate(-50%,0);opacity:1}
+      #rx-gatebar i{width:8px;height:8px;border-radius:50%;background:#FF5A1F;box-shadow:0 0 0 4px rgba(255,90,31,.18);flex:none}
+      #rx-gatebar button{height:36px;padding:0 16px;border:0;border-radius:999px;background:#FF5A1F;color:#fff;font:700 14px Barlow,system-ui,sans-serif;cursor:pointer}
+      @media (prefers-reduced-motion:reduce){#rx-gatebar{transition:opacity .15s}}
+      .rx-gate-out{display:block;margin:0 auto calc(10px + env(safe-area-inset-bottom));padding:6px 12px;border:0;background:none;color:#7d808a;font:500 13px Barlow,system-ui,sans-serif;cursor:pointer}`; document.head.appendChild(st); }
+    const bar = document.createElement("div"); bar.id = "rx-gatebar"; bar.setAttribute("role", "status");
+    bar.innerHTML = `<i></i><span>Your page isn’t live for fans yet</span><button type="button">Subscribe</button>`;
+    bar.querySelector("button").onclick = () => { clearTimeout(window.__rxGateT); billingCall({ action: "checkout" }); };
+    document.body.appendChild(bar); requestAnimationFrame(() => requestAnimationFrame(() => bar.classList.add("on")));
   }
   // back from Stripe
   try { const q = new URLSearchParams(location.search).get("billing"); if (q) { history.replaceState(null, "", location.pathname + location.hash); setTimeout(() => { busy(true); busy(false, q === "done" ? "Thanks! Your subscription is set up." : "No payment made."); }, 900); } } catch (e) {}

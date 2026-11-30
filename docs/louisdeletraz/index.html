@@ -509,8 +509,8 @@
 .ev.ev2 .lk-btn:hover,.ev.ev2 .lk-btn:focus-visible{color:var(--text);border-color:#4a4d56}
 .month h2 .yr{color:var(--muted,#8e919b);font-weight:500}
 
-/* phone: a card with Schedule + Car + Links keeps just the flag (the place is on the line above) */
-@media (max-width:440px){.ev.ev2 .ev-actions:has(.lk-btn):has(.car-btn) .country{font-size:0;gap:0}.ev.ev2 .ev-actions:has(.lk-btn):has(.car-btn) .country .flag{font-size:17px}}
+/* race cards: just the flag (the place is on the line above) */
+.ev.ev2 .country{gap:0;margin-right:2px}.ev.ev2 .country .flag{font-size:18px}
 
 /* search an event */
 .ff-l{display:flex;align-items:center;gap:8px;min-width:0;flex:0 1 auto}
@@ -530,11 +530,11 @@
 .ff-none{text-align:center;color:var(--muted);padding:40px 16px;font-size:15px}
 @media (prefers-reduced-motion:reduce){.ff-search{animation:none}}
 </style>
-<script src="config.js?v=20261130-184638"></script>
-<script src="rnx-social.js?v=20261130-184638"></script>
-<script src="rnx-ui.js?v=20261130-184638"></script>
-<script src="rnx-edit.js?v=20261130-184638"></script>
-<script src="rnx-data.js?v=20261130-184638"></script>
+<script src="config.js?v=20261130-185713"></script>
+<script src="rnx-social.js?v=20261130-185713"></script>
+<script src="rnx-ui.js?v=20261130-185713"></script>
+<script src="rnx-edit.js?v=20261130-185713"></script>
+<script src="rnx-data.js?v=20261130-185713"></script>
 </head>
 <body>
 <div class="wrap">
@@ -691,7 +691,7 @@ function monthHtml(k, evs, multiY){
             <div class="ev-main">
               <div class="ev-head"><h3 class="ev-name">${esc(L(ev.name))}</h3><span class="ev-meta">${ev.dur ? `<span class="ev-dur" title="${T("raceLength")}">${CLOCK}${esc(ev.dur)}</span>` : ""}${ev===nextEv?`<span class="ev-next">${T("next")}</span>`:''}</span></div>
               <a class="where" href="${mapUrl(ev)}" target="_blank" rel="noopener" title="${T("maps")}"><svg class="pin" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>${esc(L(ev.where))}</a>
-              <div class="ev-actions"><span class="country"><span class="flag" aria-hidden="true">${ev.flag}</span>${esc(L(ev.country))}</span><button class="tt-btn${TIMETABLES[ev.id]?' has':''}" data-i="${EVENTS.indexOf(ev)}" aria-label="${T("schedule")} – ${esc(L(ev.name))}">${TTICON}<span>${T("schedule")}</span></button>${CARS[CAR_OF[ev.carKey || ev.series]] ? `<button class="car-btn" data-series="${ev.carKey || ev.series}" aria-label="${T("carSpecs")} – ${esc(CARS[CAR_OF[ev.carKey || ev.series]].name)}" title="${T("carSpecs")}">${carIc(ev.carKey || ev.series)}<span class="car-lbl">${T("carShort")}</span></button>` : ""}${linkBtn(ev)}</div>
+              <div class="ev-actions"><span class="country" title="${esc(L(ev.country))}"><span class="flag" role="img" aria-label="${esc(L(ev.country))}">${ev.flag}</span></span><button class="tt-btn${TIMETABLES[ev.id]?' has':''}" data-i="${EVENTS.indexOf(ev)}" aria-label="${T("schedule")} – ${esc(L(ev.name))}">${TTICON}<span>${T("schedule")}</span></button>${CARS[CAR_OF[ev.carKey || ev.series]] ? `<button class="car-btn" data-series="${ev.carKey || ev.series}" aria-label="${T("carSpecs")} – ${esc(CARS[CAR_OF[ev.carKey || ev.series]].name)}" title="${T("carSpecs")}">${carIc(ev.carKey || ev.series)}<span class="car-lbl">${T("carShort")}</span></button>` : ""}${linkBtn(ev)}</div>
               ${ev.note?`<div class="note">${esc(L(ev.note))}</div>`:''}
             </div>
           </article>`; }).join("")}

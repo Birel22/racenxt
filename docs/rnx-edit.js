@@ -134,9 +134,11 @@
   .rx-edit-b{position:relative;z-index:6;margin-left:auto;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px 0 10px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(10,11,14,.5);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#f4f4f2;font:600 13px Barlow,system-ui,sans-serif;letter-spacing:.01em;text-transform:none;cursor:pointer;white-space:nowrap;flex:none;transition:background .15s,border-color .15s}
   .rx-edit-b svg{width:14px;height:14px;color:#FF5A1F}
   .rx-edit-b:hover{background:rgba(10,11,14,.75);border-color:rgba(255,255,255,.3)}
-  /* Edit profile: under the Edit / Fan view switch (where fans have the language choice) */
-  .rx-edit-b.rx-corner{position:absolute;right:18px;top:66px;margin:0;z-index:4}
-  @media (max-width:620px){.rx-edit-b.rx-corner{right:12px;top:58px}}
+  /* Edit profile: a small round orange pencil in the photo's bottom-right corner (also in the account menu) */
+  .rx-edit-b.rx-corner{position:absolute;right:16px;bottom:16px;top:auto;margin:0;z-index:4;width:42px;height:42px;padding:0;justify-content:center;border-radius:50%;border:1px solid rgba(255,90,31,.55);background:rgba(255,90,31,.16);box-shadow:0 6px 18px rgba(0,0,0,.35)}
+  .rx-edit-b.rx-corner svg{width:18px;height:18px;color:#FF7A45}
+  .rx-edit-b.rx-corner:hover{background:rgba(255,90,31,.28);border-color:#FF5A1F}
+  @media (max-width:620px){.rx-edit-b.rx-corner{right:12px;bottom:12px;width:40px;height:40px}}
   .rx-edit-b.rx-alone{margin:0 0 10px}
   .rx-mlang{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 10px}
   .rx-mlang span{display:flex;align-items:center;gap:12px;color:#f4f4f2}
@@ -1355,7 +1357,7 @@
       hero.appendChild(top);
       top.querySelectorAll("[data-m]").forEach(b => b.onclick = () => preview(b.dataset.m === "fan"));
       if (!photo) { const ph = document.createElement("button"); ph.type = "button"; ph.className = "rx-photo-ph rx-only"; ph.innerHTML = `${CAM}<span>Add your photo</span>`; ph.onclick = editProfile; ph.style.cssText = "position:absolute;inset:0;border-radius:inherit;padding-bottom:18%"; hero.prepend(ph); }
-      const eb = document.createElement("button"); eb.type = "button"; eb.className = "rx-edit-b rx-only"; eb.innerHTML = `${PEN} Edit profile`; eb.onclick = editProfile;
+      const eb = document.createElement("button"); eb.type = "button"; eb.className = "rx-edit-b rx-only"; eb.innerHTML = PEN; eb.setAttribute("aria-label", "Edit profile"); eb.title = "Edit profile"; eb.onclick = editProfile;
       // on the "Powered by Racenxt" line, at its right end; editors also see when the page is still hidden
       const ht = hero.querySelector(".hero-text"), pw = hero.querySelector(".hero-pow");
       if (!p.published) { const hs = `<span class="rx-status rx-only" title="Only you can see this page for now"><i></i>Hidden</span>`; if (pw) pw.insertAdjacentHTML("beforeend", hs); else hero.querySelector("h1")?.insertAdjacentHTML("afterend", `<div class="rx-pow rx-only">${hs}</div>`); }

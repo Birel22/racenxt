@@ -561,10 +561,12 @@ async function obChamps(){
     box.hidden = false; $("#o-all").hidden = true; bind();
   };
   const toggle = async id => {
-    const ser = ST.series.find(x => x.id === id);
+    const ser = ST.series.find(x => x.id === id); let added = false;
     if (OB.picked.has(id)) { const r = await champSetup(ser, OB.det[id] || {}); if (r) OB.det[id] = r; }
-    else { const r = await champSetup(ser, {}); if (!r) return; OB.picked.add(id); OB.det[id] = r; }
+    else { const r = await champSetup(ser, {}); if (!r) return; OB.picked.add(id); OB.det[id] = r; added = true; }
     $("#o-q").value = ""; drawSug(); drawAll(); $("#o-next").innerHTML = nextLabel();
+    // a championship just added: back to the top, on the search, ready for the next one
+    if (added) window.scrollTo({ top: 0, behavior: "smooth" });
   };
   function bind(){
     $$("[data-s]").forEach(b => b.onclick = () => toggle(b.dataset.s));
@@ -574,7 +576,7 @@ async function obChamps(){
     $$("[data-req]").forEach(b => b.onclick = askFor);
   }
   // not in the list: request it (filed when the page is created)
-  const askFor = async () => { const r = await rnxRequestChamp($("#o-q")?.value.trim() || ""); if (!r) return; OB.requests.push(r); $("#o-q").value = ""; drawSug(); drawAll(); $("#o-next").innerHTML = nextLabel(); };
+  const askFor = async () => { const r = await rnxRequestChamp($("#o-q")?.value.trim() || ""); if (!r) return; OB.requests.push(r); $("#o-q").value = ""; drawSug(); drawAll(); $("#o-next").innerHTML = nextLabel(); window.scrollTo({ top: 0, behavior: "smooth" }); };
   if ($("#o-req")) $("#o-req").onclick = askFor;
   $("#o-q").oninput = drawSug;
   $("#o-q").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("#o-sug [data-s]")?.click(); } };

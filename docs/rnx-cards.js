@@ -6,7 +6,11 @@
 // Rules: the athlete's logo sits high at the top, partner logos always sit at the bottom, everything else goes
 // where the athlete's face isn't (AI). Panels are frosted glass made from the photo itself, so they blend in.
 (function () {
-  const W = 1080, H = 1920, HEAD = 222, BOTTOM = 1592;
+  const W = 1080, H = 1920, HEAD = 186, BAND_BOTTOM = 1668, SB = 118;
+  // bottom, from the bottom up: partner logos (if any) → the place for Instagram's link sticker → the card's content
+  const hasBand = o => want(o).sponsors && (o.logos || []).some(l => l && l.naturalWidth);
+  const linkY = o => hasBand(o) ? BAND_BOTTOM - SB - 150 : BAND_BOTTOM - 112;   // the line just above the sticker
+  const contentBottom = o => linkY(o) - 52;
   const TXT = "#ffffff", SOFT = "rgba(255,255,255,.78)", MUT = "rgba(255,255,255,.58)", OR = "#FF5A1F", BG = "#0b0c0f";
   const FH = '"Barlow Condensed", "Roboto Condensed", "Arial Narrow", sans-serif';
   const FB = 'Barlow, Inter, system-ui, sans-serif';
@@ -129,12 +133,11 @@
   }
 
   // ---------- shared pieces ----------
-  const SB = 120;   // partner band height
   const want = o => ({ logo: !o.show || o.show.logo !== false, sponsors: !o.show || o.show.sponsors !== false, sched: (o.show && o.show.sched) || "all" });
   function partnerBand(ctx, o) {   // always at the bottom, just above "tap the link"
     const ls = (o.logos || []).filter(l => l && l.naturalWidth).slice(0, 5);
     if (!want(o).sponsors || !ls.length) return 0;
-    const x = 50, w = W - 100, y = BOTTOM - SB;
+    const x = 50, w = W - 100, y = BAND_BOTTOM - SB;
     glass(ctx, x, y, w, SB, 26);
     const cell = (w - 40) / ls.length, cy = y + SB / 2;
     ls.forEach((l, i) => { const ar = l.naturalWidth / l.naturalHeight; drawLogo(ctx, l, x + 20 + cell * i + cell / 2, cy, Math.min(cell - 50, 230), ar < 1.6 ? 60 : ar > 4 ? 42 : 52, "center", .96); });
@@ -150,16 +153,17 @@
     txt(ctx, label, px + 22 + (live ? 26 : 0), HEAD + 9, hf(700, 26), "#fff", "left", 3);
   }
   function cta(ctx, s, o) {
-    const y = BOTTOM + 54, w = width(ctx, s, hf(600, 27), 3.5);
-    txt(ctx, s, W / 2 - 14, y, hf(600, 27), "rgba(255,255,255,.9)", "center", 3.5);
+    s = "ALL THE RACE INFO";   // one general line: the athlete's link sticker goes right under it
+    const y = linkY(o), w = width(ctx, s, hf(600, 27), 4);
+    txt(ctx, s, W / 2 - 14, y, hf(600, 27), "rgba(255,255,255,.9)", "center", 4);
     const ax = W / 2 + w / 2 + 4, ay = y - 10;
     ctx.strokeStyle = OR; ctx.lineWidth = 3.5; ctx.lineCap = "round"; ctx.lineJoin = "round";
     ctx.beginPath(); ctx.moveTo(ax - 8, ay - 5); ctx.lineTo(ax, ay + 3); ctx.lineTo(ax + 8, ay - 5); ctx.stroke();
     the(ctx, W - 72, y - 9, 24, .55);
-    if (o.ghost) {
-      ctx.save(); ctx.setLineDash([12, 10]); ctx.lineWidth = 2.5; ctx.strokeStyle = "rgba(255,255,255,.35)";
-      rr(ctx, W / 2 - 240, y + 28, 480, 72, 18); ctx.stroke(); ctx.restore();
-      txt(ctx, "Your link sticker goes here", W / 2, y + 73, bf(600, 24), "rgba(255,255,255,.55)", "center");
+    if (o.ghost) {   // only in the app's preview: where the link sticker goes
+      ctx.save(); ctx.setLineDash([12, 10]); ctx.lineWidth = 2.5; ctx.strokeStyle = "rgba(255,255,255,.4)";
+      rr(ctx, W / 2 - 230, y + 24, 460, 70, 18); ctx.stroke(); ctx.restore();
+      txt(ctx, "Paste your link sticker here", W / 2, y + 68, bf(600, 24), "rgba(255,255,255,.6)", "center");
     }
   }
   // championship logo (or name), race name, place + dates, drawn downwards from `top`; returns its height
@@ -181,14 +185,14 @@
     if (mode === "bottom") { ctx.fillStyle = grad(ctx, edge - 420, edge + 260, 0, .62); ctx.fillRect(0, edge - 420, W, H - edge + 420); }
     else { ctx.fillStyle = grad(ctx, 0, edge + 360, .58, 0); ctx.fillRect(0, 0, W, edge + 360); }
     // the partner band and the link line always sit on a soft shade at the bottom
-    ctx.fillStyle = grad(ctx, BOTTOM - 420, H, 0, .5); ctx.fillRect(0, BOTTOM - 420, W, H - BOTTOM + 420);
+    ctx.fillStyle = grad(ctx, BAND_BOTTOM - 640, H, 0, .5); ctx.fillRect(0, BAND_BOTTOM - 640, W, H - BAND_BOTTOM + 640);
   }
   // lay out: compute heights, choose top/bottom, draw photo + shade, snapshot for the glass, then the text
   function frame(ctx, d, o, label, live, blockH, gapToBand) {
-    const band = want(o).sponsors && (o.logos || []).some(l => l && l.naturalWidth) ? SB + 18 : 0;
-    const mode = place(o, blockH, BOTTOM - band);
+    const cb = contentBottom(o);
+    const mode = place(o, blockH, cb);
     photo(ctx, o.photo, o.focal, o.frame);
-    const top = mode === "bottom" ? BOTTOM - band - blockH : HEAD + 90;
+    const top = mode === "bottom" ? cb - blockH : HEAD + 90;
     shade(ctx, mode, mode === "bottom" ? top : top + blockH);
     snapshot(ctx);
     header(ctx, d, o, label, live);
@@ -231,8 +235,7 @@
     const HH = 64, HD = 16;
     const need = (list, rh) => HH + list.length * rh + days(list).length * HD + 14;
     const th = titleBlock(ctx, d, o, 0, 100, true);
-    const band = want(o).sponsors && (o.logos || []).some(l => l && l.naturalWidth) ? SB + 18 : 0;
-    const room = BOTTOM - band - (HEAD + 90) - th - 30 - 260;   // leave some photo visible
+    const room = contentBottom(o) - (HEAD + 90) - th - 30 - 260;   // leave some photo visible
     let rh = 66;
     if (need(ss, rh) > room) rh = 58;
     if (need(ss, rh) > room && sched === "all") ss = ss.filter(s => isRace(s) || isQuali(s));

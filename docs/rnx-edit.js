@@ -1356,9 +1356,10 @@
   }
 
   // ---------- bottom menu bar (My page · Share · Account), editor only ----------
+  // thin line icons; the selected one gets a slightly heavier line (home fills, like Instagram)
   const TAB_ICONS = {
-    page: on => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="${on ? "currentColor" : "none"}" stroke="currentColor" stroke-width="${on ? 0 : 1.9}" stroke-linejoin="round"><path d="M3.6 10.4 12 3.7l8.4 6.7V19a1.6 1.6 0 0 1-1.6 1.6H15v-5.2a1.2 1.2 0 0 0-1.2-1.2h-3.6a1.2 1.2 0 0 0-1.2 1.2v5.2H5.2A1.6 1.6 0 0 1 3.6 19z"/></svg>`,
-    share: on => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="${on ? 2.5 : 1.9}" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14.6V3.9M8.1 7.6 12 3.7l3.9 3.9"/><path d="M8.6 10.6H7.4a2.2 2.2 0 0 0-2.2 2.2v5.4a2.4 2.4 0 0 0 2.4 2.4h8.8a2.4 2.4 0 0 0 2.4-2.4v-5.4a2.2 2.2 0 0 0-2.2-2.2h-1.2"/></svg>`
+    page: on => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="${on ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M4.25 10.2 12 4l7.75 6.2V19a1.25 1.25 0 0 1-1.25 1.25H14.5v-5.5h-5v5.5H5.5A1.25 1.25 0 0 1 4.25 19z"/></svg>`,
+    share: on => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="${on ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M20.6 3.4 3.9 10.1a.5.5 0 0 0 0 .93l6.6 2.47 2.47 6.6a.5.5 0 0 0 .93 0z"/>${on ? "" : '<path d="M20.6 3.4 10.5 13.5"/>'}</svg>`
   };
   const TAB_CSS = `
   .rx-tabs{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));z-index:940;display:flex;gap:2px;padding:6px;border-radius:999px;
@@ -1473,10 +1474,10 @@
   .rx-tabs{padding:4px;gap:2px;background:rgba(30,31,36,.38);-webkit-backdrop-filter:blur(22px) saturate(1.9);backdrop-filter:blur(22px) saturate(1.9);border:1px solid rgba(255,255,255,.13);box-shadow:0 8px 28px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.08)}
   .rx-tabs .rx-ind{top:4px;left:4px;width:62px;height:44px;background:rgba(255,255,255,.17)}
   .rx-tab{width:62px;height:44px}
-  .rx-tab svg{width:24px;height:24px}
+  .rx-tab svg{width:23px;height:23px}
   .rx-tav{width:25px;height:25px;box-shadow:0 0 0 1.2px rgba(255,255,255,.4)}
   .rx-tab[aria-selected="true"] .rx-tav{box-shadow:0 0 0 1.5px rgba(15,16,20,.9),0 0 0 3px #fff}
-  .rx-tdot{top:8px;right:15px;width:7px;height:7px;box-shadow:none}
+  .rx-tdot{top:7px;right:11px;width:7px;height:7px;box-shadow:none}
   body.rx-edit:not(.rx-view){padding-bottom:calc(84px + env(safe-area-inset-bottom))}
   .wt-pane{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 
@@ -1499,10 +1500,11 @@
   .wt-adj-b svg{width:15px;height:15px}
   .wt-slide.on .wt-adj-b{opacity:1;pointer-events:auto}
   .wt-slide::after{bottom:54px}
-  .wt-sh-acts{gap:8px;margin:14px 0 8px}
-  .wt-sh-acts button{height:46px;border-radius:14px;font:500 15px Barlow,system-ui,sans-serif;gap:8px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04)}
-  .wt-sh-acts button svg{width:17px;height:17px}
-  .wt-sh-acts .wt-sh-go{flex:1;background:#FF5A1F;border-color:#FF5A1F;box-shadow:none;font-weight:600}
+  .wt-sh-acts{display:flex;justify-content:center;gap:8px;margin:14px 0 8px}
+  .wt-sh-acts button,.wt-sh-acts .wt-sh-copy,.wt-sh-acts .wt-sh-go{flex:none;height:38px;padding:0 16px;border-radius:999px;font:500 14px Barlow,system-ui,sans-serif;gap:7px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);box-shadow:none}
+  .wt-sh-acts button svg{width:15px;height:15px}
+  .wt-sh-acts .wt-sh-go{background:#FF5A1F;border-color:#FF5A1F;color:#fff}
+  .wt-sh-acts .wt-sh-copy.done{border-color:#3b8a54;color:#7fe0a0}
   .wt-sh-tip{font-size:13px;color:#73767f}
   .wt-car{--cw:max(180px,min(60vw,290px,calc((100vh - 400px) * .5625)))}
   @supports (height:100dvh){.wt-car{--cw:max(180px,min(60vw,290px,calc((100dvh - 400px) * .5625)))}}

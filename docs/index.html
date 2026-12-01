@@ -81,6 +81,13 @@
   .tap.press{transform:scale(.78);background:rgba(255,255,255,.42)}
   .tap::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid rgba(255,255,255,.6);opacity:0}
   .tap.ripple::after{animation:rip .5s ease-out}
+  .call{position:absolute;left:0;top:0;z-index:6;display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border-radius:999px;background:var(--acc);color:#fff;font:600 14px/1.1 Barlow,system-ui,sans-serif;white-space:nowrap;box-shadow:0 10px 24px -8px rgba(255,90,31,.6);opacity:0;transform:translateY(6px) scale(.96);transition:opacity .28s ease,transform .28s ease;pointer-events:none}
+  .call.on{opacity:1;transform:none}
+  .call svg{flex:none}
+  .call::before{content:"";position:absolute;left:var(--ax,50%);width:10px;height:10px;margin-left:-5px;background:var(--acc);transform:rotate(45deg);border-radius:2px}
+  .call.below::before{top:-4px} .call.above::before{bottom:-4px}
+  .ring{position:absolute;z-index:6;border-radius:10px;box-shadow:0 0 0 2.5px var(--acc),0 0 0 7px rgba(255,90,31,.22);opacity:0;transition:opacity .25s;pointer-events:none}
+  .ring.on{opacity:1}
   @keyframes rip{from{opacity:.9;transform:scale(1)}to{opacity:0;transform:scale(2.1)}}
   @media (prefers-reduced-motion:reduce){.dot,.vp .cover i{animation:none}}
 
@@ -210,6 +217,7 @@
               <div class="island"></div>
               <iframe id="demo" title="A live Race Hub" tabindex="-1" aria-hidden="true"></iframe>
               <div class="tap" id="tap"></div>
+              <div class="call" id="call"></div><div class="ring" id="ring"></div>
               <div class="cover" id="cover"><i></i></div>
               <div class="home"></div>
             </div>
@@ -377,6 +385,24 @@
       return true;
     };
     const lift = async () => { tap.classList.remove("on"); await wait(250); };
+    // a short orange label pointing at a part of the page
+    const call = document.getElementById("call"), ring = document.getElementById("ring");
+    const ICO = { zone: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>', bell: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>' };
+    const label = async (el, icon, text, ms, withRing) => {
+      if (!shown(el)) return;
+      const r = el.getBoundingClientRect();
+      call.innerHTML = ICO[icon] + text; call.className = "call";
+      const cw = call.offsetWidth, ch = call.offsetHeight, cx = r.left + r.width / 2;
+      const left = Math.max(12, Math.min(393 - 12 - cw, cx - cw / 2));
+      const below = 54 + r.bottom + 12 + ch < 852 - 30;
+      call.style.left = left + "px"; call.style.top = (below ? 54 + r.bottom + 12 : 54 + r.top - 12 - ch) + "px";
+      call.style.setProperty("--ax", Math.max(16, Math.min(cw - 16, cx - left)) + "px");
+      call.classList.add(below ? "below" : "above");
+      if (withRing) { ring.style.left = (r.left - 3) + "px"; ring.style.top = (54 + r.top - 3) + "px"; ring.style.width = (r.width + 6) + "px"; ring.style.height = (r.height + 6) + "px"; ring.classList.add("on"); }
+      requestAnimationFrame(() => call.classList.add("on"));
+      await wait(ms);
+      call.classList.remove("on"); ring.classList.remove("on"); await wait(300);
+    };
     const sheetBody = () => q("#tt-body");
     (async () => {
       await wait(2000);
@@ -392,9 +418,17 @@
         await glide(null, Math.max(0, top - 430), 1000); await wait(450);
         // 2. the weekend schedule
         if (await press(q(".cd-btns .cd-tt"))) {
-          await lift(); await wait(1100);
-          const b = sheetBody(); if (b && b.scrollHeight - b.clientHeight > 60) { await glide(b, Math.min(260, b.scrollHeight - b.clientHeight), 1300); await wait(600); await glide(b, 0, 800); }
-          await wait(450); await press(q("#tt-close")); await lift(); await wait(650);
+          await lift(); await wait(900);
+          // converted times: switch the time zone, the times change
+          let saved = null; try { saved = w.localStorage.getItem("ttMode2"); } catch (e) {}
+          const other = q('#tt .tt-mode button[aria-pressed="false"]'), was = q('#tt .tt-mode button[aria-pressed="true"]')?.dataset.mode;
+          if (await press(other)) { await lift(); await label(q("#tt .tt-mode"), "zone", "Times converted to any time zone", 1700); }
+          // add to calendars, with alerts (pointed at, never tapped: a tap would start a download)
+          await label(q("#tt .cal-ico"), "bell", "Add to calendars with alerts", 1700, true);
+          await wait(200); await press(q("#tt-close")); await lift();
+          // the visitor's own time zone choice stays as it was
+          try { const back = was && q(`#tt .tt-mode button[data-mode="${was}"]`); if (back) back.click(); saved === null ? w.localStorage.removeItem("ttMode2") : w.localStorage.setItem("ttMode2", saved); } catch (e) {}
+          await wait(600);
         }
         await visible();
         // 3. where to watch

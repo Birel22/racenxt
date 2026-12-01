@@ -102,6 +102,28 @@
   @keyframes slide{to{transform:translateX(-50%)}}
   @media (prefers-reduced-motion:reduce){.rail{animation:none;flex-wrap:wrap;width:auto;padding:0 22px}}
 
+  /* ready-to-post stories */
+  .stories{display:grid;gap:34px;align-items:center;margin-top:30px;padding:30px 22px;border-radius:var(--r);border:1px solid var(--line);background:radial-gradient(90% 80% at 80% 30%,rgba(255,90,31,.14),transparent 65%),var(--panel)}
+  .stories h3{margin:0;font:700 26px/1.12 'Space Grotesk',system-ui,sans-serif;letter-spacing:-.025em}
+  .stories p{margin:10px 0 0;color:var(--dim)}
+  .kinds{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+  .kinds span{padding:7px 12px;border-radius:999px;border:1px solid #33353d;font:600 14px Barlow,sans-serif;color:#d6d7db}
+  .fanout{position:relative;height:330px;max-width:330px;width:100%;margin:0 auto}
+  .story{position:absolute;top:10px;width:150px;aspect-ratio:9/16;border-radius:18px;padding:14px 12px;overflow:hidden;color:#fff;box-shadow:0 24px 50px -18px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.08) inset;background:linear-gradient(170deg,#262830,#0f1014 60%);display:flex;flex-direction:column;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+  .story::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,90,31,.0) 40%,rgba(255,90,31,.18));pointer-events:none}
+  .story .k{font:700 11px 'Barlow Condensed',sans-serif;letter-spacing:.24em;text-transform:uppercase;color:var(--acc)}
+  .story .t{margin-top:6px;font:700 19px/1.02 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.01em}
+  .story .ln{margin-top:auto;display:grid;gap:7px;position:relative;z-index:1}
+  .story .ln div{display:flex;justify-content:space-between;gap:6px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.07);font:600 11px Barlow,sans-serif;color:#e6e6e8}
+  .story .ln b{color:#fff}
+  .story .by{margin-top:10px;font:700 9px 'Space Grotesk',sans-serif;letter-spacing:-.02em;color:#9a9ca3;position:relative;z-index:1}
+  .story .by i{font-style:normal;color:var(--acc)}
+  .s1{left:0;transform:rotate(-9deg) translateY(16px)}
+  .s2{left:50%;margin-left:-75px;z-index:2;transform:translateY(-6px)}
+  .s3{right:0;transform:rotate(9deg) translateY(16px)}
+  .stories:hover .s1{transform:rotate(-12deg) translate(-8px,14px)} .stories:hover .s3{transform:rotate(12deg) translate(8px,14px)}
+  @media (prefers-reduced-motion:reduce){.story{transition:none}}
+
   /* steps */
   .steps{display:grid;gap:12px;margin-top:30px;counter-reset:s}
   .step{display:flex;gap:16px;align-items:flex-start;padding:18px 20px;border-radius:18px;border:1px solid var(--line);background:var(--panel)}
@@ -141,6 +163,7 @@
     .steps{grid-template-columns:repeat(3,1fr)}
     .step{flex-direction:column}
     .fans{grid-template-columns:repeat(3,1fr)}
+    .stories{grid-template-columns:1fr 1fr;padding:44px}
     .final{padding:70px 40px}
   }
 </style>
@@ -185,7 +208,7 @@
             </div>
             <div class="gloss"></div>
           </div>
-          <a class="live" href="louisdeletraz/" target="_blank" rel="noopener"><span class="dot"></span>Live page · <b>Louis Delétraz</b></a>
+          <a class="live" href="louisdeletraz/?lang=en" target="_blank" rel="noopener"><span class="dot"></span>Live page · <b>Louis Delétraz</b></a>
         </div>
       </div>
     </div>
@@ -207,7 +230,7 @@
         </div>
         <div class="card rv">
           <div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
-          <h3>Session schedules</h3>
+          <h3>Weekend schedules</h3>
           <p>Practice, qualifying and races, shown in each fan's own time zone, one tap to add to their calendar.</p>
           <span class="tick">✓ Automatic</span>
         </div>
@@ -224,10 +247,23 @@
         <span class="grow"></span><span class="chip" style="margin:0">Soon</span>
       </div>
 
+      <div class="stories rv">
+        <div>
+          <h3>Ready-to-post Stories.</h3>
+          <p>Your session times turned into Instagram Stories, made for you: race week, this weekend and race day. Share in one tap, add your link sticker, done.</p>
+          <div class="kinds"><span>Race week</span><span>This weekend</span><span>Race day</span></div>
+        </div>
+        <div class="fanout" aria-hidden="true">
+          <div class="story s1"><span class="k">Race week</span><span class="t">Next race<br>this week</span><div class="ln"><div><span>Fri</span><b>Practice</b></div><div><span>Sun</span><b>Race</b></div></div><span class="by">whats<i>[</i>the<i>]</i>link</span></div>
+          <div class="story s2"><span class="k">This weekend</span><span class="t">All your<br>sessions</span><div class="ln"><div><span>Practice 1</span><b>Fri 10:10</b></div><div><span>Qualifying</span><b>Sat 14:30</b></div><div><span>Race</span><b>Sun 11:00</b></div></div><span class="by">whats<i>[</i>the<i>]</i>link</span></div>
+          <div class="story s3"><span class="k">Race day</span><span class="t">Lights out<br>today</span><div class="ln"><div><span>Race</span><b>11:00</b></div><div><span>Watch</span><b>Live</b></div></div><span class="by">whats<i>[</i>the<i>]</i>link</span></div>
+        </div>
+      </div>
+
       <div class="any rv">
         <div class="any-h">
           <h3>Any championship.</h3>
-          <p>Not in the list yet? Request it and we add it within 24 hours.</p>
+          <p>Not in the list? Create your profile and request it. We add it within 24 hours.</p>
         </div>
         <div class="rail" id="rail"></div>
       </div>
@@ -317,7 +353,7 @@
     })();
   });
   // load it once the phone is about to be seen
-  const load = () => { if (!demo.src) demo.src = BASE + "louisdeletraz/"; };
+  const load = () => { if (!demo.src) demo.src = BASE + "louisdeletraz/?lang=en"; };
   "IntersectionObserver" in window ? new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { load(); o.disconnect(); } }, { rootMargin: "200px" }).observe(device) : load();
 
   // already signed in: go straight to your page

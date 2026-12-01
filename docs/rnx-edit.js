@@ -1621,8 +1621,8 @@
       return { name: p.display_name, series: seriesName(e.series), event: nmOf(e.name), venue: (e.where || "").split(" · ")[0], country: nmOf(e.country), start: e.s, end: e.e, today: TODAY,
         sessions: t ? t.sessions.map(s => ({ date: s.date, time: HM(s.time), utc: s.utc, label: nmOf(s.label), type: s.type })) : [] };
     };
-    let logos = [];
-    const opts = ghost => ({ photo: S2.photo, focal: focal(), frame: frame(), tz2: saved.tz2 ? { zone: saved.tz2, city: (TZS.find(z => z[1] === saved.tz2) || [""])[0] } : null, logos, ghost });
+    let logos = [], athLogo = null, serLogo = null;
+    const opts = ghost => ({ photo: S2.photo, logo: athLogo, seriesLogo: serLogo, focal: focal(), frame: frame(), tz2: saved.tz2 ? { zone: saved.tz2, city: (TZS.find(z => z[1] === saved.tz2) || [""])[0] } : null, logos, ghost });
 
     // draw: the active card first (and its image for sharing), the two others right after
     let raf = 0;
@@ -1643,6 +1643,10 @@
       $("#wt-sh-pt").textContent = saved.photos[evKey()] ? "Your photo" : "Profile photo";
       $("#wt-sh-reset").hidden = !saved.photos[evKey()];
       $("#wt-sh-z").value = frame().z || 1;
+    }
+    async function refreshBrand() {
+      athLogo = p.logo_url ? await loadImg(p.logo_url) : null;
+      const sl = (R.logo || {})[S2.ev.series]; serLogo = sl ? await loadImg(sl) : null;
     }
     async function refreshLogos() {
       const ids = (saved.sp || []).filter(id => sps.some(x => x.id === id));
@@ -1701,7 +1705,7 @@
     $("#wt-sh-z").oninput = e => { frame().z = +e.target.value; render(true); };
     $("#wt-sh-z").onchange = () => { keep(); render(); };
 
-    $("#wt-sh-ev").onchange = async e => { S2.ev = upcoming.find(x => (x.uuid || x.id) === e.target.value) || upcoming[0]; await refreshPhoto(); setKind(suggest(), "instant"); render(); };
+    $("#wt-sh-ev").onchange = async e => { S2.ev = upcoming.find(x => (x.uuid || x.id) === e.target.value) || upcoming[0]; await Promise.all([refreshPhoto(), refreshBrand()]); setKind(suggest(), "instant"); render(); };
     $("#wt-sh-tz").value = saved.tz2 || "";
     $("#wt-sh-tz").onchange = e => { saved.tz2 = e.target.value; keep(); render(); };
     el.querySelectorAll("[data-sp]").forEach(b => b.onclick = async () => {
@@ -1742,7 +1746,7 @@
       if (!ready) ready = (async () => {
         if (!window.rnxCards) await new Promise((ok, no) => { const sc = document.createElement("script"); const me = document.querySelector('script[src*="rnx-edit.js"]'); sc.src = me ? me.src.replace("rnx-edit.js", "rnx-cards.js") : (window.RNX_BASE || "/") + "rnx-cards.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
         await rnxCards.fontsReady();
-        await Promise.all([refreshPhoto(), refreshLogos()]);
+        await Promise.all([refreshPhoto(), refreshLogos(), refreshBrand()]);
         setKind(suggest(), "instant"); render();
       })().catch(e => { console.warn(e); ready = null; });
       else if (S2.kind) setTimeout(() => setKind(S2.kind, "instant"), 30);

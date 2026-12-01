@@ -48,11 +48,16 @@
   .note{margin-top:14px;font-size:14px;color:var(--mute)}
 
   /* every series: a short line under the buttons */
-  .series{margin-top:20px;max-width:520px;padding-left:14px;border-left:2px solid var(--acc)}
-  .s-req{margin:0;font-size:16px;line-height:1.5;color:#d6d7db}
-  .s-req b{color:var(--ink);font-weight:700}
-  .s-req sup{color:var(--acc);font-weight:700}
-  .s-fine{margin:6px 0 0;font-size:13px;line-height:1.45;color:var(--mute)}
+  .series{margin-top:22px;max-width:520px}
+  .s-card{display:flex;align-items:stretch;border-radius:18px;padding:16px 18px;background:linear-gradient(180deg,#16171c,#111216) padding-box,linear-gradient(135deg,rgba(255,90,31,.55),rgba(255,255,255,.08) 45%,rgba(255,90,31,.25)) border-box;border:1px solid transparent}
+  .s-stat{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+  .s-stat b{font:700 clamp(22px,6vw,28px)/1 'Space Grotesk',system-ui,sans-serif;letter-spacing:-.035em;color:var(--ink);white-space:nowrap}
+  .s-stat b.o{color:var(--acc)}
+  .s-stat b sup{font-size:.5em;vertical-align:top;margin-left:1px}
+  .s-stat span{font-size:13.5px;line-height:1.35;color:var(--dim)}
+  .s-sep{width:1px;margin:2px 16px;background:linear-gradient(180deg,transparent,#34363e,transparent);flex:none}
+  .s-stat:last-child{flex:0 0 auto;max-width:42%}
+  .s-fine{margin:8px 0 0 4px;font-size:12.5px;color:var(--mute)}
   .band{padding:56px 0 0}
   .band .feat{margin:0 auto;max-width:640px}
   .band .legend{justify-content:center}
@@ -219,8 +224,12 @@
         </div>
         <p class="note">No upkeep. Takes about 3 minutes.</p>
         <div class="series">
-          <p class="s-req"><b>Every series.</b> Don't see yours? Request it when you sign up and we add it within 24 hours.<sup>*</sup></p>
-          <p class="s-fine">*We're fast, not magicians: it needs an official calendar online. Nothing to pay until it's live.</p>
+          <div class="s-card">
+            <div class="s-stat"><b>Every series</b><span>Don't see yours? Request it when you sign up.</span></div>
+            <div class="s-sep" aria-hidden="true"></div>
+            <div class="s-stat"><b class="o">24h<sup>*</sup></b><span>and it's live on your page.</span></div>
+          </div>
+          <p class="s-fine">*We refund you if we can't.</p>
         </div>
       </div>
       <div class="phone-col">

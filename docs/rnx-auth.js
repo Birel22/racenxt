@@ -73,6 +73,7 @@
     const show = (sel, txt, cls) => { const m = el.querySelector(sel); m.className = "msg" + (cls ? " " + cls : ""); m.innerHTML = txt; };
 
     // "signup" for new people (no remembered email), "signin" for people who've been here
+    let pendingPw = null;
     let mode = o.mode === "signin" || o.mode === "signup" ? o.mode : (localStorage.getItem("rnx_last_email") ? "signin" : "signup");
     // simple: no title, no tabs; sign in first, a clear way to create an account under it (and back)
     const swap = () => o.simple ? (mode === "signin"
@@ -111,6 +112,7 @@
         if (p.value.length < 8) { show("#rxa-m", "Choose a password of at least 8 characters.", "bad"); p.focus(); return; }
         const b = el.querySelector("#rxa-in"); b.disabled = true; b.textContent = "Creating your account…";
         const data = { has_password: true, first_name: fn.value.trim(), last_name: ln.value.trim(), ...(phone ? { phone } : {}) };
+        pendingPw = p.value;   // kept in memory only, to sign in by itself once the email is confirmed
         const r = await post(`signup?redirect_to=${encodeURIComponent(location.origin + location.pathname)}`, { email, password: p.value, data });
         b.disabled = false; b.textContent = "Sign up";
         if (!r.ok) {
@@ -178,14 +180,32 @@
       step2(again);
     }
 
+    // After signing up: if the email gets confirmed some other way (the link opened in another browser, or a work
+    // email's security scanner opening the link before the person sees it, which uses up the code), sign in with the
+    // password they just chose instead of leaving them stuck on "code doesn't work".
+    async function tryPassword() {
+      if (!pendingPw) return null;
+      const r = await post("token?grant_type=password", { email, password: pendingPw });
+      if (!r.ok) return null;
+      pendingPw = null; return sess(await r.json());
+    }
     function step2(again, kind) {
       const signup = kind === "signup";
+      if (signup && pendingPw) {
+        const form0 = () => el.querySelector("#rxa-f2");
+        let tries = 0; clearInterval(step2.poll);
+        step2.poll = setInterval(async () => {
+          if (!form0() || ++tries > 60) return clearInterval(step2.poll);   // 15 minutes at most
+          const s0 = await tryPassword(); if (!s0) return;
+          clearInterval(step2.poll); const s = await second(s0); s ? o.onSession(s) : step1("Sign-in cancelled.");
+        }, 15000);
+      }
       el.innerHTML = `<form class="rxa" id="rxa-f2" novalidate>
         <h2>${signup ? "Confirm your email" : "Check your email"}</h2>
         <div class="sub">We sent a ${signup ? "confirmation" : ""} code to <b style="color:#f4f4f2">${esc(email)}</b>. It can take a minute; check spam too.</div>
         <label>Sign-in code<input id="rxa-c" class="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="10" placeholder="••••••"></label>
         <button class="b pri" id="rxa-ok">${signup ? "Confirm" : "Sign in"}</button>
-        <div class="msg${again ? " ok" : ""}" id="rxa-m">${again ? "New code sent." : "You can also tap the link in the email."}</div>
+        <div class="msg${again ? " ok" : ""}" id="rxa-m">${again ? "New code sent." : signup ? "Or tap the link in the email: this page continues by itself." : "You can also tap the link in the email."}</div>
         <div class="row"><button type="button" class="lnk" id="rxa-back">← Other email</button><button type="button" class="lnk" id="rxa-again">Send a new code</button></div>
       </form>`;
       const c = el.querySelector("#rxa-c");
@@ -195,7 +215,9 @@
         let r = await post("verify", { type: signup ? "signup" : "email", email, token: t });
         if (!r.ok) r = await post("verify", { type: signup ? "email" : "signup", email, token: t });
         b.disabled = false; b.textContent = signup ? "Confirm" : "Sign in";
+        if (!r.ok && signup) { const s0 = await tryPassword(); if (s0) { clearInterval(step2.poll); const s = await second(s0); return s ? o.onSession(s) : step1("Sign-in cancelled."); } }
         if (!r.ok) { show("#rxa-m", "That code doesn't work. Check it, or send a new one (each new code replaces the last).", "bad"); c.select(); return; }
+        clearInterval(step2.poll);
         const j = await r.json(); let s = await second(sess(j)); if (!s) return step1("Sign-in cancelled.");
         const hasPw = !!(j.user && j.user.user_metadata && j.user.user_metadata.has_password);
         const skipK = "rnx_pw_skip_" + email, skipped = +localStorage.getItem(skipK) || 0;

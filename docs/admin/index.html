@@ -1288,6 +1288,26 @@ function rvSource(p){
   return `<div class="rv-src">${ev.url ? `<span class="rv-lbl">Source</span><a href="${esc(ev.url)}" target="_blank" rel="noopener" title="${esc(ev.url)}">${esc(host.length > 64 ? host.slice(0, 62) + "…" : host)} ↗</a>${kind}` : ""}
     ${ev.excerpt ? `<details><summary>What the page says</summary><blockquote>${esc(ev.excerpt)}</blockquote></details>` : ""}</div>${checkBox(ev.check)}`;
 }
+// round numbers of a new season must follow on (1, 2, 3…): a gap or a repeat is flagged on the review card
+function roundsAlert(pl){
+  const evs = pl.events || [pl]; if (!evs.some(e => e.round)) return "";
+  const years = [...new Set(evs.map(e => e.year || (e.start_date || "").slice(0,4)))];
+  const out = [];
+  for (const y of years){
+    const seen = new Map(), add = (n, what) => { if (!(n > 0)) return; (seen.get(n) || seen.set(n, []).get(n)).push(what); };
+    for (const e of evs.filter(e => String(e.year || (e.start_date || "").slice(0,4)) === String(y))) for (let n = +e.round; n <= +(e.round_to || e.round); n++) add(n, e.name);
+    const known = (pl.known_rounds || []).find(k => String(k.year) === String(y))?.rounds || [];
+    for (const n of known) add(n, "already in the calendar");
+    const tbc = (pl.tbc || []).filter(t => !t.year || String(t.year) === String(y));
+    if (!seen.size) continue;
+    const max = Math.max(...seen.keys()), missing = [], dup = [];
+    for (let n = 1; n <= max; n++) if (!seen.has(n)) missing.push(n);
+    for (const [n, w] of seen) if (w.length > 1) dup.push(`round ${n} (${w.join(", ")})`);
+    if (missing.length) out.push(`${y}: round${missing.length > 1 ? "s" : ""} ${missing.join(", ")} missing — the numbers go ${[...seen.keys()].sort((a,b)=>a-b).join(", ")}.` + missing.map(n => { const t = tbc.find(t => +t.round === n); return t ? ` Round ${n} is ${[t.name || t.circuit, t.when].filter(Boolean).join(", ")}, not dated yet: it isn't added.` : ""; }).join(""));
+    if (dup.length) out.push(`${y}: same number twice: ${dup.join("; ")}.`);
+  }
+  return out.length ? `<div class="dup warn" style="margin-bottom:10px"><b>Check the round numbers</b>${out.map(t => `<span>${esc(t)}</span>`).join("")}</div>` : "";
+}
 const rvDiff = (now, prop) => `<div class="rv-diff"><div class="rv-col"><div class="rv-ch">Now</div><div class="now">${now}</div></div><div class="rv-col prop"><div class="rv-ch">Proposed</div><div class="pv">${prop}</div></div></div>`;
 // Rejecting: two separate, optional answers. The reason stays with this proposal (never proposed again);
 // only a rule is added to the championship's instructions, read by the agent on every check.
@@ -1396,7 +1416,7 @@ async function review(slug){
       const title = `${esc(ser[p.series_id]?.name || "")}${p.events?.name ? ` · ${esc(p.events.name)}` : ""}`;
       const sub = `${p.events?.start_date ? esc(dLong(p.events.start_date)) + " · " : ""}${rvWho(p)}`;
       const body = p.kind === "logo" ? `<div id="lgrv-${p.id}-box"></div>`
-        : p.kind === "new_season" || p.kind === "new_event" ? `<div class="rv-ch">${nEv} race${nEv > 1 ? "s" : ""} to add</div>${seasonList(pl.events ? pl : { events:[pl] })}<div class="now" hidden></div>`
+        : p.kind === "new_season" || p.kind === "new_event" ? `${roundsAlert(pl)}<div class="rv-ch">${nEv} race${nEv > 1 ? "s" : ""} to add</div>${seasonList(pl.events ? pl : { events:[pl] })}<div class="now" hidden></div>`
         : p.kind === "classes" ? classesView(pl) + `<div class="now" hidden></div>`
         : p.kind === "cars" ? carsView(p) + `<div class="now" hidden></div>`
         : p.kind === "class_format" ? classFormatView(p) + `<div class="now" hidden></div>`

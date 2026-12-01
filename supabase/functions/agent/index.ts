@@ -436,7 +436,7 @@ function discoverPrompt(series: any, src: any, year: number) {
 Sport category: ${series.sport}
 Known official website: ${series.website_url || "unknown"}
 ${(series.classes || []).length ? `Known classes: ${series.classes.join(", ")}\n` : ""}Today: ${new Date().toISOString().slice(0, 10)}
-${src?.agent_instructions ? `Instructions from the whatsthelink team:\n${src.agent_instructions}\n` : ""}
+${src?.agent_instructions ? `Instructions from the whatsthelink team:\n${src.agent_instructions}\n` : ""}${(series.undated_rounds || []).length ? `At the last check these rounds had no exact date yet: ${(series.undated_rounds || []).map((t: any) => [t.year, t.round ? `round ${t.round}` : "", t.name || t.circuit, t.when].filter(Boolean).join(" ")).join("; ")}. Look specifically for their dates (official calendar first, then the press fallback below). Still undated: keep them in "tbc".\n` : ""}
 Task: the race calendar, nothing else.
 1. Find the official website of this championship. It may be published by its organiser together with other championships (e.g. a "Cup Series" running several classes): then use the organiser's calendar and keep only this championship's rounds.
 2. Read the official calendar for ${year} and ${year + 1} (only seasons officially published). Give every round that is still to come (today is ${new Date().toISOString().slice(0, 10)}); skip rounds already raced, we only show what's coming. When this year's season is over, next season's calendar is what matters: look hard for it. Next season's calendar is often announced in a news article on the official site before the calendar page changes: search for "${series.short_name || series.name} ${year + 1} calendar" too.
@@ -627,13 +627,18 @@ Answer with JSON only: {"found": boolean, "events": [{"round": number|null, "rou
   return v.out?.found ? { events: v.out.events || [], usage: v.usage, images: pics.map(p => p.url) } : { events: [], usage: v.usage, images: pics.map(p => p.url) };
 }
 async function discover(series: any, src: any, runId: string, kind = "discover") {
-  if (kind === "monthly") {
+  // undated rounds: the monthly check always asks the AI (their dates often appear in the press first, the official pages don't change)
+  if (kind === "monthly" && !(series.undated_rounds || []).length) {
     const same = await unchanged(`series_id=eq.${series.id}&event_id=is.null`, 90);
     if (same) return { result: "skipped_unchanged", summary: SKIPPED, usage: null, pages: same };
   }
   const known = await db(`events?series_id=eq.${series.id}&select=id,year,round,round_to,name,start_date,end_date,duration_label,classes,venues(name)`);
   const { out, usage, trace, found } = await computeCalendar(series, src);
   const site = out.website_url || series.website_url;
+  // remember the rounds still without a date (this year and next) for the next monthly check
+  { const y0 = new Date().getUTCFullYear();
+    const und = (out.tbc || []).filter((t: any) => t && (+t.year || y0) >= y0).slice(0, 20).map((t: any) => ({ year: +t.year || null, round: Number.isFinite(+t.round) && +t.round > 0 ? +t.round : null, name: t.name || null, circuit: t.circuit || null, when: t.when || null }));
+    if (JSON.stringify(und) !== JSON.stringify(series.undated_rounds || [])) await patch("series", `id=eq.${series.id}`, { undated_rounds: und }).catch(() => {}); }
   const domain = host(site || "");
   const props: string[] = [];
 
@@ -759,7 +764,7 @@ async function discover(series: any, src: any, runId: string, kind = "discover")
   }
   if (fresh.length) {
     await ins("proposals", { run_id: runId, series_id: series.id, kind: "new_season",
-      payload: { ...(out.classes.length > 1 && !(series.classes || []).length ? { classes: out.classes } : {}), events: fresh.map((e: any) => ({ round: e.round ?? null, round_to: e.round_to ?? null, ...(e.source && e.source !== "official" ? { source: e.source, sources: (e.sources || []).filter(okUrl).slice(0, 4) } : {}), name: e.name, start_date: e.start_date, end_date: e.end_date, duration_label: e.duration_label || null, year: e.year, circuit: e.circuit || null, ...(e.sessions.length ? { sessions: e.sessions, timetable_note: (e.timetable_url ? `Source: ${e.timetable_url}` : "") + e.zoneNote } : {}) })) },
+      payload: { ...(out.classes.length > 1 && !(series.classes || []).length ? { classes: out.classes } : {}), tbc: (out.tbc || []).filter((t: any) => t && Number.isFinite(+t.round) && +t.round > 0).map((t: any) => ({ year: +t.year || null, round: +t.round, name: t.name || null, circuit: t.circuit || null, when: t.when || null })), known_rounds: [...new Set(fresh.map((e: any) => e.year))].map((y: any) => ({ year: y, rounds: known.filter((k: any) => k.year === y && k.round).flatMap((k: any) => { const a = []; for (let n = k.round; n <= (k.round_to || k.round); n++) a.push(n); return a; }) })), events: fresh.map((e: any) => ({ round: e.round ?? null, round_to: e.round_to ?? null, ...(e.source && e.source !== "official" ? { source: e.source, sources: (e.sources || []).filter(okUrl).slice(0, 4) } : {}), name: e.name, start_date: e.start_date, end_date: e.end_date, duration_label: e.duration_label || null, year: e.year, circuit: e.circuit || null, ...(e.sessions.length ? { sessions: e.sessions, timetable_note: (e.timetable_url ? `Source: ${e.timetable_url}` : "") + e.zoneNote } : {}) })) },
       evidence: { url: out.calendar_url || site, excerpt: [fresh.some((e: any) => e.source === "press") ? `${fresh.filter((e: any) => e.source === "press").length} race(s) from reliable press (the official site doesn't give the dates yet): check them.` : "", fresh.some((e: any) => e.source === "official_image") ? `${fresh.filter((e: any) => e.source === "official_image").length} race(s) read on the official calendar picture.` : "", out.classes.length > 1 ? `Shared calendar: ${out.classes.join(", ")}. Once approved, the AI checks which classes race at each round.` : "", out.notes || "", extra].filter(Boolean).join(" "), check: chk ? (() => { const items = chk.items.filter((i: any) => fresh.some((e: any) => label(e) === i.item)); return { ...chk, items, found: items.filter((i: any) => i.found).length, total: items.length }; })() : null } });
     props.push(`${fresh.length} new race${fresh.length > 1 ? "s" : ""} (timetables are checked race by race)`);
   }

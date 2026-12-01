@@ -1769,7 +1769,7 @@
     const focal = () => saved.photos[evKey()] ? { x: .5, y: .35 } : { x: ((p.photo_pos || {}).x ?? 50) / 100, y: ((p.photo_pos || {}).y ?? 35) / 100 };
     const data = () => {
       const e = S2.ev, t = (R.timetables || {})[e.id];
-      return { name: p.display_name, series: seriesName(e.series), event: nmOf(e.name), venue: (e.where || "").split(" · ")[0], country: nmOf(e.country), start: e.s, end: e.e, today: TODAY,
+      return { name: p.display_name, series: seriesName(e.series), event: nmOf(e.name), venue: (e.where || "").split(" · ")[0], country: nmOf(e.country), start: e.s, end: e.e, today: TODAY, tz: t ? t.tz : "",
         sessions: t ? t.sessions.map(s => ({ date: s.date, time: HM(s.time), utc: s.utc, label: nmOf(s.label), type: s.type })) : [] };
     };
     let logos = [], athLogo = null, serLogo = null;

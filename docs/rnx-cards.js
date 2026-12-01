@@ -38,6 +38,16 @@
     return ymd === s.date ? hm : `${d.toLocaleDateString("en-GB", { timeZone: zone, weekday: "short" }).toUpperCase()} ${hm}`;
   }
 
+  // time zone code at that moment: CET / CEST / EST / PDT… where one is widely used, otherwise GMT+9 style
+  function zab(zone, utc) {
+    if (!zone) return "";
+    const d = utc ? new Date(utc) : new Date();
+    const get = loc => { try { return (new Intl.DateTimeFormat(loc, { timeZone: zone, timeZoneName: "short" }).formatToParts(d).find(x => x.type === "timeZoneName") || {}).value || ""; } catch (e) { return ""; } };
+    let a = get("en-GB");
+    if (/^(GMT|UTC)[+-]/.test(a) && /^America\//.test(zone)) a = get("en-US");
+    if (a === "UTC" || a === "GMT") a = /London|Dublin|Lisbon/.test(zone) ? a : "GMT";
+    return a.replace(/^UTC/, "GMT").toUpperCase();
+  }
   // ---------- drawing helpers ----------
   function txt(ctx, s, x, y, font, color, align = "left", sp = 0) {
     ctx.font = font; ctx.fillStyle = color; ctx.textBaseline = "alphabetic";
@@ -220,10 +230,9 @@
       txt(ctx, clip(ctx, n === 1 ? "RACE" : (s.label || "RACE").toUpperCase(), hf(700, 26), tw - 190), x + 44, py + 48, hf(700, 26), OR, "left", 2.5);
       txt(ctx, `${wd(s.date)} ${dm(s.date)}`, x + tw - 26, py + 48, hf(600, 26), SOFT, "right", 1.5);
       txt(ctx, s.time, x + 40, py + 134, hf(800, big, true), TXT);
-      if (n === 1) txt(ctx, "LOCAL TIME", x + 52 + width(ctx, s.time, hf(800, big, true)), py + 124, hf(600, 24), MUT, "left", 2.5);
-      if (o.tz2) txt(ctx, clip(ctx, `${t2(s, o.tz2.zone)}  ${o.tz2.city.toUpperCase()}`, hf(600, 26), tw - 70), x + 44, py + tileH - 24, hf(600, 26), SOFT, "left", 2);
+      txt(ctx, zab(d.tz, s.utc), x + 50 + width(ctx, s.time, hf(800, big, true)), py + 124, hf(600, 24), MUT, "left", 2);
+      if (o.tz2) txt(ctx, clip(ctx, `${t2(s, o.tz2.zone)}  ${zab(o.tz2.zone, s.utc)}`, hf(600, 26), tw - 70), x + 44, py + tileH - 24, hf(600, 26), SOFT, "left", 2);
     });
-    if (n > 1) txt(ctx, "LOCAL TIME", px + pw - 4, py - 14, hf(600, 22), MUT, "right", 2.5);
     cta(ctx, "LIVE STREAM & FULL SCHEDULE", o);
   }
 
@@ -247,8 +256,9 @@
     glass(ctx, px, py, pw, ph, 28);
     const cD = px + 34, cT = px + 176, cN = px + 322, cZ = px + pw - 34;
     txt(ctx, "SCHEDULE", cD, py + 44, hf(700, 24), OR, "left", 3);
-    txt(ctx, "LOCAL", cT, py + 44, hf(600, 22), MUT, "left", 2.5);
-    if (o.tz2) txt(ctx, o.tz2.city.toUpperCase(), cZ, py + 44, hf(600, 22), MUT, "right", 2.5);
+    const s0 = ss[0] || {};
+    txt(ctx, zab(d.tz, s0.utc), cT, py + 44, hf(600, 22), MUT, "left", 2);
+    if (o.tz2) txt(ctx, zab(o.tz2.zone, s0.utc), cZ, py + 44, hf(600, 22), MUT, "right", 2);
     if (!ss.length) {
       txt(ctx, d.end && d.end !== d.start ? `${wd(d.start)} ${dm(d.start)} – ${wd(d.end)} ${dm(d.end)}` : `${wd(d.start)} ${dm(d.start)}`, cD, py + 112, hf(800, 50, true), TXT);
       txt(ctx, "Times coming soon", cD, py + 150, bf(600, 26), SOFT);
@@ -282,14 +292,14 @@
     let y = top;
     if (!drawLogo(ctx, o.seriesLogo, 72, y + 28, 240, 54)) txt(ctx, (d.series || "").toUpperCase(), 72, y + 40, hf(700, 28), SOFT, "left", 3);
     y += 62 + 30 + 10;
-    txt(ctx, "LIGHTS OUT  ·  LOCAL TIME", 74, y, hf(700, 28), OR, "left", 4);
+    txt(ctx, s ? `LIGHTS OUT  ·  ${zab(d.tz, s.utc)}` : "LIGHTS OUT", 74, y, hf(700, 28), OR, "left", 4);
     y += 30;
     if (s) { y += TZ * .74; txt(ctx, s.time, 56, y, hf(800, TZ, true), TXT); y += 30; }
     else { y += 90; txt(ctx, dateRange(d.start, d.end), 64, y, hf(800, 110, true), TXT); y += 20; }
     y += 30;
     const line = [races.length > 1 && s ? (s.label || "").toUpperCase() : "", (d.event || "").toUpperCase()].filter(Boolean).join("  ·  ");
     txt(ctx, clip(ctx, line, hf(800, 42, true), 940), 72, y, hf(800, 42, true), TXT, "left", 1);
-    if (o.tz2 && s) txt(ctx, `${t2(s, o.tz2.zone)} IN ${o.tz2.city.toUpperCase()}`, 74, y + 46, hf(600, 28), SOFT, "left", 2.5);
+    if (o.tz2 && s) txt(ctx, `${t2(s, o.tz2.zone)}  ${zab(o.tz2.zone, s.utc)}`, 74, y + 46, hf(600, 28), SOFT, "left", 2.5);
     cta(ctx, "WATCH LIVE", o);
   }
 

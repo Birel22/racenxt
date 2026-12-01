@@ -451,6 +451,9 @@
   let userAt = 0, keepY = scrollY;
   for (const ev of ["wheel", "touchstart", "touchmove", "keydown", "pointerdown"]) addEventListener(ev, () => { userAt = performance.now(); }, { passive: true, capture: true });
   addEventListener("scroll", () => { if (performance.now() - userAt < 3000) keepY = scrollY; else if (Math.abs(scrollY - keepY) > 2) scrollTo(0, keepY); }, { passive: true });
+  // links to a section (#faq, #how) from elsewhere still land on it
+  addEventListener("hashchange", () => { userAt = performance.now(); });
+  if (location.hash) addEventListener("load", () => { userAt = performance.now(); try { document.querySelector(location.hash)?.scrollIntoView(); } catch (e) {} });
   const BASE = window.RNX_BASE || (location.hostname.endsWith("github.io") ? "/racenxt/" : "/");
 
   // a real Race Hub inside the iPhone, at its real size (393 x 798 pt below the status bar), scaled to the drawing

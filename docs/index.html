@@ -76,6 +76,12 @@
   .vp .cover.off{opacity:0;pointer-events:none}
   .vp .cover i{width:28px;height:28px;border-radius:50%;border:3px solid #2a2c33;border-top-color:var(--acc);animation:spin .9s linear infinite}
   @keyframes spin{to{transform:rotate(360deg)}}
+  .tap{position:absolute;left:0;top:0;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,255,255,.28);box-shadow:0 0 0 1.5px rgba(255,255,255,.55),0 6px 18px rgba(0,0,0,.35);z-index:5;opacity:0;transform:scale(.6);transition:opacity .25s,transform .25s,left .55s cubic-bezier(.3,.7,.2,1),top .55s cubic-bezier(.3,.7,.2,1);pointer-events:none}
+  .tap.on{opacity:1;transform:scale(1)}
+  .tap.press{transform:scale(.78);background:rgba(255,255,255,.42)}
+  .tap::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid rgba(255,255,255,.6);opacity:0}
+  .tap.ripple::after{animation:rip .5s ease-out}
+  @keyframes rip{from{opacity:.9;transform:scale(1)}to{opacity:0;transform:scale(2.1)}}
   @media (prefers-reduced-motion:reduce){.dot,.vp .cover i{animation:none}}
 
   /* sections */
@@ -203,6 +209,7 @@
               </span></div>
               <div class="island"></div>
               <iframe id="demo" title="A live Race Hub" tabindex="-1" aria-hidden="true"></iframe>
+              <div class="tap" id="tap"></div>
               <div class="cover" id="cover"><i></i></div>
               <div class="home"></div>
             </div>
@@ -334,21 +341,79 @@
   fit(); addEventListener("resize", fit);
   const now = new Date(); document.getElementById("clock").textContent = `${now.getHours()}:${String(now.getMinutes()).padStart(2, "0")}`;
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // a guided look at the page, as a fan would use it: scroll a little, open the schedule, where to watch and the car, then the calendar
+  const tap = document.getElementById("tap");
+  let inView = false;
+  new IntersectionObserver(es => { inView = es.some(e => e.isIntersecting); }, { threshold: .35 }).observe(device);
   demo.addEventListener("load", () => {
     setTimeout(() => cover.classList.add("off"), 700);
     if (reduce) return;
-    // a slow, smooth look down the page and back, as a fan would scroll it
-    let w; try { w = demo.contentWindow; w.document; } catch (e) { return; }
-    const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-    const glide = (to, ms) => new Promise(res => { const from = w.scrollY, t0 = performance.now(); const f = n => { const k = Math.min(1, (n - t0) / ms); w.scrollTo(0, from + (to - from) * ease(k)); k < 1 ? requestAnimationFrame(f) : res(); }; requestAnimationFrame(f); });
+    let w, d; try { w = demo.contentWindow; d = w.document; } catch (e) { return; }
+    // focusing inside the page must never move the website itself
+    try { const f = w.HTMLElement.prototype.focus; w.HTMLElement.prototype.focus = function () { return f.call(this, { preventScroll: true }); }; } catch (e) {}
     const wait = ms => new Promise(r => setTimeout(r, ms));
+    const visible = async () => { while (!inView || document.hidden) await wait(400); };
+    const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    const glide = (box, to, ms) => new Promise(res => {
+      const get = () => box ? box.scrollTop : w.scrollY, set = v => box ? (box.scrollTop = v) : w.scrollTo(0, v);
+      const from = get(), t0 = performance.now();
+      const f = n => { const k = Math.min(1, (n - t0) / ms); set(from + (to - from) * ease(k)); k < 1 ? requestAnimationFrame(f) : res(); };
+      requestAnimationFrame(f);
+    });
+    const q = sel => d.querySelector(sel);
+    const shown = el => el && el.getClientRects().length && getComputedStyle(el).visibility !== "hidden";
+    // the finger: moves to the button, presses it, and the page reacts to a real click
+    const press = async el => {
+      if (!shown(el)) return false;
+      const r = el.getBoundingClientRect();
+      const x = r.left + r.width / 2, y = 54 + r.top + r.height / 2;
+      if (!tap.classList.contains("on")) { tap.style.transition = "none"; tap.style.left = x + "px"; tap.style.top = (y + 60) + "px"; tap.offsetWidth; tap.style.transition = ""; tap.classList.add("on"); await wait(120); }
+      tap.style.left = x + "px"; tap.style.top = y + "px";
+      await wait(650);
+      tap.classList.add("press", "ripple"); await wait(140);
+      el.click();
+      await wait(160); tap.classList.remove("press");
+      setTimeout(() => tap.classList.remove("ripple"), 400);
+      return true;
+    };
+    const lift = async () => { tap.classList.remove("on"); await wait(250); };
+    const sheetBody = () => q("#tt-body");
     (async () => {
-      await wait(3200);
+      await wait(2600);
       for (;;) {
-        const max = Math.max(0, w.document.documentElement.scrollHeight - w.innerHeight);
-        if (max < 80) return;
-        await glide(Math.min(max, 1100), 4200); await wait(1800);
-        await glide(0, 2600); await wait(4200);
+        await visible();
+        const card = q(".cd-btns");
+        if (!card) { // no upcoming race card: just scroll the calendar
+          const max = Math.max(0, d.documentElement.scrollHeight - w.innerHeight); if (max < 80) return;
+          await glide(null, Math.min(max, 1200), 4500); await wait(2000); await glide(null, 0, 2600); await wait(4000); continue;
+        }
+        // 1. a little down, so the race card's buttons sit comfortably on screen
+        const top = card.getBoundingClientRect().top + w.scrollY;
+        await glide(null, Math.max(0, top - 430), 1400); await wait(900);
+        // 2. the weekend schedule
+        if (await press(q(".cd-btns .cd-tt"))) {
+          await lift(); await wait(1500);
+          const b = sheetBody(); if (b && b.scrollHeight - b.clientHeight > 60) { await glide(b, Math.min(260, b.scrollHeight - b.clientHeight), 1600); await wait(900); await glide(b, 0, 900); }
+          await wait(700); await press(q("#tt-close")); await lift(); await wait(900);
+        }
+        await visible();
+        // 3. where to watch
+        if (await press(q(".cd-btns .wbtn"))) {
+          await lift(); await wait(2600);
+          await press(q(".ws.on .ws-x")); await lift(); await wait(900);
+        }
+        await visible();
+        // 4. the car
+        if (await press(q(".cd-btns .cd-car"))) {
+          await lift(); await wait(1500);
+          const b = sheetBody(); if (b && b.scrollHeight - b.clientHeight > 60) { await glide(b, Math.min(320, b.scrollHeight - b.clientHeight), 1800); await wait(900); }
+          await wait(500); await press(q("#tt-close")); await lift(); await wait(900);
+        }
+        // 5. the rest of the calendar, then back to the top
+        await visible();
+        const max = Math.max(0, d.documentElement.scrollHeight - w.innerHeight);
+        await glide(null, Math.min(max, w.scrollY + 1500), 5200); await wait(2200);
+        await glide(null, 0, 2400); await wait(3500);
       }
     })();
   });

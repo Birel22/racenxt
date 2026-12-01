@@ -1607,7 +1607,8 @@
     const seen = new Set(TZ_CITIES.map(c => c[0].toLowerCase())), out = TZ_CITIES.map(([city, zone, country]) => ({ city, zone, country }));
     let zones = []; try { zones = Intl.supportedValuesOf("timeZone"); } catch (e) {}
     zones.forEach(z => { const parts = z.split("/"); if (parts.length < 2) return; const city = parts[parts.length - 1].replace(/_/g, " "); if (seen.has(city.toLowerCase())) return; seen.add(city.toLowerCase()); out.push({ city, zone: z, country: parts[0] === "America" && parts.length > 2 ? parts[1].replace(/_/g, " ") : parts[0] }); });
-    out.forEach(o => { o.off = tzOffset(o.zone); o.key = `${o.city} ${o.country} ${o.zone} ${o.off}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); });
+    const nm = z => window.rnxCards ? rnxCards.zab(z) : "";
+    out.forEach(o => { o.off = tzOffset(o.zone); o.abbr = nm(o.zone); o.key = `${o.city} ${o.country} ${o.zone} ${o.off} ${o.abbr}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); });
     return (tzAll.list = out);
   }
 
@@ -1820,7 +1821,7 @@
       adj.querySelectorAll("[data-sw]").forEach(b => b.setAttribute("aria-checked", String(saved.show[b.dataset.sw] !== false)));
       adj.querySelectorAll("[data-sched]").forEach(b => b.setAttribute("aria-checked", String(saved.show.sched === b.dataset.sched)));
       const chips = adj.querySelector("#wt-sh-sp"); if (chips) chips.hidden = saved.show.sponsors === false;
-      $("#wt-sh-tz").querySelector("span").textContent = saved.tz2 ? `${saved.tz2city || saved.tz2.split("/").pop().replace(/_/g, " ")} · ${tzOffset(saved.tz2)}` : "Off";
+      $("#wt-sh-tz").querySelector("span").textContent = saved.tz2 ? `${saved.tz2city || saved.tz2.split("/").pop().replace(/_/g, " ")} · ${window.rnxCards ? rnxCards.zab(saved.tz2) : tzOffset(saved.tz2)}` : "Off";
     }
 
     // card picker + carousel stay in step
@@ -1900,7 +1901,7 @@
     // time zone picker: search + list (cities, countries, offsets)
     { const tzp = adj.querySelector("#wt-tzp"), q = adj.querySelector("#wt-tzp-q"), list = adj.querySelector("#wt-tzp-l");
       const mine = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return ""; } })();
-      const row = (o, label) => `<button type="button" role="option" class="wt-tzp-o" data-z="${esc(o.zone)}" data-c="${esc(o.city)}" aria-selected="${saved.tz2 === o.zone && (saved.tz2city || "") === o.city}"><span><b>${esc(label || o.city)}</b><small>${esc(o.country || "")}</small></span><em>${esc(o.off || tzOffset(o.zone))}</em></button>`;
+      const row = (o, label) => `<button type="button" role="option" class="wt-tzp-o" data-z="${esc(o.zone)}" data-c="${esc(o.city)}" aria-selected="${saved.tz2 === o.zone && (saved.tz2city || "") === o.city}"><span><b>${esc(label || o.city)}</b><small>${esc(o.country || "")}</small></span><em>${esc(o.abbr || (window.rnxCards ? rnxCards.zab(o.zone) : "") || o.off || tzOffset(o.zone))}</em></button>`;
       const draw = () => {
         const v = q.value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim(), all = tzAll();
         let html = "";

@@ -38,15 +38,37 @@
     return ymd === s.date ? hm : `${d.toLocaleDateString("en-GB", { timeZone: zone, weekday: "short" }).toUpperCase()} ${hm}`;
   }
 
-  // time zone code at that moment: CET / CEST / EST / PDT… where one is widely used, otherwise GMT+9 style
+  // time zone name as people use it: ET, PT, CET/CEST, BST, JST, AEDT… (summer time handled); offset only as a last resort
+  const ZN = [
+    [/^America\/(New_York|Detroit|Toronto|Indiana\/|Kentucky\/|Nassau|Montreal)/, "ET"], [/^America\/(Chicago|Winnipeg|Indiana\/(Knox|Tell_City)|Menominee|North_Dakota)/, "CT"],
+    [/^America\/(Denver|Edmonton|Boise)/, "MT"], [/^America\/Phoenix/, "MST"], [/^America\/(Los_Angeles|Vancouver|Tijuana)/, "PT"], [/^America\/(Anchorage|Juneau)/, "AKT"], [/^Pacific\/Honolulu/, "HST"],
+    [/^America\/(Halifax|Puerto_Rico)/, "AT"], [/^America\/Mexico_City|^America\/Monterrey|^America\/Merida/, "CST"], [/^America\/Sao_Paulo/, "BRT"], [/^America\/Argentina\//, "ART"], [/^America\/Santiago/, ["CLT", "CLST"]],
+    [/^America\/Bogota/, "COT"], [/^America\/Lima/, "PET"], [/^America\/Caracas/, "VET"],
+    [/^Europe\/London/, ["GMT", "BST"]], [/^Europe\/Dublin/, ["GMT", "IST"]], [/^(Europe\/Lisbon|Atlantic\/(Madeira|Canary))/, ["WET", "WEST"]],
+    [/^Europe\/(Paris|Madrid|Berlin|Rome|Zurich|Monaco|Brussels|Amsterdam|Vienna|Prague|Budapest|Warsaw|Stockholm|Oslo|Copenhagen|Luxembourg|Belgrade|Zagreb|Ljubljana|Bratislava|Malta|Andorra|San_Marino|Vatican|Gibraltar|Vaduz|Busingen|Tirane|Sarajevo|Skopje|Podgorica)|^Africa\/(Ceuta|Tunis|Algiers)/, ["CET", "CEST"]],
+    [/^Europe\/(Athens|Helsinki|Kyiv|Kiev|Bucharest|Sofia|Riga|Tallinn|Vilnius|Chisinau)|^Asia\/(Nicosia|Beirut)|^Africa\/Cairo/, ["EET", "EEST"]],
+    [/^Europe\/Istanbul/, "TRT"], [/^Europe\/Moscow/, "MSK"], [/^Asia\/(Dubai|Muscat)/, "GST"], [/^Asia\/(Qatar|Bahrain|Riyadh|Kuwait|Aden|Baghdad)/, "AST"], [/^Asia\/(Jerusalem|Tel_Aviv)/, ["IST", "IDT"]],
+    [/^Asia\/(Kolkata|Calcutta)/, "IST"], [/^Asia\/Karachi/, "PKT"], [/^Asia\/Singapore/, "SGT"], [/^Asia\/Kuala_Lumpur/, "MYT"], [/^Asia\/(Bangkok|Ho_Chi_Minh|Saigon|Phnom_Penh|Vientiane)/, "ICT"],
+    [/^Asia\/Jakarta/, "WIB"], [/^Asia\/Makassar/, "WITA"], [/^Asia\/Manila/, "PHT"], [/^Asia\/Hong_Kong/, "HKT"], [/^Asia\/(Shanghai|Macau|Taipei)/, "CST"], [/^Asia\/Seoul/, "KST"], [/^Asia\/Tokyo/, "JST"],
+    [/^Australia\/(Sydney|Melbourne|Hobart|Canberra)/, ["AEST", "AEDT"]], [/^Australia\/Brisbane/, "AEST"], [/^Australia\/Adelaide/, ["ACST", "ACDT"]], [/^Australia\/Darwin/, "ACST"], [/^Australia\/Perth/, "AWST"],
+    [/^Pacific\/Auckland/, ["NZST", "NZDT"]], [/^Africa\/Johannesburg/, "SAST"], [/^Africa\/(Lagos|Kinshasa|Luanda)/, "WAT"], [/^Africa\/(Nairobi|Addis_Ababa|Dar_es_Salaam|Kampala)/, "EAT"],
+    [/^(UTC|Etc\/UTC|Etc\/GMT)$/, "UTC"]
+  ];
+  function offMin(zone, d) {   // minutes ahead of UTC at that moment
+    try { const v = (new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "shortOffset" }).formatToParts(d).find(x => x.type === "timeZoneName") || {}).value || "GMT";
+      const m = v.match(/GMT([+-])(\d{1,2})(?::(\d\d))?/); return m ? (m[1] === "-" ? -1 : 1) * (+m[2] * 60 + +(m[3] || 0)) : 0; } catch (e) { return 0; }
+  }
   function zab(zone, utc) {
     if (!zone) return "";
     const d = utc ? new Date(utc) : new Date();
-    const get = loc => { try { return (new Intl.DateTimeFormat(loc, { timeZone: zone, timeZoneName: "short" }).formatToParts(d).find(x => x.type === "timeZoneName") || {}).value || ""; } catch (e) { return ""; } };
-    let a = get("en-GB");
-    if (/^(GMT|UTC)[+-]/.test(a) && /^America\//.test(zone)) a = get("en-US");
-    if (a === "UTC" || a === "GMT") a = /London|Dublin|Lisbon/.test(zone) ? a : "GMT";
-    return a.replace(/^UTC/, "GMT").toUpperCase();
+    const hit = ZN.find(([re]) => re.test(zone));
+    if (hit) {
+      if (!Array.isArray(hit[1])) return hit[1];
+      const y = d.getUTCFullYear(), jan = offMin(zone, new Date(Date.UTC(y, 0, 15))), jul = offMin(zone, new Date(Date.UTC(y, 6, 15)));
+      return offMin(zone, d) > Math.min(jan, jul) ? hit[1][1] : hit[1][0];
+    }
+    let a = ""; try { a = (new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "short" }).formatToParts(d).find(x => x.type === "timeZoneName") || {}).value || ""; } catch (e) {}
+    return (a || "GMT").replace(/^UTC/, "GMT").toUpperCase();
   }
   // ---------- drawing helpers ----------
   function txt(ctx, s, x, y, font, color, align = "left", sp = 0) {
@@ -314,7 +336,7 @@
       if (today >= d.start && today <= (d.end || d.start)) return "weekend";
       return "week";
     },
-    focus(o) { const c = { ...o }; aim(c); return c.focal; },
+    zab, focus(o) { const c = { ...o }; aim(c); return c.focal; },
     overflow(kind, img, z) {
       if (!img || !img.naturalWidth) return [0, 0];
       const s = Math.max(W / img.naturalWidth, H / img.naturalHeight) * (z || 1);

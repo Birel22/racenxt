@@ -29,6 +29,16 @@
   .top .wrap{display:flex;align-items:center;gap:12px;height:62px;padding-top:env(safe-area-inset-top)}
   .top .wtl{font-size:23px;text-decoration:none}
   .grow{flex:1}
+  .acct{position:relative}
+  .av{width:40px;height:40px;border-radius:50%;border:1px solid #34363e;background:#1d1e24 center/cover;color:#e4e4e6;font:700 16px Barlow,sans-serif;cursor:pointer;padding:0}
+  .av:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+  .menu{position:absolute;right:0;top:50px;width:240px;padding:6px;border-radius:16px;background:#17181d;border:1px solid #2a2c33;box-shadow:0 24px 50px -12px rgba(0,0,0,.7);display:grid}
+  .menu .m-who{padding:10px 12px 12px;border-bottom:1px solid #26282e;margin-bottom:4px;display:grid;gap:2px;min-width:0}
+  .menu .m-who b{font:700 15px Barlow,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .menu .m-who small{color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .menu a,.menu button{display:block;width:100%;text-align:left;padding:11px 12px;border-radius:10px;border:0;background:none;color:#e4e4e6;font:600 15px Barlow,sans-serif;text-decoration:none;cursor:pointer}
+  .menu a:hover,.menu button:hover{background:#22242a}
+  #m-out{color:#ff8a7a}
   .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 22px;border-radius:14px;font:700 16px Barlow,system-ui,sans-serif;text-decoration:none;border:1px solid #34363e;background:#1a1b21;color:var(--ink);white-space:nowrap;transition:transform .15s,background .15s,border-color .15s}
   .btn:active{transform:scale(.98)}
   .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
@@ -48,16 +58,11 @@
   .note{margin-top:14px;font-size:14px;color:var(--mute)}
 
   /* every series: a short line under the buttons */
-  .series{margin-top:22px;max-width:520px}
-  .s-card{display:flex;align-items:stretch;border-radius:18px;padding:16px 18px;background:linear-gradient(180deg,#16171c,#111216) padding-box,linear-gradient(135deg,rgba(255,90,31,.55),rgba(255,255,255,.08) 45%,rgba(255,90,31,.25)) border-box;border:1px solid transparent}
-  .s-stat{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
-  .s-stat b{font:700 clamp(22px,6vw,28px)/1 'Space Grotesk',system-ui,sans-serif;letter-spacing:-.035em;color:var(--ink);white-space:nowrap}
-  .s-stat b.o{color:var(--acc)}
-  .s-stat b sup{font-size:.5em;vertical-align:top;margin-left:1px}
-  .s-stat span{font-size:13.5px;line-height:1.35;color:var(--dim)}
-  .s-sep{width:1px;margin:2px 16px;background:linear-gradient(180deg,transparent,#34363e,transparent);flex:none}
-  .s-stat:last-child{flex:0 0 auto;max-width:42%}
-  .s-fine{margin:8px 0 0 4px;font-size:12.5px;color:var(--mute)}
+  .series{display:flex;gap:14px;align-items:flex-start;margin-top:18px;max-width:520px;padding:14px 16px;border-radius:16px;background:linear-gradient(180deg,#16171c,#111216) padding-box,linear-gradient(135deg,rgba(255,90,31,.6),rgba(255,255,255,.07) 50%,rgba(255,90,31,.3)) border-box;border:1px solid transparent}
+  .s-ic{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:rgba(255,90,31,.14);color:var(--acc)}
+  .series b{display:block;font:700 17px/1.25 'Space Grotesk',system-ui,sans-serif;letter-spacing:-.02em;color:var(--ink)}
+  .series b em{font-style:normal;color:var(--acc);white-space:nowrap}
+  .series span:not(.s-ic){display:block;margin-top:4px;font-size:14.5px;line-height:1.45;color:var(--dim)}
   .band{padding:56px 0 0}
   .band .feat{margin:0 auto;max-width:640px}
   .band .legend{justify-content:center}
@@ -208,6 +213,16 @@
     <a class="wtl" href="./" aria-label="whatsthelink">whats<i>[</i>the<i>]</i>link</a>
     <span class="grow"></span>
     <a class="btn sm ghost" id="signin" href="app.html">Sign in</a>
+    <div class="acct" id="acct" hidden>
+      <button type="button" class="av" id="av" aria-haspopup="menu" aria-expanded="false" aria-label="Your account"></button>
+      <div class="menu" id="menu" role="menu" hidden>
+        <div class="m-who"><b id="m-name"></b><small id="m-mail"></small></div>
+        <a role="menuitem" id="m-edit" href="app.html">Edit my page</a>
+        <a role="menuitem" id="m-view" href="app.html" target="_blank" rel="noopener">View my page</a>
+        <a role="menuitem" href="app.html?new=1">Create another page</a>
+        <button type="button" role="menuitem" id="m-out">Sign out</button>
+      </div>
+    </div>
   </div>
 </header>
 
@@ -218,19 +233,16 @@
         <span class="eyebrow">For drivers, riders and teams</span>
         <h1>Your season.<br>One link.<br><em>Always up to date.</em></h1>
         <p class="lead">Add your championships or races once. Race dates, schedules, broadcasts and live timing update themselves, all in one place for your fans and family.</p>
+        <div class="series">
+          <span class="s-ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+          <div><b>Every series. Added within <em>24 hours</em>.</b>
+          <span>Don't see your championship? Request it when you sign up. If we can't add it, we refund you.</span></div>
+        </div>
         <div class="cta">
           <a class="btn pri" id="join" href="app.html?new">Create your page</a>
           <a class="btn ghost" href="#how">See how it works</a>
         </div>
         <p class="note">No upkeep. Takes about 3 minutes.</p>
-        <div class="series">
-          <div class="s-card">
-            <div class="s-stat"><b>Every series</b><span>Don't see yours? Request it when you sign up.</span></div>
-            <div class="s-sep" aria-hidden="true"></div>
-            <div class="s-stat"><b class="o">24h<sup>*</sup></b><span>and it's live on your page.</span></div>
-          </div>
-          <p class="s-fine">*We refund you if we can't.</p>
-        </div>
       </div>
       <div class="phone-col">
         <div class="device" id="device" role="img" aria-label="Louis Delétraz's live Race Hub on an iPhone">
@@ -365,6 +377,12 @@
 <script>
 (() => {
   document.getElementById("yr").textContent = new Date().getFullYear();
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  if (!location.hash) scrollTo(0, 0);
+  // only the visitor scrolls this page: any jump they didn't make (from the page inside the phone) is undone
+  let userAt = 0, keepY = scrollY;
+  for (const ev of ["wheel", "touchstart", "touchmove", "keydown", "pointerdown"]) addEventListener(ev, () => { userAt = performance.now(); }, { passive: true, capture: true });
+  addEventListener("scroll", () => { if (performance.now() - userAt < 3000) keepY = scrollY; else if (Math.abs(scrollY - keepY) > 2) scrollTo(0, keepY); }, { passive: true });
   const BASE = window.RNX_BASE || (location.hostname.endsWith("github.io") ? "/racenxt/" : "/");
 
   // a real Race Hub inside the iPhone, at its real size (393 x 798 pt below the status bar), scaled to the drawing
@@ -382,7 +400,7 @@
     if (reduce) return;
     let w, d; try { w = demo.contentWindow; d = w.document; } catch (e) { return; }
     // focusing inside the page must never move the website itself
-    try { const f = w.HTMLElement.prototype.focus; w.HTMLElement.prototype.focus = function () { return f.call(this, { preventScroll: true }); }; } catch (e) {}
+    try { const f = w.HTMLElement.prototype.focus; w.HTMLElement.prototype.focus = function () { return f.call(this, { preventScroll: true }); }; w.Element.prototype.scrollIntoView = function () {}; } catch (e) {}
     const wait = ms => new Promise(r => setTimeout(r, ms));
     const visible = async () => { while (!inView || document.hidden) await wait(400); };
     const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -495,12 +513,39 @@
   const load = () => { if (!demo.src) demo.src = BASE + "demo/?lang=en"; };
   "IntersectionObserver" in window ? new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { load(); o.disconnect(); } }, { rootMargin: "200px" }).observe(device) : load();
 
-  // already signed in: go straight to your page
-  try {
-    if (localStorage.getItem("rnx_sess")) {
-      for (const id of ["signin", "signin2"]) { const a = document.getElementById(id); if (a) a.textContent = "Open my page"; }
+  // signed in: an account menu (edit, view, sign out) in place of "Sign in"
+  (async () => {
+    let sess; try { sess = JSON.parse(localStorage.getItem("rnx_sess") || "null"); } catch (e) {}
+    if (!sess) return;
+    const URL0 = "https://cfpbrfqdtgwpxthehpgz.supabase.co", KEY = "sb_publishable_SF_HWVKHvgvNpvstKJCkMQ_iXHb7RpC";
+    const H = { apikey: KEY, "Content-Type": "application/json" };
+    const save = v => { try { v ? localStorage.setItem("rnx_sess", JSON.stringify(v)) : localStorage.removeItem("rnx_sess"); } catch (e) {} };
+    let t = sess.access_token;
+    if (!(sess.expires_at - 60 > Date.now() / 1000)) {
+      try { const r = await fetch(`${URL0}/auth/v1/token?grant_type=refresh_token`, { method: "POST", headers: H, body: JSON.stringify({ refresh_token: sess.refresh_token }) });
+        if (!r.ok) { if ([400, 401, 403].includes(r.status)) save(null); return; }
+        const j = await r.json(); save({ access_token: j.access_token, refresh_token: j.refresh_token, expires_at: Date.now() / 1000 + j.expires_in }); t = j.access_token; } catch (e) { return; }
     }
-  } catch (e) {}
+    const A = { ...H, Authorization: `Bearer ${t}` };
+    const u = await fetch(`${URL0}/auth/v1/user`, { headers: A }).then(r => r.ok ? r.json() : null).catch(() => null);
+    if (!u) return;
+    let p = null; try { const rows = await fetch(`${URL0}/rest/v1/profile_members?user_id=eq.${u.id}&select=profiles(id,slug,display_name,photo_url,hero_url)&order=created_at`, { headers: A }).then(r => r.ok ? r.json() : []);
+      const cur = localStorage.getItem("rnx_profile"); p = ((rows.find(r => r.profiles?.id === cur) || rows[0]) || {}).profiles || null; } catch (e) {}
+    const $ = id => document.getElementById(id);
+    $("signin").hidden = true; $("acct").hidden = false;
+    const ph = p && (p.photo_url || p.hero_url);
+    if (ph) $("av").style.backgroundImage = `url('${ph.replace(/'/g, "%27")}')`; else $("av").textContent = ((p?.display_name || u.email || "?")[0] || "?").toUpperCase();
+    $("m-name").textContent = p ? p.display_name : "Your account"; $("m-mail").textContent = u.email || "";
+    if (p) { $("m-edit").href = `${BASE}${encodeURIComponent(p.slug)}/edit`; $("m-view").href = `${BASE}${encodeURIComponent(p.slug)}/`; }
+    else { $("m-edit").textContent = "Create your page"; $("m-view").remove(); }
+    for (const id of ["join", "signin2"]) { const a = $(id); if (a && p) { a.textContent = "Open my page"; a.href = `${BASE}${encodeURIComponent(p.slug)}/edit`; } }
+    const menu = $("menu"), av = $("av");
+    const open = on => { menu.hidden = !on; av.setAttribute("aria-expanded", on); };
+    av.onclick = e => { e.stopPropagation(); open(menu.hidden); };
+    document.addEventListener("click", e => { if (!menu.hidden && !e.target.closest("#acct")) open(false); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape") open(false); });
+    $("m-out").onclick = () => { save(null); try { localStorage.removeItem("rnx_profile"); } catch (e) {} location.reload(); };
+  })();
 
   // header line once scrolled, sections fade in
   const top = document.getElementById("top");

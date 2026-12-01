@@ -1441,6 +1441,8 @@
   .wt-sh-acts .wt-sh-copy{flex:1}
   .wt-sh-acts .wt-sh-go{flex:1.35;background:#FF5A1F;border-color:#FF5A1F;color:#fff;box-shadow:0 10px 28px rgba(255,90,31,.28)}
   .wt-sh-acts .wt-sh-copy.done{border-color:#3b8a54;color:#7fe0a0}
+  .wt-sh-acts .wt-sh-save.done{border-color:#3b8a54;color:#7fe0a0}
+  .wt-sh-acts .wt-sh-save{padding:0 14px}
   .wt-sh-tip{font-size:13.5px;color:#7d808a;text-align:center;margin:0 0 6px}
   .wt-sh-tip b{color:#b5b8bf;font-weight:600}
   .wt-sh-photo{display:flex;align-items:center;gap:12px;padding:12px 16px}
@@ -1505,6 +1507,8 @@
   .wt-sh-acts button svg{width:15px;height:15px}
   .wt-sh-acts .wt-sh-go{background:#FF5A1F;border-color:#FF5A1F;color:#fff}
   .wt-sh-acts .wt-sh-copy.done{border-color:#3b8a54;color:#7fe0a0}
+  .wt-sh-acts .wt-sh-save.done{border-color:#3b8a54;color:#7fe0a0}
+  .wt-sh-acts .wt-sh-save{padding:0 14px}
   .wt-sh-tip{font-size:13px;color:#73767f}
   .wt-car{--cw:max(180px,min(60vw,290px,calc((100vh - 400px) * .5625)))}
   @supports (height:100dvh){.wt-car{--cw:max(180px,min(60vw,290px,calc((100dvh - 400px) * .5625)))}}
@@ -1732,7 +1736,7 @@
       <div class="wt-sh-kinds" role="tablist" aria-label="Card"><span class="wt-kind-ind" aria-hidden="true"></span>${["week", "weekend", "day"].map(k => `<button role="tab" data-k="${k}" aria-selected="false">${NAMES[k]}</button>`).join("")}</div>
       <div class="wt-sh-photo"><button type="button" class="wt-pill" id="wt-sh-ph">${PHOTO}<span>Change photo</span></button><button type="button" class="wt-pill wt-pill-q" id="wt-sh-reset" hidden>Use profile photo</button></div>
       <div class="wt-car" id="wt-car">${["week", "weekend", "day"].map(k => `<div class="wt-slide" data-k="${k}"><canvas aria-label="${NAMES[k]} card preview"></canvas><button type="button" class="wt-adj-b" data-adj="${k}">${SLID}<span>Adjust</span></button></div>`).join("")}</div>
-      <div class="wt-sh-acts"><button type="button" class="wt-sh-copy" id="wt-sh-copy">${COPY}<span>Copy my link</span></button><button type="button" class="wt-sh-go" id="wt-sh-go">${canFiles ? SHARE : DL}<span>${canFiles ? "Share" : "Download image"}</span></button></div>
+      <div class="wt-sh-acts"><button type="button" class="wt-sh-copy" id="wt-sh-copy">${COPY}<span>Copy my link</span></button>${canFiles ? `<button type="button" class="wt-sh-save" id="wt-sh-save" aria-label="Save to camera roll" title="Save to camera roll">${DL}<span>Save</span></button>` : ""}<button type="button" class="wt-sh-go" id="wt-sh-go">${canFiles ? SHARE : DL}<span>${canFiles ? "Share" : "Download image"}</span></button></div>
       <p class="wt-sh-tip">${canFiles ? "Share → Instagram → Story, then add a <b>Link sticker</b> and paste your link." : "Post the image as a Story, then add a <b>Link sticker</b> with your link."}</p>`);
 
     // the Adjust page: small preview + every option on one screen
@@ -1937,6 +1941,15 @@
       try { await navigator.clipboard.writeText(R.pageUrl); } catch (e) { prompt("Your page link:", R.pageUrl); return; }
       b.classList.add("done"); b.innerHTML = `${CHECK}<span>Link copied</span>`; clearTimeout(b._t);
       b._t = setTimeout(() => { b.classList.remove("done"); b.innerHTML = `${COPY}<span>Copy my link</span>`; }, 2400);
+    };
+    // Save to camera roll: iPhone saves pictures through its share menu ("Save Image"); other phones and computers download it
+    const fileOf = () => { const blob = S2.blobs[S2.kind]; if (!blob) return null; return new File([blob], `${p.slug}-${S2.kind === "week" ? "race-week" : S2.kind === "weekend" ? "this-weekend" : "race-day"}.jpg`, { type: "image/jpeg" }); };
+    const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if ($("#wt-sh-save")) $("#wt-sh-save").onclick = () => {
+      const file = fileOf(); if (!file) { busy(true); setTimeout(() => busy(false), 600); return; }
+      if (isIOS && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).catch(() => {}); return; }
+      const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+      const b = $("#wt-sh-save"); b.classList.add("done"); b.innerHTML = `${CHECK}<span>Saved</span>`; clearTimeout(b._t); b._t = setTimeout(() => { b.classList.remove("done"); b.innerHTML = `${DL}<span>Save</span>`; }, 2000);
     };
     // the image is made in advance, so the phone's share menu opens straight from the tap
     $("#wt-sh-go").onclick = () => {

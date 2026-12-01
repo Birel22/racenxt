@@ -418,7 +418,8 @@
     })();
   });
   // load it once the phone is about to be seen
-  const load = () => { if (!demo.src) demo.src = BASE + "demo/?lang=en";   // a frozen copy of Louis's page (test profile "demo"): it only changes when we change it };
+  // a frozen copy of Louis's page (test profile "demo"): it only changes when we change it
+  const load = () => { if (!demo.src) demo.src = BASE + "demo/?lang=en"; };
   "IntersectionObserver" in window ? new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { load(); o.disconnect(); } }, { rootMargin: "200px" }).observe(device) : load();
 
   // already signed in: go straight to your page

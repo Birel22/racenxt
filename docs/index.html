@@ -47,17 +47,12 @@
   .cta .btn{flex:1 1 auto;min-width:150px}
   .note{margin-top:14px;font-size:14px;color:var(--mute)}
 
-  /* every series, covered (still: only the phone moves on the first screen) */
-  .series{margin-top:22px;padding:16px 16px 14px;border-radius:18px;border:1px solid var(--line);background:linear-gradient(180deg,#15161b,#111216);max-width:520px}
-  .s-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
-  .s-h b{font:700 17px/1.2 'Space Grotesk',system-ui,sans-serif;letter-spacing:-.02em}
-  .s-h span{font:600 13px Barlow,sans-serif;color:#7ddf9a}
-  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
-  .chips span{padding:6px 10px;border-radius:9px;background:#1d1e24;border:1px solid #2a2c33;font:600 13px/1 Barlow,sans-serif;color:#d6d7db;white-space:nowrap}
-  .chips .more{background:transparent;border-style:dashed;color:var(--dim)}
-  .s-req{margin:12px 0 0;font-size:15px;line-height:1.45;color:#d6d7db}
+  /* every series: a short line under the buttons */
+  .series{margin-top:20px;max-width:520px;padding-left:14px;border-left:2px solid var(--acc)}
+  .s-req{margin:0;font-size:16px;line-height:1.5;color:#d6d7db}
+  .s-req b{color:var(--ink);font-weight:700}
   .s-req sup{color:var(--acc);font-weight:700}
-  .s-fine{margin:6px 0 0;font-size:12.5px;line-height:1.4;color:var(--mute)}
+  .s-fine{margin:6px 0 0;font-size:13px;line-height:1.45;color:var(--mute)}
   .band{padding:56px 0 0}
   .band .feat{margin:0 auto;max-width:640px}
   .band .legend{justify-content:center}
@@ -224,10 +219,8 @@
         </div>
         <p class="note">No upkeep. Takes about 3 minutes.</p>
         <div class="series">
-          <div class="s-h"><b>Every series, covered.</b><span id="scount">22 already in the app</span></div>
-          <div class="chips"><span>Formula 1</span><span>WEC</span><span>IMSA</span><span>MotoGP</span><span>Le Mans</span><span>Formula E</span><span>GT World Challenge</span><span>ELMS</span><span>F2</span><span>F3</span><span>F4</span><span>WSK karting</span><span class="more" id="smore">+ more</span></div>
-          <p class="s-req">Don't see yours? Request it when you sign up and it's added within 24 hours.<sup>*</sup></p>
-          <p class="s-fine">*We're fast, not magicians: any championship or event that publishes its calendar online.</p>
+          <p class="s-req"><b>Every series.</b> Don't see yours? Request it when you sign up and we add it within 24 hours.<sup>*</sup></p>
+          <p class="s-fine">*We're fast, not magicians: it needs an official calendar online. Nothing to pay until it's live.</p>
         </div>
       </div>
       <div class="phone-col">
@@ -492,12 +485,6 @@
   // a frozen copy of Louis's page (test profile "demo"): it only changes when we change it
   const load = () => { if (!demo.src) demo.src = BASE + "demo/?lang=en"; };
   "IntersectionObserver" in window ? new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { load(); o.disconnect(); } }, { rootMargin: "200px" }).observe(device) : load();
-
-  // how many championships are in the app (kept as written if it can't be read)
-  try {
-    fetch("https://cfpbrfqdtgwpxthehpgz.supabase.co/rest/v1/series?select=id", { headers: { apikey: "sb_publishable_SF_HWVKHvgvNpvstKJCkMQ_iXHb7RpC", Prefer: "count=exact", Range: "0-0" } })
-      .then(r => { const n = +(r.headers.get("content-range") || "").split("/")[1]; if (n > 12) { document.getElementById("scount").textContent = `${n} already in the app`; document.getElementById("smore").textContent = `+ ${n - 12} more`; } }).catch(() => {});
-  } catch (e) {}
 
   // already signed in: go straight to your page
   try {

@@ -1362,7 +1362,7 @@
     share: on => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="${on ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M20.6 3.4 3.9 10.1a.5.5 0 0 0 0 .93l6.6 2.47 2.47 6.6a.5.5 0 0 0 .93 0z"/>${on ? "" : '<path d="M20.6 3.4 10.5 13.5"/>'}</svg>`
   };
   const TAB_CSS = `
-  .rx-tabs{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));z-index:940;display:flex;gap:2px;padding:6px;border-radius:999px;
+  .rx-tabs{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom));z-index:940;display:flex;gap:2px;padding:6px;border-radius:999px;
     background:rgba(30,31,37,.66);-webkit-backdrop-filter:blur(26px) saturate(1.7);backdrop-filter:blur(26px) saturate(1.7);
     border:1px solid rgba(255,255,255,.09);box-shadow:0 14px 44px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.07);
     transform:translate(-50%,0);transition:transform .42s cubic-bezier(.2,.9,.25,1),opacity .3s ease;font:600 11px Barlow,system-ui,sans-serif}
@@ -1480,7 +1480,7 @@
   .rx-tav{width:25px;height:25px;box-shadow:0 0 0 1.2px rgba(255,255,255,.4)}
   .rx-tab[aria-selected="true"] .rx-tav{box-shadow:0 0 0 1.5px rgba(15,16,20,.9),0 0 0 3px #fff}
   .rx-tdot{top:7px;right:11px;width:7px;height:7px;box-shadow:none}
-  body.rx-edit:not(.rx-view){padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  body.rx-edit:not(.rx-view){padding-bottom:calc(72px + env(safe-area-inset-bottom))}
   .wt-pane{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 
   /* v2: Share */

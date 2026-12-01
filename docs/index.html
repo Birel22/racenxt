@@ -20,7 +20,7 @@
   .wrap{width:100%;max-width:1120px;margin:0 auto;padding:0 22px}
   .wtl{font-family:'Space Grotesk',system-ui,sans-serif;font-weight:700;letter-spacing:-.035em;white-space:nowrap}
   .wtl i{font-style:normal;font-weight:500;color:var(--acc)}
-  .eyebrow{font:700 13px/1 'Barlow Condensed',sans-serif;letter-spacing:.3em;text-transform:uppercase;color:var(--acc);display:inline-flex;align-items:center;gap:10px}
+  .eyebrow{font:700 13px/1 'Barlow Condensed',sans-serif;letter-spacing:.22em;white-space:nowrap;text-transform:uppercase;color:var(--acc);display:inline-flex;align-items:center;gap:10px}
   .eyebrow::before{content:"";width:22px;height:2px;background:var(--acc)}
 
   /* top bar */
@@ -37,15 +37,29 @@
   .btn.sm{height:40px;padding:0 16px;font-size:15px;border-radius:12px}
 
   /* hero */
-  .hero{position:relative;padding:34px 0 10px}
+  .hero{position:relative;padding:14px 0 10px}
   .hero::before{content:"";position:absolute;inset:-120px 0 auto;height:620px;background:radial-gradient(60% 55% at 50% 0%,rgba(255,90,31,.20),transparent 70%);pointer-events:none}
   .hero .wrap{position:relative;display:grid;gap:34px;align-items:center}
-  h1{margin:16px 0 0;font:700 clamp(40px,11vw,76px)/.98 'Space Grotesk',system-ui,sans-serif;letter-spacing:-.045em}
+  h1{margin:12px 0 0;font:700 clamp(34px,9.6vw,64px)/.98 'Space Grotesk',system-ui,sans-serif;letter-spacing:-.045em}
   h1 em{font-style:normal;color:var(--acc)}
-  .lead{margin:18px 0 0;font-size:clamp(18px,4.6vw,21px);color:#c9cad0;max-width:34ch}
-  .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+  .lead{margin:14px 0 0;font-size:clamp(16px,4.2vw,19px);line-height:1.5;color:#c9cad0;max-width:40ch}
+  .cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
   .cta .btn{flex:1 1 auto;min-width:150px}
   .note{margin-top:14px;font-size:14px;color:var(--mute)}
+
+  /* what the app does, at a glance */
+  .feat{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:22px;max-width:520px}
+  .fi{position:relative;min-height:92px;border-radius:16px;background:linear-gradient(180deg,#17181e,#121318);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;padding:8px 4px 9px;text-align:center}
+  .fi svg{width:22px;height:22px;color:var(--ink);margin-top:4px;flex:none}
+  .fi b{font:600 12px/1.15 Barlow,sans-serif;color:#e4e4e6;margin-top:auto;margin-bottom:auto}
+  .fi i{order:-1;font:700 8.5px/1 Barlow,sans-serif;letter-spacing:.06em;text-transform:uppercase;font-style:normal;padding:3px 5px;border-radius:6px}
+  .fi i.a{color:#7ddf9a;background:rgba(95,207,110,.12)}
+  .fi i.m{color:#a9abb2;background:rgba(255,255,255,.06)}
+  .fi i.s{color:#f2b20f;background:rgba(242,178,15,.12)}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;font:500 13px Barlow,sans-serif;color:var(--mute)}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .legend i{width:7px;height:7px;border-radius:50%;display:inline-block}
+  @media (min-width:880px){.fi b{font-size:13px}.fi svg{width:24px;height:24px}}
 
   /* iPhone 16 Pro, to scale: 393 x 852 pt screen, ~18 pt of glass and frame around it. --s = device width / 429 */
   .phone-col{display:flex;justify-content:center;padding:6px 0 40px}
@@ -166,7 +180,7 @@
 
   @media (min-width:880px){
     .top .wrap{height:72px}
-    .hero{padding:64px 0 20px}
+    .hero{padding:40px 0 20px}
     .hero .wrap{grid-template-columns:1.1fr .9fr;gap:40px}
     .cta .btn{flex:0 0 auto}
     .device{width:330px}
@@ -194,14 +208,16 @@
   <div class="hero">
     <div class="wrap">
       <div>
-        <span class="eyebrow">For racing drivers</span>
+        <span class="eyebrow">For drivers, riders and teams</span>
         <h1>Your season.<br>One link.<br><em>Always up to date.</em></h1>
-        <p class="lead">Add your championships once. Race dates, schedules and where to watch update themselves, all in one place for your fans.</p>
+        <p class="lead">Add your championships or races once. Race dates, schedules, broadcasts and live timing update themselves, all in one place for your fans and family.</p>
         <div class="cta">
           <a class="btn pri" id="join" href="app.html?new">Create your page</a>
           <a class="btn ghost" href="#how">See how it works</a>
         </div>
         <p class="note">No upkeep. Takes about 3 minutes.</p>
+        <div class="feat" role="list" aria-label="What whatsthelink does"><div class="fi" role="listitem"><i class="a">Auto</i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg><b>Calendar</b></div><div class="fi" role="listitem"><i class="a">Auto</i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><b>Schedules</b></div><div class="fi" role="listitem"><i class="a">Auto</i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="13" rx="3"/><path d="M10 9.5v4l3.5-2z"/><path d="M8 21h8"/></svg><b>Broadcasts</b></div><div class="fi" role="listitem"><i class="a">Auto</i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg><b>Live timing</b></div><div class="fi" role="listitem"><i class="a">Auto</i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="3"/><path d="M9 7.5h6M9 11h6M9 14.5h4"/></svg><b>Social posts</b></div><div class="fi" role="listitem"><i class="a">Auto</i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15.5l1.6-4.6A3 3 0 0 1 7.4 9h9.2a3 3 0 0 1 2.8 1.9l1.6 4.6"/><rect x="2.5" y="13" width="19" height="5" rx="2"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/></svg><b>Car specs</b></div><div class="fi" role="listitem"><i class="m">Manual</i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M12 9.5v7M8.5 13h7"/></svg><b>Custom events</b></div><div class="fi" role="listitem"><i class="s">Soon</i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><b>Results</b></div></div>
+        <div class="legend"><span><i style="background:#5fcf6e"></i>Auto: updated for you</span><span><i style="background:#a9abb2"></i>Manual: you add it</span><span><i style="background:#f2b20f"></i>Soon</span></div>
       </div>
       <div class="phone-col">
         <div class="device" id="device" role="img" aria-label="Louis Delétraz's live Race Hub on an iPhone">
@@ -422,7 +438,23 @@
           // converted times: switch the time zone, the times change
           let saved = null; try { saved = w.localStorage.getItem("ttMode2"); } catch (e) {}
           const other = q('#tt .tt-mode button[aria-pressed="false"]'), was = q('#tt .tt-mode button[aria-pressed="true"]')?.dataset.mode;
-          if (await press(other)) { await lift(); await label(q("#tt .tt-mode"), "zone", "Times converted to any time zone", 1700); }
+          const cells = () => [...d.querySelectorAll("#tt .tt-row > span:first-child")];
+          const before = cells().map(c => c.textContent);
+          if (await press(other)) {
+            await wait(60);
+            // same time zone as the circuit (nothing would change): show the times as a fan six hours behind would see them
+            const now = cells();
+            if (now.length && now.every((c, i) => c.textContent === before[i])) {
+              const shift = t => t.replace(/(\d{1,2}):(\d{2})(\s*[AP]M)?/i, (m, h, mi, ap) => {
+                let H = +h % 12 + (ap && /p/i.test(ap) ? 12 : (!ap ? Math.floor(+h / 12) * 12 : 0)); H = (H - 6 + 24) % 24;
+                return ap ? `${H % 12 || 12}:${mi}${ap.replace(/[AP]M/i, H < 12 ? "AM" : "PM")}` : `${String(H).padStart(2, "0")}:${mi}`; });
+              now.forEach(c => { c.style.transition = "opacity .18s"; c.style.opacity = "0"; });
+              await wait(180);
+              now.forEach(c => { c.textContent = shift(c.textContent); c.style.opacity = "1"; });
+              const off = q("#tt .tt-off"); if (off) off.textContent = "GMT-5";
+            }
+            await lift(); await label(q("#tt .tt-mode"), "zone", "Times converted to any time zone", 1700);
+          }
           // add to calendars, with alerts (pointed at, never tapped: a tap would start a download)
           await label(q("#tt .cal-ico"), "bell", "Add to calendars with alerts", 1700, true);
           await wait(200); await press(q("#tt-close")); await lift();

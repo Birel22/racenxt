@@ -1382,88 +1382,91 @@
   #rx-gatebar{bottom:calc(90px + env(safe-area-inset-bottom)) !important}
 
   /* full-screen panes for Share and Account */
-  html.rx-pane-on,html.rx-pane-on body{overflow:hidden}
-  .rx-pane{position:fixed;inset:0;z-index:930;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:#0b0c0f;color:#f2f2ef;font:16px/1.45 Barlow,system-ui,sans-serif;
+  html.wt-pane-on,html.wt-pane-on body{overflow:hidden}
+  .wt-pane{position:fixed;inset:0;z-index:930;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:#0b0c0f;color:#f2f2ef;font:16px/1.45 Barlow,system-ui,sans-serif;
     padding:calc(22px + env(safe-area-inset-top)) 18px calc(118px + env(safe-area-inset-bottom));opacity:0;visibility:hidden;transform:translateY(14px);transition:opacity .26s ease,transform .34s cubic-bezier(.2,.85,.25,1),visibility 0s .34s}
-  .rx-pane.on{opacity:1;visibility:visible;transform:none;transition:opacity .26s ease,transform .34s cubic-bezier(.2,.85,.25,1)}
-  .rx-pane-in{max-width:560px;margin:0 auto}
-  .rx-ph-t{font:800 34px/1 'Barlow Condensed',Barlow,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.01em;margin:4px 0 6px}
-  .rx-ph-s{color:#9a9da6;font-size:15px;margin:0 0 20px}
-  .rx-grp{background:#15161b;border:1px solid #25272e;border-radius:18px;overflow:hidden;margin:0 0 14px}
-  .rx-grp-l{font:600 12px Barlow,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#7d808a;margin:22px 4px 8px}
-  .rx-li{display:flex;align-items:center;gap:14px;width:100%;min-height:56px;padding:0 16px;border:0;background:none;color:#f2f2ef;font:500 16px Barlow,system-ui,sans-serif;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s}
-  .rx-li+.rx-li,.rx-li+.rx-lrow,.rx-lrow+.rx-li{border-top:1px solid #222429}
-  .rx-li:hover{background:#1b1c22} .rx-li:active{background:#202128}
-  .rx-li:focus-visible{outline:2px solid #FF5A1F;outline-offset:-2px}
-  .rx-li>svg:first-child{width:20px;height:20px;color:#a3a6ae;flex:none}
-  .rx-li span{flex:1;min-width:0}
-  .rx-li small{color:#8b8e97;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
-  .rx-li .rx-chev{width:16px;height:16px;color:#5d6069;flex:none}
-  .rx-li.rx-danger,.rx-li.rx-danger>svg:first-child{color:#ff6b5e}
-  .rx-me{display:flex;align-items:center;gap:16px;padding:18px 16px}
-  .rx-me .rx-av{width:64px;height:64px;font-size:22px}
-  .rx-me b{display:block;font:700 20px Barlow,system-ui,sans-serif}
-  .rx-me small{display:block;color:#8b8e97;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .rx-lrow{display:flex;align-items:center;gap:14px;min-height:56px;padding:8px 16px}
-  .rx-lrow>svg{width:20px;height:20px;color:#a3a6ae;flex:none}
-  .rx-lrow>span{flex:1;font-weight:500}
-  .rx-seg{display:inline-flex;padding:3px;border-radius:999px;background:#0e0f13;border:1px solid #2a2c33}
-  .rx-seg button{border:0;background:none;color:#a3a6ae;font:600 14px Barlow,system-ui,sans-serif;padding:7px 12px;border-radius:999px;cursor:pointer;display:flex;align-items:center;gap:6px;transition:background .2s,color .2s}
-  .rx-seg button[aria-pressed="true"]{background:#f4f4f2;color:#0b0c0f}
+  .wt-pane.on{opacity:1;visibility:visible;transform:none;transition:opacity .26s ease,transform .34s cubic-bezier(.2,.85,.25,1)}
+  .wt-pane-in{max-width:560px;margin:0 auto}
+  .wt-ph-t{font:800 34px/1 'Barlow Condensed',Barlow,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.01em;margin:4px 0 6px}
+  .wt-ph-s{color:#9a9da6;font-size:15px;margin:0 0 20px}
+  .wt-grp{background:#15161b;border:1px solid #25272e;border-radius:18px;overflow:hidden;margin:0 0 14px}
+  .wt-grp-l{font:600 12px Barlow,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#7d808a;margin:22px 4px 8px}
+  .wt-li{display:flex;align-items:center;gap:14px;width:100%;min-height:56px;padding:0 16px;border:0;background:none;color:#f2f2ef;font:500 16px Barlow,system-ui,sans-serif;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s}
+  .wt-li+.wt-li,.wt-li+.wt-lrow,.wt-lrow+.wt-li{border-top:1px solid #222429}
+  .wt-li:hover{background:#1b1c22} .wt-li:active{background:#202128}
+  .wt-li:focus-visible{outline:2px solid #FF5A1F;outline-offset:-2px}
+  .wt-li>svg:first-child{width:20px;height:20px;color:#a3a6ae;flex:none}
+  .wt-li span{flex:1;min-width:0}
+  .wt-li small{color:#8b8e97;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
+  .wt-li .rx-chev{width:16px;height:16px;color:#5d6069;flex:none}
+  .wt-li.wt-danger,.wt-li.wt-danger>svg:first-child{color:#ff6b5e}
+  .wt-me{display:flex;align-items:center;gap:16px;padding:18px 16px}
+  .wt-me .rx-av{width:64px;height:64px;font-size:22px}
+  .wt-me b{display:block;font:700 20px Barlow,system-ui,sans-serif}
+  .wt-me small{display:block;color:#8b8e97;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .wt-lrow{display:flex;align-items:center;gap:14px;min-height:56px;padding:8px 16px}
+  .wt-lrow>svg{width:20px;height:20px;color:#a3a6ae;flex:none}
+  .wt-lrow>span{flex:1;font-weight:500}
+  .wt-seg{display:inline-flex;padding:3px;border-radius:999px;background:#0e0f13;border:1px solid #2a2c33}
+  .wt-seg button{border:0;background:none;color:#a3a6ae;font:600 14px Barlow,system-ui,sans-serif;padding:7px 12px;border-radius:999px;cursor:pointer;display:flex;align-items:center;gap:6px;transition:background .2s,color .2s}
+  .wt-seg button[aria-pressed="true"]{background:#f4f4f2;color:#0b0c0f}
 
   /* Share */
-  .rx-sh-pick{position:relative;display:block;margin:0 0 16px}
-  .rx-sh-pick select{appearance:none;-webkit-appearance:none;width:100%;height:52px;padding:0 44px 0 16px;border-radius:14px;border:1px solid #2a2c33;background:#15161b;color:#f2f2ef;font:600 16px Barlow,system-ui,sans-serif;cursor:pointer}
-  .rx-sh-pick::after{content:"";position:absolute;right:18px;top:50%;width:8px;height:8px;border-right:2px solid #8b8e97;border-bottom:2px solid #8b8e97;transform:translateY(-70%) rotate(45deg);pointer-events:none}
-  .rx-sh-kinds{display:flex;padding:4px;border-radius:999px;background:#15161b;border:1px solid #25272e;margin:0 0 16px;position:relative}
-  .rx-sh-kinds button{flex:1;position:relative;z-index:1;height:40px;border:0;background:none;border-radius:999px;color:#9a9da6;font:600 14.5px Barlow,system-ui,sans-serif;cursor:pointer;transition:color .25s;white-space:nowrap}
-  .rx-sh-kinds button[aria-selected="true"]{color:#0b0c0f}
-  .rx-sh-kinds .rx-kind-ind{position:absolute;top:4px;bottom:4px;left:4px;border-radius:999px;background:#f4f4f2;transition:transform .42s cubic-bezier(.34,1.25,.5,1),width .3s;z-index:0}
-  .rx-sh-kinds i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#FF5A1F;margin-left:6px;vertical-align:2px}
-  .rx-car{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:4px calc(50% - var(--cw)/2) 6px;margin:0 -18px;--cw:min(62vw,300px)}
-  .rx-car::-webkit-scrollbar{display:none}
-  .rx-slide{flex:none;width:var(--cw);aspect-ratio:9/16;scroll-snap-align:center;border-radius:20px;overflow:hidden;position:relative;background:#15161b;box-shadow:0 18px 50px rgba(0,0,0,.5);transform:scale(.92);opacity:.55;transition:transform .35s cubic-bezier(.2,.85,.25,1),opacity .35s}
-  .rx-slide.on{transform:none;opacity:1}
-  .rx-slide canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
-  .rx-slide canvas:active{cursor:grabbing}
-  .rx-slide .rx-drag{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);padding:8px 14px;border-radius:999px;background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;font:600 13px Barlow,system-ui,sans-serif;pointer-events:none;opacity:0;transition:opacity .3s;white-space:nowrap}
-  .rx-slide.on .rx-drag.show{opacity:1}
-  .rx-sh-acts{display:flex;gap:10px;margin:18px 0 10px}
-  .rx-sh-acts button{height:54px;border-radius:16px;font:700 16px Barlow,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;gap:9px;cursor:pointer;border:1px solid #2f3139;background:#17181d;color:#f2f2ef;transition:transform .15s,background .2s}
-  .rx-sh-acts button:active{transform:scale(.97)}
-  .rx-sh-acts button svg{width:19px;height:19px}
-  .rx-sh-acts .rx-sh-copy{flex:1}
-  .rx-sh-acts .rx-sh-go{flex:1.35;background:#FF5A1F;border-color:#FF5A1F;color:#fff;box-shadow:0 10px 28px rgba(255,90,31,.28)}
-  .rx-sh-acts .rx-sh-copy.done{border-color:#3b8a54;color:#7fe0a0}
-  .rx-sh-tip{font-size:13.5px;color:#7d808a;text-align:center;margin:0 0 6px}
-  .rx-sh-tip b{color:#b5b8bf;font-weight:600}
-  .rx-sh-photo{display:flex;align-items:center;gap:12px;padding:12px 16px}
-  .rx-sh-thumb{width:46px;height:46px;border-radius:12px;background:#22242a center/cover no-repeat;flex:none}
-  .rx-sh-photo>div{flex:1;min-width:0}
-  .rx-sh-photo b{display:block;font-weight:600}
-  .rx-sh-photo small{color:#8b8e97;font-size:13.5px}
-  .rx-sbtn{height:38px;padding:0 14px;border-radius:999px;border:1px solid #2f3139;background:#1d1e24;color:#f2f2ef;font:600 14px Barlow,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
-  .rx-sbtn:hover{background:#25262d}
-  .rx-zoom{display:flex;align-items:center;gap:12px;padding:4px 16px 14px}
-  .rx-zoom svg{width:16px;height:16px;color:#7d808a;flex:none}
-  .rx-zoom input{flex:1;accent-color:#FF5A1F}
-  .rx-chips{display:flex;flex-wrap:wrap;gap:8px;padding:4px 16px 16px}
-  .rx-chip{height:44px;padding:0 14px;border-radius:12px;border:1px solid #2a2c33;background:#0f1014;display:flex;align-items:center;gap:8px;cursor:pointer;color:#c9cbd0;font:600 13.5px Barlow,system-ui,sans-serif;transition:border-color .2s,background .2s,opacity .2s}
-  .rx-chip img{height:20px;max-width:70px;object-fit:contain;opacity:.75}
-  .rx-chip[aria-pressed="true"]{border-color:#FF5A1F;background:rgba(255,90,31,.1);color:#fff}
-  .rx-chip[aria-pressed="true"] img{opacity:1}
-  .rx-chip:disabled{opacity:.4;cursor:default}
-  .rx-sel{position:relative;flex:none}
-  .rx-sel select{appearance:none;-webkit-appearance:none;height:38px;padding:0 34px 0 14px;border-radius:999px;border:1px solid #2f3139;background:#1d1e24;color:#f2f2ef;font:600 14px Barlow,system-ui,sans-serif;cursor:pointer;max-width:170px}
-  .rx-sel::after{content:"";position:absolute;right:14px;top:50%;width:6px;height:6px;border-right:2px solid #8b8e97;border-bottom:2px solid #8b8e97;transform:translateY(-70%) rotate(45deg);pointer-events:none}
-  .rx-sh-empty{text-align:center;padding:40px 10px;color:#9a9da6}
-  .rx-sh-empty b{display:block;color:#f2f2ef;font-size:18px;margin-bottom:6px}
+  .wt-sh-pick{position:relative;display:block;margin:0 0 16px}
+  .wt-sh-pick select{appearance:none;-webkit-appearance:none;width:100%;height:52px;padding:0 44px 0 16px;border-radius:14px;border:1px solid #2a2c33;background:#15161b;color:#f2f2ef;font:600 16px Barlow,system-ui,sans-serif;cursor:pointer}
+  .wt-sh-pick::after{content:"";position:absolute;right:18px;top:50%;width:8px;height:8px;border-right:2px solid #8b8e97;border-bottom:2px solid #8b8e97;transform:translateY(-70%) rotate(45deg);pointer-events:none}
+  .wt-sh-kinds{display:flex;padding:4px;border-radius:999px;background:#15161b;border:1px solid #25272e;margin:0 0 16px;position:relative}
+  .wt-sh-kinds button{flex:1;position:relative;z-index:1;height:40px;border:0;background:none;border-radius:999px;color:#9a9da6;font:600 14.5px Barlow,system-ui,sans-serif;cursor:pointer;transition:color .25s;white-space:nowrap}
+  .wt-sh-kinds button[aria-selected="true"]{color:#0b0c0f}
+  .wt-sh-kinds .wt-kind-ind{position:absolute;top:4px;bottom:4px;left:4px;border-radius:999px;background:#f4f4f2;transition:transform .42s cubic-bezier(.34,1.25,.5,1),width .3s;z-index:0}
+  .wt-sh-kinds i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#FF5A1F;margin-left:6px;vertical-align:2px}
+  .wt-car{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:4px calc(50% - var(--cw)/2) 6px;margin:0 -18px;--cw:max(190px,min(62vw,300px,calc((100vh - 455px) * .5625)))}
+  @supports (height:100dvh){.wt-car{--cw:max(190px,min(62vw,300px,calc((100dvh - 455px) * .5625)))}}
+  .wt-car::-webkit-scrollbar{display:none}
+  .wt-slide{flex:none;width:var(--cw);aspect-ratio:9/16;scroll-snap-align:center;border-radius:20px;overflow:hidden;position:relative;background:#15161b;box-shadow:0 18px 50px rgba(0,0,0,.5);transform:scale(.92);opacity:.55;transition:transform .35s cubic-bezier(.2,.85,.25,1),opacity .35s}
+  .wt-slide.on{transform:none;opacity:1}
+  .wt-slide canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+  .wt-slide canvas:active{cursor:grabbing}
+  .wt-slide .wt-drag{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);padding:8px 14px;border-radius:999px;background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;font:600 13px Barlow,system-ui,sans-serif;pointer-events:none;opacity:0;transition:opacity .3s;white-space:nowrap}
+  .wt-slide.on .wt-drag.show{opacity:1}
+  .wt-sh-acts{display:flex;gap:10px;margin:16px 0 10px}
+  #rx-pane-share .wt-ph-s{margin-bottom:14px}
+  #rx-pane-share .wt-sh-pick,#rx-pane-share .wt-sh-kinds{margin-bottom:12px}
+  .wt-sh-acts button{height:54px;border-radius:16px;font:700 16px Barlow,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;gap:9px;cursor:pointer;border:1px solid #2f3139;background:#17181d;color:#f2f2ef;transition:transform .15s,background .2s}
+  .wt-sh-acts button:active{transform:scale(.97)}
+  .wt-sh-acts button svg{width:19px;height:19px}
+  .wt-sh-acts .wt-sh-copy{flex:1}
+  .wt-sh-acts .wt-sh-go{flex:1.35;background:#FF5A1F;border-color:#FF5A1F;color:#fff;box-shadow:0 10px 28px rgba(255,90,31,.28)}
+  .wt-sh-acts .wt-sh-copy.done{border-color:#3b8a54;color:#7fe0a0}
+  .wt-sh-tip{font-size:13.5px;color:#7d808a;text-align:center;margin:0 0 6px}
+  .wt-sh-tip b{color:#b5b8bf;font-weight:600}
+  .wt-sh-photo{display:flex;align-items:center;gap:12px;padding:12px 16px}
+  .wt-sh-thumb{width:46px;height:46px;border-radius:12px;background:#22242a center/cover no-repeat;flex:none}
+  .wt-sh-photo>div{flex:1;min-width:0}
+  .wt-sh-photo b{display:block;font-weight:600}
+  .wt-sh-photo small{color:#8b8e97;font-size:13.5px}
+  .wt-sbtn{height:38px;padding:0 14px;border-radius:999px;border:1px solid #2f3139;background:#1d1e24;color:#f2f2ef;font:600 14px Barlow,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+  .wt-sbtn:hover{background:#25262d}
+  .wt-zoom{display:flex;align-items:center;gap:12px;padding:4px 16px 14px}
+  .wt-zoom svg{width:16px;height:16px;color:#7d808a;flex:none}
+  .wt-zoom input{flex:1;accent-color:#FF5A1F}
+  .wt-chips{display:flex;flex-wrap:wrap;gap:8px;padding:4px 16px 16px}
+  .wt-chip{height:44px;padding:0 14px;border-radius:12px;border:1px solid #2a2c33;background:#0f1014;display:flex;align-items:center;gap:8px;cursor:pointer;color:#c9cbd0;font:600 13.5px Barlow,system-ui,sans-serif;transition:border-color .2s,background .2s,opacity .2s}
+  .wt-chip img{height:20px;max-width:70px;object-fit:contain;opacity:.75}
+  .wt-chip[aria-pressed="true"]{border-color:#FF5A1F;background:rgba(255,90,31,.1);color:#fff}
+  .wt-chip[aria-pressed="true"] img{opacity:1}
+  .wt-chip:disabled{opacity:.4;cursor:default}
+  .wt-sel{position:relative;flex:none}
+  .wt-sel select{appearance:none;-webkit-appearance:none;height:38px;padding:0 34px 0 14px;border-radius:999px;border:1px solid #2f3139;background:#1d1e24;color:#f2f2ef;font:600 14px Barlow,system-ui,sans-serif;cursor:pointer;max-width:170px}
+  .wt-sel::after{content:"";position:absolute;right:14px;top:50%;width:6px;height:6px;border-right:2px solid #8b8e97;border-bottom:2px solid #8b8e97;transform:translateY(-70%) rotate(45deg);pointer-events:none}
+  .wt-sh-empty{text-align:center;padding:40px 10px;color:#9a9da6}
+  .wt-sh-empty b{display:block;color:#f2f2ef;font-size:18px;margin-bottom:6px}
   @media (min-width:900px){
-    .rx-pane-in.wide{max-width:980px;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:40px;align-items:start}
-    .rx-pane-in.wide .rx-sh-l{position:sticky;top:0}
-    .rx-car{--cw:300px;margin:0}
+    .wt-pane-in.wide{max-width:980px;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:40px;align-items:start}
+    .wt-pane-in.wide .wt-sh-l{position:sticky;top:0}
+    .wt-car,.wt-car[class]{--cw:max(200px,min(300px,calc((100vh - 360px) * .5625)));margin:0}
   }
-  @media (prefers-reduced-motion:reduce){.rx-tabs,.rx-tabs .rx-ind,.rx-pane,.rx-slide,.rx-sh-kinds .rx-kind-ind{transition:none !important}}
+  @media (prefers-reduced-motion:reduce){.rx-tabs,.rx-tabs .rx-ind,.wt-pane,.wt-slide,.wt-sh-kinds .wt-kind-ind{transition:none !important}}
   `;
 
   const TZS = [["London", "Europe/London"], ["Paris", "Europe/Paris"], ["Dubai", "Asia/Dubai"], ["Mumbai", "Asia/Kolkata"], ["Singapore", "Asia/Singapore"], ["Shanghai", "Asia/Shanghai"], ["Tokyo", "Asia/Tokyo"], ["Sydney", "Australia/Sydney"], ["Auckland", "Pacific/Auckland"], ["Johannesburg", "Africa/Johannesburg"], ["São Paulo", "America/Sao_Paulo"], ["New York", "America/New_York"], ["Chicago", "America/Chicago"], ["Mexico City", "America/Mexico_City"], ["Los Angeles", "America/Los_Angeles"]];
@@ -1496,7 +1499,7 @@
       });
       if (t !== "page" && !panes[t]) panes[t] = t === "share" ? shareStudio(ctx) : accountPane(ctx);
       Object.entries(panes).forEach(([k, el]) => el.classList.toggle("on", k === t));
-      document.documentElement.classList.toggle("rx-pane-on", t !== "page");
+      document.documentElement.classList.toggle("wt-pane-on", t !== "page");
       if (t === "share") panes.share.__open?.();
       try { history.replaceState(null, "", t === "page" ? location.pathname + location.search : "#" + t); } catch (e) {}
     }
@@ -1513,8 +1516,8 @@
   }
 
   function pane(id, html, wide) {
-    const el = document.createElement("section"); el.className = "rx-pane"; el.id = id; el.setAttribute("role", "tabpanel");
-    el.innerHTML = `<div class="rx-pane-in${wide ? " wide" : ""}">${html}</div>`;
+    const el = document.createElement("section"); el.className = "wt-pane"; el.id = id; el.setAttribute("role", "tabpanel");
+    el.innerHTML = `<div class="wt-pane-in${wide ? " wide" : ""}">${html}</div>`;
     document.body.appendChild(el); return el;
   }
 
@@ -1528,30 +1531,30 @@
     const curL = (ls.find(l => l.getAttribute("aria-pressed") === "true") || ls[0])?.dataset.lang;
     const url = R.pageUrl, short = url.replace(/^https?:\/\//, "").replace(/\/$/, "");
     const el = pane("rx-pane-acct", `
-      <h1 class="rx-ph-t">Account</h1><p class="rx-ph-s">Your profile, subscription and settings.</p>
-      <div class="rx-grp"><div class="rx-me"><span class="rx-av" style="${photo ? `background-image:url('${esc(photo)}')` : ""}">${photo ? "" : esc(initials)}</span><div style="min-width:0"><b>${esc(p.display_name)}</b><small>${esc(ME.email || "")}</small></div></div></div>
-      <div class="rx-grp-l">Your page</div>
-      <div class="rx-grp">
-        <button class="rx-li" data-a="profile">${PEN}<span>Edit profile</span><small>Photo, name, logo, socials</small>${CHEV}</button>
-        <button class="rx-li" data-a="copy">${LINK}<span>Copy page link</span><small>${esc(short)}</small></button>
-        <button class="rx-li" data-a="open">${GLOBE}<span>Open my fan page</span>${CHEV}</button>
+      <h1 class="wt-ph-t">Account</h1><p class="wt-ph-s">Your profile, subscription and settings.</p>
+      <div class="wt-grp"><div class="wt-me"><span class="rx-av" style="${photo ? `background-image:url('${esc(photo)}')` : ""}">${photo ? "" : esc(initials)}</span><div style="min-width:0"><b>${esc(p.display_name)}</b><small>${esc(ME.email || "")}</small></div></div></div>
+      <div class="wt-grp-l">Your page</div>
+      <div class="wt-grp">
+        <button class="wt-li" data-a="profile">${PEN}<span>Edit profile</span><small>Photo, name, logo, socials</small>${CHEV}</button>
+        <button class="wt-li" data-a="copy">${LINK}<span>Copy page link</span><small>${esc(short)}</small></button>
+        <button class="wt-li" data-a="open">${GLOBE}<span>Open my fan page</span>${CHEV}</button>
       </div>
-      <div class="rx-grp-l">Settings</div>
-      <div class="rx-grp">
-        ${BILL_ON ? `<button class="rx-li" data-a="billing">${STAR}<span>Subscription</span>${CHEV}</button>` : ""}
-        ${ls.length ? `<div class="rx-lrow">${GLOBE}<span>Language</span><div class="rx-seg" role="group" aria-label="Language">${ls.map(l => { const [fl, n] = LN[l.dataset.lang] || ["", l.dataset.lang.toUpperCase()]; return `<button type="button" data-lang="${l.dataset.lang}" aria-pressed="${l.dataset.lang === curL}" aria-label="${esc(n)}"><span aria-hidden="true">${fl}</span>${esc(l.dataset.lang.toUpperCase())}</button>`; }).join("")}</div></div>` : ""}
-        <button class="rx-li" data-a="pw">${KEY}<span>Security</span><small>Password</small>${CHEV}</button>
+      <div class="wt-grp-l">Settings</div>
+      <div class="wt-grp">
+        ${BILL_ON ? `<button class="wt-li" data-a="billing">${STAR}<span>Subscription</span>${CHEV}</button>` : ""}
+        ${ls.length ? `<div class="wt-lrow">${GLOBE}<span>Language</span><div class="wt-seg" role="group" aria-label="Language">${ls.map(l => { const [fl, n] = LN[l.dataset.lang] || ["", l.dataset.lang.toUpperCase()]; return `<button type="button" data-lang="${l.dataset.lang}" aria-pressed="${l.dataset.lang === curL}" aria-label="${esc(n)}"><span aria-hidden="true">${fl}</span>${esc(l.dataset.lang.toUpperCase())}</button>`; }).join("")}</div></div>` : ""}
+        <button class="wt-li" data-a="pw">${KEY}<span>Security</span><small>Password</small>${CHEV}</button>
       </div>
-      <div class="rx-grp-l">Pages</div>
-      <div class="rx-grp">
-        ${others.map(x => `<button class="rx-li" data-slug="${esc(x.profiles.slug)}" data-id="${x.profiles.id}">${USER}<span>${esc(x.profiles.display_name)}</span>${CHEV}</button>`).join("")}
-        <button class="rx-li" data-a="new">${PLUS}<span>Create another page</span>${CHEV}</button>
+      <div class="wt-grp-l">Pages</div>
+      <div class="wt-grp">
+        ${others.map(x => `<button class="wt-li" data-slug="${esc(x.profiles.slug)}" data-id="${x.profiles.id}">${USER}<span>${esc(x.profiles.display_name)}</span>${CHEV}</button>`).join("")}
+        <button class="wt-li" data-a="new">${PLUS}<span>Create another page</span>${CHEV}</button>
       </div>
-      <div class="rx-grp" style="margin-top:22px"><button class="rx-li rx-danger" data-a="out">${OUT}<span>Log out</span></button></div>`);
+      <div class="wt-grp" style="margin-top:22px"><button class="wt-li wt-danger" data-a="out">${OUT}<span>Log out</span></button></div>`);
     el.onclick = async e => {
       const lb = e.target.closest("[data-lang]");
-      if (lb) { document.querySelector(`.lang [data-lang="${lb.dataset.lang}"]`)?.click(); el.querySelectorAll(".rx-seg [data-lang]").forEach(x => x.setAttribute("aria-pressed", String(x === lb))); return; }
-      const b = e.target.closest(".rx-li"); if (!b) return;
+      if (lb) { document.querySelector(`.lang [data-lang="${lb.dataset.lang}"]`)?.click(); el.querySelectorAll(".wt-seg [data-lang]").forEach(x => x.setAttribute("aria-pressed", String(x === lb))); return; }
+      const b = e.target.closest(".wt-li"); if (!b) return;
       if (b.dataset.slug) { localStorage.setItem("rnx_profile", b.dataset.id); location.href = editUrl(b.dataset.slug); return; }
       const a = b.dataset.a;
       if (a === "profile") editProfile();
@@ -1580,34 +1583,34 @@
     const shortUrl = R.pageUrl.replace(/^https?:\/\//, "").replace(/\/$/, "");
 
     if (!upcoming.length) {
-      return pane("rx-pane-share", `<h1 class="rx-ph-t">Share</h1><p class="rx-ph-s">Ready-made Instagram Stories for your race weekends.</p>
-        <div class="rx-grp rx-sh-empty"><b>No upcoming races yet</b>Add the championships you race in on My page, and your share cards appear here.</div>`);
+      return pane("rx-pane-share", `<h1 class="wt-ph-t">Share</h1><p class="wt-ph-s">Ready-made Instagram Stories for your race weekends.</p>
+        <div class="wt-grp wt-sh-empty"><b>No upcoming races yet</b>Add the championships you race in on My page, and your share cards appear here.</div>`);
     }
     const ZOOM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';
     const el = pane("rx-pane-share", `
-      <div class="rx-sh-l">
-        <h1 class="rx-ph-t">Share</h1><p class="rx-ph-s">Ready-made Instagram Stories for your race weekends.</p>
-        <label class="rx-sh-pick"><span class="rx-sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Race</span><select id="rx-sh-ev">${upcoming.map(e => `<option value="${e.uuid || e.id}">${esc(nmOf(e.name))} · ${fmtR(e.s, e.e)}</option>`).join("")}</select></label>
-        <div class="rx-sh-kinds" role="tablist" aria-label="Card"><span class="rx-kind-ind" aria-hidden="true"></span>${["week", "weekend", "day"].map(k => `<button role="tab" data-k="${k}" aria-selected="false">${{ week: "Race week", weekend: "This weekend", day: "Race day" }[k]}</button>`).join("")}</div>
-        <div class="rx-car" id="rx-car">${["week", "weekend", "day"].map(k => `<div class="rx-slide" data-k="${k}"><canvas aria-label="${{ week: "Race week", weekend: "This weekend", day: "Race day" }[k]} card preview"></canvas><span class="rx-drag">Drag to frame your photo</span></div>`).join("")}</div>
-        <div class="rx-sh-acts"><button type="button" class="rx-sh-copy" id="rx-sh-copy">${COPY}<span>Copy my link</span></button><button type="button" class="rx-sh-go" id="rx-sh-go">${canFiles ? SHARE : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg>'}<span>${canFiles ? "Share" : "Download image"}</span></button></div>
-        <p class="rx-sh-tip">${canFiles ? "<b>Share</b> → Instagram → Story, then add a <b>Link sticker</b> and paste your link." : "Download the image, post it as a Story, then add a <b>Link sticker</b> with your link."}</p>
+      <div class="wt-sh-l">
+        <h1 class="wt-ph-t">Share</h1><p class="wt-ph-s">Instagram Stories for your race weekends.</p>
+        <label class="wt-sh-pick"><span class="wt-sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Race</span><select id="wt-sh-ev">${upcoming.map(e => `<option value="${e.uuid || e.id}">${esc(nmOf(e.name))} · ${fmtR(e.s, e.e)}</option>`).join("")}</select></label>
+        <div class="wt-sh-kinds" role="tablist" aria-label="Card"><span class="wt-kind-ind" aria-hidden="true"></span>${["week", "weekend", "day"].map(k => `<button role="tab" data-k="${k}" aria-selected="false">${{ week: "Race week", weekend: "This weekend", day: "Race day" }[k]}</button>`).join("")}</div>
+        <div class="wt-car" id="wt-car">${["week", "weekend", "day"].map(k => `<div class="wt-slide" data-k="${k}"><canvas aria-label="${{ week: "Race week", weekend: "This weekend", day: "Race day" }[k]} card preview"></canvas><span class="wt-drag">Drag to frame your photo</span></div>`).join("")}</div>
+        <div class="wt-sh-acts"><button type="button" class="wt-sh-copy" id="wt-sh-copy">${COPY}<span>Copy my link</span></button><button type="button" class="wt-sh-go" id="wt-sh-go">${canFiles ? SHARE : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg>'}<span>${canFiles ? "Share" : "Download image"}</span></button></div>
+        <p class="wt-sh-tip">${canFiles ? "<b>Share</b> → Instagram → Story, then add a <b>Link sticker</b> and paste your link." : "Download the image, post it as a Story, then add a <b>Link sticker</b> with your link."}</p>
       </div>
-      <div class="rx-sh-r">
-        <div class="rx-grp-l">Photo</div>
-        <div class="rx-grp">
-          <div class="rx-sh-photo"><span class="rx-sh-thumb" id="rx-sh-thumb"></span><div><b id="rx-sh-pt">Profile photo</b><small>Used for this race only</small></div><button type="button" class="rx-sbtn" id="rx-sh-ph">Change</button></div>
-          <div class="rx-zoom">${ZOOM}<input type="range" id="rx-sh-z" min="1" max="2.5" step="0.01" value="1" aria-label="Zoom"></div>
-          <button type="button" class="rx-li" id="rx-sh-reset" hidden style="min-height:48px;font-size:15px;color:#a3a6ae">${CAM}<span>Use my profile photo</span></button>
+      <div class="wt-sh-r">
+        <div class="wt-grp-l">Photo</div>
+        <div class="wt-grp">
+          <div class="wt-sh-photo"><span class="wt-sh-thumb" id="wt-sh-thumb"></span><div><b id="wt-sh-pt">Profile photo</b><small>Used for this race only</small></div><button type="button" class="wt-sbtn" id="wt-sh-ph">Change</button></div>
+          <div class="wt-zoom">${ZOOM}<input type="range" id="wt-sh-z" min="1" max="2.5" step="0.01" value="1" aria-label="Zoom"></div>
+          <button type="button" class="wt-li" id="wt-sh-reset" hidden style="min-height:48px;font-size:15px;color:#a3a6ae">${CAM}<span>Use my profile photo</span></button>
         </div>
-        ${sps.length ? `<div class="rx-grp-l">Partner logos</div><div class="rx-grp"><div class="rx-chips" id="rx-sh-sp" style="padding-top:14px">${sps.map(x => `<button type="button" class="rx-chip" data-sp="${x.id}" aria-pressed="false" title="${esc(x.name)}"><img src="${esc(spLogo(x))}" alt="">${esc(x.name)}</button>`).join("")}</div></div>` : ""}
-        <div class="rx-grp-l">Times</div>
-        <div class="rx-grp"><div class="rx-lrow">${GLOBE}<span>Second time zone<small style="display:block;color:#8b8e97;font-size:13.5px;font-weight:400">Shown next to local race time</small></span><label class="rx-sel"><select id="rx-sh-tz" aria-label="Second time zone"><option value="">Off</option>${TZS.map(([c, z]) => `<option value="${z}">${esc(c)}</option>`).join("")}</select></label></div></div>
+        ${sps.length ? `<div class="wt-grp-l">Partner logos</div><div class="wt-grp"><div class="wt-chips" id="wt-sh-sp" style="padding-top:14px">${sps.map(x => `<button type="button" class="wt-chip" data-sp="${x.id}" aria-pressed="false" title="${esc(x.name)}"><img src="${esc(spLogo(x))}" alt="">${esc(x.name)}</button>`).join("")}</div></div>` : ""}
+        <div class="wt-grp-l">Times</div>
+        <div class="wt-grp"><div class="wt-lrow">${GLOBE}<span>Second time zone<small style="display:block;color:#8b8e97;font-size:13.5px;font-weight:400">Shown next to local race time</small></span><label class="wt-sel"><select id="wt-sh-tz" aria-label="Second time zone"><option value="">Off</option>${TZS.map(([c, z]) => `<option value="${z}">${esc(c)}</option>`).join("")}</select></label></div></div>
       </div>`, true);
 
     // state
     const S2 = { ev: upcoming[0], kind: null, imgs: {}, blobs: {}, photo: null };
-    const canv = Object.fromEntries([...el.querySelectorAll(".rx-slide")].map(s => [s.dataset.k, s.querySelector("canvas")]));
+    const canv = Object.fromEntries([...el.querySelectorAll(".wt-slide")].map(s => [s.dataset.k, s.querySelector("canvas")]));
     const loadImg = src => S2.imgs[src] || (S2.imgs[src] = new Promise(res => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }));
     const evKey = () => S2.ev.uuid || S2.ev.id;
     const photoUrl = () => saved.photos[evKey()] || p.photo_url || p.hero_url || "";
@@ -1636,10 +1639,10 @@
     }
     async function refreshPhoto() {
       const u = photoUrl(); S2.photo = u ? await loadImg(u) : null;
-      $("#rx-sh-thumb").style.backgroundImage = u ? `url('${u.replace(/'/g, "%27")}')` : "";
-      $("#rx-sh-pt").textContent = saved.photos[evKey()] ? "Your photo" : "Profile photo";
-      $("#rx-sh-reset").hidden = !saved.photos[evKey()];
-      $("#rx-sh-z").value = frame().z || 1;
+      $("#wt-sh-thumb").style.backgroundImage = u ? `url('${u.replace(/'/g, "%27")}')` : "";
+      $("#wt-sh-pt").textContent = saved.photos[evKey()] ? "Your photo" : "Profile photo";
+      $("#wt-sh-reset").hidden = !saved.photos[evKey()];
+      $("#wt-sh-z").value = frame().z || 1;
     }
     async function refreshLogos() {
       const ids = (saved.sp || []).filter(id => sps.some(x => x.id === id));
@@ -1648,23 +1651,23 @@
     }
 
     // card picker + carousel stay in step
-    const car = $("#rx-car"), kinds = [...el.querySelectorAll(".rx-sh-kinds [data-k]")], kind_ind = el.querySelector(".rx-kind-ind");
+    const car = $("#wt-car"), kinds = [...el.querySelectorAll(".wt-sh-kinds [data-k]")], kind_ind = el.querySelector(".wt-kind-ind");
     function setKind(k, scroll) {
       S2.kind = k;
       kinds.forEach((b, i) => { const on = b.dataset.k === k; b.setAttribute("aria-selected", String(on)); if (on) { kind_ind.style.width = b.offsetWidth + "px"; kind_ind.style.transform = `translateX(${b.offsetLeft - 4}px)`; } });
-      el.querySelectorAll(".rx-slide").forEach(s => s.classList.toggle("on", s.dataset.k === k));
-      if (scroll) { const s = el.querySelector(`.rx-slide[data-k="${k}"]`); car.scrollTo({ left: s.offsetLeft - (car.clientWidth - s.offsetWidth) / 2, behavior: scroll === "instant" ? "auto" : "smooth" }); }
+      el.querySelectorAll(".wt-slide").forEach(s => s.classList.toggle("on", s.dataset.k === k));
+      if (scroll) { const s = el.querySelector(`.wt-slide[data-k="${k}"]`); car.scrollTo({ left: s.offsetLeft - (car.clientWidth - s.offsetWidth) / 2, behavior: scroll === "instant" ? "auto" : "smooth" }); }
       if (!S2.blobs[k]) blobOf(k);
     }
     kinds.forEach(b => b.onclick = () => setKind(b.dataset.k, true));
     let st0 = 0;
     car.addEventListener("scroll", () => { clearTimeout(st0); st0 = setTimeout(() => {
       const mid = car.scrollLeft + car.clientWidth / 2; let best = null;
-      el.querySelectorAll(".rx-slide").forEach(s => { const d = Math.abs(s.offsetLeft + s.offsetWidth / 2 - mid); if (!best || d < best.d) best = { d, k: s.dataset.k }; });
+      el.querySelectorAll(".wt-slide").forEach(s => { const d = Math.abs(s.offsetLeft + s.offsetWidth / 2 - mid); if (!best || d < best.d) best = { d, k: s.dataset.k }; });
       if (best && best.k !== S2.kind) setKind(best.k);
     }, 90); }, { passive: true });
     // tapping a side card brings it to the middle
-    el.querySelectorAll(".rx-slide").forEach(s => s.addEventListener("click", () => { if (s.dataset.k !== S2.kind) setKind(s.dataset.k, true); }));
+    el.querySelectorAll(".wt-slide").forEach(s => s.addEventListener("click", () => { if (s.dataset.k !== S2.kind) setKind(s.dataset.k, true); }));
 
     function suggest() {
       const k = rnxCards.suggest(data(), TODAY);
@@ -1675,14 +1678,14 @@
     // drag (and pinch) the photo inside the active card
     { const ptrs = new Map(); let base = null;
       Object.entries(canv).forEach(([k, c]) => {
-        c.addEventListener("pointerdown", e => { if (k !== S2.kind || !S2.photo) return; c.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); base = null; el.querySelector(`.rx-slide[data-k="${k}"] .rx-drag`)?.classList.remove("show"); });
+        c.addEventListener("pointerdown", e => { if (k !== S2.kind || !S2.photo) return; c.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); base = null; el.querySelector(`.wt-slide[data-k="${k}"] .wt-drag`)?.classList.remove("show"); });
         c.addEventListener("pointermove", e => {
           if (!ptrs.has(e.pointerId) || k !== S2.kind) return;
           const prev = ptrs.get(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
           const fr = frame(), sc = rnxCards.W / c.clientWidth;
           if (ptrs.size === 2) {
             const [a, b] = [...ptrs.values()], dist = Math.hypot(a.x - b.x, a.y - b.y);
-            if (base) { fr.z = Math.min(2.5, Math.max(1, base.z * dist / base.d)); $("#rx-sh-z").value = fr.z; } else base = { d: dist, z: fr.z || 1 };
+            if (base) { fr.z = Math.min(2.5, Math.max(1, base.z * dist / base.d)); $("#wt-sh-z").value = fr.z; } else base = { d: dist, z: fr.z || 1 };
           } else {
             const [ox, oy] = rnxCards.overflow(k, S2.photo, fr.z || 1), f0 = focal();
             if (fr.fx == null) { fr.fx = f0.x; fr.fy = f0.y; }
@@ -1695,36 +1698,36 @@
         c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up);
       });
     }
-    $("#rx-sh-z").oninput = e => { frame().z = +e.target.value; render(true); };
-    $("#rx-sh-z").onchange = () => { keep(); render(); };
+    $("#wt-sh-z").oninput = e => { frame().z = +e.target.value; render(true); };
+    $("#wt-sh-z").onchange = () => { keep(); render(); };
 
-    $("#rx-sh-ev").onchange = async e => { S2.ev = upcoming.find(x => (x.uuid || x.id) === e.target.value) || upcoming[0]; await refreshPhoto(); setKind(suggest(), "instant"); render(); };
-    $("#rx-sh-tz").value = saved.tz2 || "";
-    $("#rx-sh-tz").onchange = e => { saved.tz2 = e.target.value; keep(); render(); };
+    $("#wt-sh-ev").onchange = async e => { S2.ev = upcoming.find(x => (x.uuid || x.id) === e.target.value) || upcoming[0]; await refreshPhoto(); setKind(suggest(), "instant"); render(); };
+    $("#wt-sh-tz").value = saved.tz2 || "";
+    $("#wt-sh-tz").onchange = e => { saved.tz2 = e.target.value; keep(); render(); };
     el.querySelectorAll("[data-sp]").forEach(b => b.onclick = async () => {
       const ids = new Set(saved.sp || []); ids.has(b.dataset.sp) ? ids.delete(b.dataset.sp) : ids.add(b.dataset.sp);
       saved.sp = sps.map(x => x.id).filter(id => ids.has(id)); keep(); await refreshLogos(); render();
     });
-    $("#rx-sh-ph").onclick = async () => {
+    $("#wt-sh-ph").onclick = async () => {
       const f = await pickFile(); if (!f) return;
-      const btn = $("#rx-sh-ph"); btn.disabled = true; btn.textContent = "Uploading…";
+      const btn = $("#wt-sh-ph"); btn.disabled = true; btn.textContent = "Uploading…";
       try {
         const u = await upload(await safePicture(f, false, 1800), `share/${p.id}-${Date.now()}.jpg`);
         saved.photos[evKey()] = u; saved.frames[u] = { z: 1 }; keep(); await refreshPhoto(); render();
-        el.querySelector(`.rx-slide[data-k="${S2.kind}"] .rx-drag`)?.classList.add("show");
+        el.querySelector(`.wt-slide[data-k="${S2.kind}"] .wt-drag`)?.classList.add("show");
       } catch (e) { alert("Couldn't upload the photo: " + e.message); }
       btn.disabled = false; btn.textContent = "Change";
     };
-    $("#rx-sh-reset").onclick = async () => { delete saved.photos[evKey()]; keep(); await refreshPhoto(); render(); };
+    $("#wt-sh-reset").onclick = async () => { delete saved.photos[evKey()]; keep(); await refreshPhoto(); render(); };
 
-    $("#rx-sh-copy").onclick = async () => {
-      const b = $("#rx-sh-copy");
+    $("#wt-sh-copy").onclick = async () => {
+      const b = $("#wt-sh-copy");
       try { await navigator.clipboard.writeText(R.pageUrl); } catch (e) { prompt("Your page link:", R.pageUrl); return; }
       b.classList.add("done"); b.innerHTML = `${CHECK}<span>Link copied</span>`; clearTimeout(b._t);
       b._t = setTimeout(() => { b.classList.remove("done"); b.innerHTML = `${COPY}<span>Copy my link</span>`; }, 2400);
     };
     // the image is made in advance, so the phone's share menu opens straight from the tap
-    $("#rx-sh-go").onclick = () => {
+    $("#wt-sh-go").onclick = () => {
       const blob = S2.blobs[S2.kind];
       const name = `${p.slug}-${S2.kind === "week" ? "race-week" : S2.kind === "weekend" ? "this-weekend" : "race-day"}.jpg`;
       if (!blob) { busy(true); setTimeout(() => busy(false), 600); return; }

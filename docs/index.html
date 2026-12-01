@@ -47,15 +47,36 @@
   .cta .btn{flex:1 1 auto;min-width:150px}
   .note{margin-top:14px;font-size:14px;color:var(--mute)}
 
-  /* phone with a live page */
-  .phone-col{display:flex;justify-content:center}
-  .phone{position:relative;width:min(300px,78vw);aspect-ratio:9/19.3;border-radius:46px;padding:11px;background:linear-gradient(160deg,#2b2d34,#121317 40%,#24262c);box-shadow:0 40px 80px -30px rgba(0,0,0,.8),0 0 0 1px #34363d inset,0 0 70px -10px rgba(255,90,31,.25)}
-  .screen{position:relative;width:100%;height:100%;border-radius:36px;overflow:hidden;background:#000}
-  .screen iframe{background:#0B0C0F;position:absolute;top:0;left:0;border:0;width:390px;height:844px;transform-origin:0 0;pointer-events:none}
-  .notch{position:absolute;top:19px;left:50%;transform:translateX(-50%);width:84px;height:24px;border-radius:14px;background:#000;z-index:2}
-  .live{position:absolute;left:50%;bottom:-16px;transform:translateX(-50%);display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:#15161b;border:1px solid var(--line);font:600 13px Barlow,sans-serif;color:var(--dim);white-space:nowrap;text-decoration:none;z-index:3}
+  /* iPhone 16 Pro, to scale: 393 x 852 pt screen, ~18 pt of glass and frame around it. --s = device width / 429 */
+  .phone-col{display:flex;justify-content:center;padding:6px 0 40px}
+  .device{--s:.7;position:relative;width:min(300px,76vw);aspect-ratio:429/888;flex:none;filter:drop-shadow(0 calc(var(--s)*60px) calc(var(--s)*70px) rgba(0,0,0,.65))}
+  .device::before{content:"";position:absolute;inset:calc(var(--s)*-60px);background:radial-gradient(50% 45% at 50% 45%,rgba(255,90,31,.22),transparent 70%);z-index:-1;pointer-events:none}
+  .frame{position:absolute;inset:0;border-radius:calc(var(--s)*72px);background:linear-gradient(135deg,#8d8f94 0%,#4a4c51 18%,#2c2d31 40%,#1d1e21 60%,#5a5c61 85%,#9a9ca1 100%);box-shadow:inset 0 0 0 calc(var(--s)*1px) rgba(255,255,255,.25),inset 0 0 calc(var(--s)*3px) calc(var(--s)*1.5px) rgba(0,0,0,.6)}
+  .glass{position:absolute;inset:calc(var(--s)*4.5px);border-radius:calc(var(--s)*68px);background:#000;box-shadow:inset 0 0 0 calc(var(--s)*1px) #1a1a1c}
+  .screen{position:absolute;left:calc(var(--s)*18px);top:calc(var(--s)*18px);width:calc(var(--s)*393px);height:calc(var(--s)*852px);border-radius:calc(var(--s)*55px);overflow:hidden;background:#000;isolation:isolate}
+  .vp{position:absolute;left:0;top:0;width:393px;height:852px;transform:scale(var(--s));transform-origin:0 0;background:#0B0C0F}
+  .vp iframe{position:absolute;left:0;top:54px;width:393px;height:798px;border:0;background:#0B0C0F;pointer-events:none}
+  .sb{position:absolute;left:0;right:0;top:0;height:54px;background:#0B0C0F;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:4px 34px 0 50px;font:600 17px/1 -apple-system,BlinkMacSystemFont,'SF Pro Text',Barlow,sans-serif;letter-spacing:-.01em;z-index:2}
+  .sb .ico{display:flex;align-items:center;gap:7px}
+  .island{position:absolute;left:50%;top:11px;width:126px;height:37px;margin-left:-63px;border-radius:20px;background:#000;z-index:3}
+  .home{position:absolute;left:50%;bottom:8px;width:139px;height:5px;margin-left:-69.5px;border-radius:3px;background:rgba(255,255,255,.85);z-index:3;mix-blend-mode:difference}
+  .gloss{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(118deg,rgba(255,255,255,.07) 0%,rgba(255,255,255,.02) 28%,transparent 42%);pointer-events:none;z-index:4}
+  .btn-side{position:absolute;width:calc(var(--s)*4px);border-radius:calc(var(--s)*2px);background:linear-gradient(90deg,#3a3b3f,#8d8f94 60%,#4a4b4f)}
+  .b-act{left:calc(var(--s)*-3px);top:calc(var(--s)*190px);height:calc(var(--s)*36px)}
+  .b-vu{left:calc(var(--s)*-3px);top:calc(var(--s)*262px);height:calc(var(--s)*64px)}
+  .b-vd{left:calc(var(--s)*-3px);top:calc(var(--s)*342px);height:calc(var(--s)*64px)}
+  .b-pw{right:calc(var(--s)*-3px);top:calc(var(--s)*292px);height:calc(var(--s)*100px);transform:scaleX(-1)}
+  .b-cam{right:calc(var(--s)*-2.5px);top:calc(var(--s)*560px);height:calc(var(--s)*60px);width:calc(var(--s)*3px);transform:scaleX(-1)}
+  .live{position:absolute;left:50%;bottom:calc(var(--s)*-34px - 18px);transform:translateX(-50%);display:inline-flex;align-items:center;gap:8px;padding:9px 15px;border-radius:999px;background:rgba(21,22,27,.9);border:1px solid var(--line);font:600 13px Barlow,sans-serif;color:var(--dim);white-space:nowrap;text-decoration:none;z-index:5;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:border-color .2s}
+  .live:hover{border-color:#3a3d45}
   .live b{color:var(--ink)}
-  .dot{width:8px;height:8px;border-radius:50%;background:#5fcf6e;box-shadow:0 0 0 4px rgba(95,207,110,.18)}
+  .dot{width:8px;height:8px;border-radius:50%;background:#5fcf6e;box-shadow:0 0 0 4px rgba(95,207,110,.18);animation:pulse 2.4s ease-in-out infinite}
+  @keyframes pulse{50%{box-shadow:0 0 0 7px rgba(95,207,110,.05)}}
+  .vp .cover{position:absolute;inset:54px 0 0;background:#0B0C0F;transition:opacity .6s;z-index:1;display:grid;place-items:center}
+  .vp .cover.off{opacity:0;pointer-events:none}
+  .vp .cover i{width:28px;height:28px;border-radius:50%;border:3px solid #2a2c33;border-top-color:var(--acc);animation:spin .9s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){.dot,.vp .cover i{animation:none}}
 
   /* sections */
   section{padding:76px 0 0}
@@ -113,7 +134,7 @@
     .hero{padding:64px 0 20px}
     .hero .wrap{grid-template-columns:1.1fr .9fr;gap:40px}
     .cta .btn{flex:0 0 auto}
-    .phone{width:320px}
+    .device{width:330px}
     section{padding-top:120px}
     .auto{grid-template-columns:repeat(3,1fr);gap:18px}
     .card{padding:28px}
@@ -147,8 +168,23 @@
         <p class="note">No upkeep. Takes about 3 minutes.</p>
       </div>
       <div class="phone-col">
-        <div class="phone" id="phone">
-          <div class="screen" id="screen"><div class="notch"></div><iframe id="demo" title="A live Race Hub" loading="lazy" tabindex="-1" aria-hidden="true"></iframe></div>
+        <div class="device" id="device" role="img" aria-label="Louis Delétraz's live Race Hub on an iPhone">
+          <div class="frame"></div><div class="glass"></div>
+          <span class="btn-side b-act"></span><span class="btn-side b-vu"></span><span class="btn-side b-vd"></span><span class="btn-side b-pw"></span><span class="btn-side b-cam"></span>
+          <div class="screen">
+            <div class="vp">
+              <div class="sb"><span id="clock">9:41</span><span class="ico">
+                <svg width="19" height="12" viewBox="0 0 19 12" fill="#fff" aria-hidden="true"><rect x="0" y="8" width="3.2" height="4" rx="1"/><rect x="5.2" y="5.5" width="3.2" height="6.5" rx="1"/><rect x="10.4" y="3" width="3.2" height="9" rx="1"/><rect x="15.6" y="0" width="3.2" height="12" rx="1"/></svg>
+                <svg width="17" height="12" viewBox="0 0 17 12" fill="#fff" aria-hidden="true"><path d="M8.5 2.3c2.4 0 4.6.9 6.3 2.5l1.3-1.3A10.6 10.6 0 0 0 8.5.4 10.6 10.6 0 0 0 .9 3.5l1.3 1.3a8.8 8.8 0 0 1 6.3-2.5zm0 3.7c1.4 0 2.7.5 3.7 1.5l1.3-1.3a7 7 0 0 0-10 0l1.3 1.3c1-1 2.3-1.5 3.7-1.5zm0 3.6c.5 0 1 .2 1.3.6L8.5 11.5 7.2 10.2c.3-.4.8-.6 1.3-.6z"/></svg>
+                <svg width="27" height="13" viewBox="0 0 27 13" aria-hidden="true"><rect x=".5" y=".5" width="23" height="12" rx="3.8" fill="none" stroke="#fff" stroke-opacity=".4"/><rect x="2" y="2" width="20" height="9" rx="2.5" fill="#fff"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2z" fill="#fff" fill-opacity=".45"/></svg>
+              </span></div>
+              <div class="island"></div>
+              <iframe id="demo" title="A live Race Hub" tabindex="-1" aria-hidden="true"></iframe>
+              <div class="cover" id="cover"><i></i></div>
+              <div class="home"></div>
+            </div>
+            <div class="gloss"></div>
+          </div>
           <a class="live" href="louisdeletraz/" target="_blank" rel="noopener"><span class="dot"></span>Live page · <b>Louis Delétraz</b></a>
         </div>
       </div>
@@ -256,11 +292,33 @@
   const row = CH.map(c => `<span>${c}</span>`).join("") + `<span class="req">+ Request yours</span>`;
   document.getElementById("rail").innerHTML = row + row;
 
-  // a real Race Hub inside the phone, scaled to fit
-  const screen = document.getElementById("screen"), demo = document.getElementById("demo");
-  const fit = () => { const s = screen.clientWidth / 390; demo.style.transform = `scale(${s})`; demo.style.height = (screen.clientHeight / s) + "px"; };
+  // a real Race Hub inside the iPhone, at its real size (393 x 798 pt below the status bar), scaled to the drawing
+  const device = document.getElementById("device"), demo = document.getElementById("demo"), cover = document.getElementById("cover");
+  const fit = () => device.style.setProperty("--s", device.clientWidth / 429);
   fit(); addEventListener("resize", fit);
-  demo.src = BASE + "louisdeletraz/";
+  const now = new Date(); document.getElementById("clock").textContent = `${now.getHours()}:${String(now.getMinutes()).padStart(2, "0")}`;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  demo.addEventListener("load", () => {
+    setTimeout(() => cover.classList.add("off"), 700);
+    if (reduce) return;
+    // a slow, smooth look down the page and back, as a fan would scroll it
+    let w; try { w = demo.contentWindow; w.document; } catch (e) { return; }
+    const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    const glide = (to, ms) => new Promise(res => { const from = w.scrollY, t0 = performance.now(); const f = n => { const k = Math.min(1, (n - t0) / ms); w.scrollTo(0, from + (to - from) * ease(k)); k < 1 ? requestAnimationFrame(f) : res(); }; requestAnimationFrame(f); });
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    (async () => {
+      await wait(3200);
+      for (;;) {
+        const max = Math.max(0, w.document.documentElement.scrollHeight - w.innerHeight);
+        if (max < 80) return;
+        await glide(Math.min(max, 1100), 4200); await wait(1800);
+        await glide(0, 2600); await wait(4200);
+      }
+    })();
+  });
+  // load it once the phone is about to be seen
+  const load = () => { if (!demo.src) demo.src = BASE + "louisdeletraz/"; };
+  "IntersectionObserver" in window ? new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { load(); o.disconnect(); } }, { rootMargin: "200px" }).observe(device) : load();
 
   // already signed in: go straight to your page
   try {

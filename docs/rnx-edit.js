@@ -1468,7 +1468,83 @@
     .wt-pane-in.wide .wt-sh-l{position:sticky;top:0}
     .wt-car,.wt-car[class]{--cw:max(200px,min(300px,calc((100vh - 430px) * .5625)));margin:0}
   }
-  @media (prefers-reduced-motion:reduce){.rx-tabs,.rx-tabs .rx-ind,.wt-pane,.wt-slide,.wt-sh-kinds .wt-kind-ind{transition:none !important}}
+
+  /* v2: thinner, see-through menu bar (Instagram-like) */
+  .rx-tabs{padding:4px;gap:2px;background:rgba(30,31,36,.38);-webkit-backdrop-filter:blur(22px) saturate(1.9);backdrop-filter:blur(22px) saturate(1.9);border:1px solid rgba(255,255,255,.13);box-shadow:0 8px 28px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.08)}
+  .rx-tabs .rx-ind{top:4px;left:4px;width:62px;height:44px;background:rgba(255,255,255,.17)}
+  .rx-tab{width:62px;height:44px}
+  .rx-tab svg{width:24px;height:24px}
+  .rx-tav{width:25px;height:25px;box-shadow:0 0 0 1.2px rgba(255,255,255,.4)}
+  .rx-tab[aria-selected="true"] .rx-tav{box-shadow:0 0 0 1.5px rgba(15,16,20,.9),0 0 0 3px #fff}
+  .rx-tdot{top:8px;right:15px;width:7px;height:7px;box-shadow:none}
+  body.rx-edit:not(.rx-view){padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  .wt-pane{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+
+  /* v2: Share */
+  .wt-eyebrow{font:600 12px Barlow,system-ui,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#FF5A1F;margin:6px 0 2px}
+  #rx-pane-share .wt-ph-t{font-size:30px;margin:0 0 16px}
+  .wt-sh-pick select{height:44px;border-radius:12px;font:500 15px Barlow,system-ui,sans-serif;background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.1)}
+  #rx-pane-share .wt-sh-pick,#rx-pane-share .wt-sh-kinds{margin-bottom:10px}
+  .wt-sh-kinds{padding:3px;background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.08)}
+  .wt-sh-kinds button{height:34px;font:500 14px Barlow,system-ui,sans-serif}
+  .wt-sh-kinds .wt-kind-ind{top:3px;bottom:3px;left:3px}
+  .wt-sh-photo{display:flex;justify-content:center;gap:8px;padding:2px 0 10px}
+  .wt-pill{height:34px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#e9e9ec;font:500 14px Barlow,system-ui,sans-serif;display:inline-flex;align-items:center;gap:7px;cursor:pointer;transition:background .2s}
+  .wt-pill:hover{background:rgba(255,255,255,.1)} .wt-pill svg{width:16px;height:16px}
+  .wt-pill-q{border-color:transparent;background:none;color:#9a9da6}
+  .wt-pill[hidden],.wt-adj-row[hidden]{display:none}
+  .wt-pill:disabled{opacity:.6}
+  .wt-slide{border-radius:18px}
+  .wt-adj-b{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);height:32px;padding:0 13px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(20,21,26,.45);-webkit-backdrop-filter:blur(14px) saturate(1.6);backdrop-filter:blur(14px) saturate(1.6);color:#fff;font:500 13px Barlow,system-ui,sans-serif;display:flex;align-items:center;gap:6px;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .25s}
+  .wt-adj-b svg{width:15px;height:15px}
+  .wt-slide.on .wt-adj-b{opacity:1;pointer-events:auto}
+  .wt-slide::after{bottom:54px}
+  .wt-sh-acts{gap:8px;margin:14px 0 8px}
+  .wt-sh-acts button{height:46px;border-radius:14px;font:500 15px Barlow,system-ui,sans-serif;gap:8px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04)}
+  .wt-sh-acts button svg{width:17px;height:17px}
+  .wt-sh-acts .wt-sh-go{flex:1;background:#FF5A1F;border-color:#FF5A1F;box-shadow:none;font-weight:600}
+  .wt-sh-tip{font-size:13px;color:#73767f}
+  .wt-car{--cw:max(180px,min(60vw,290px,calc((100vh - 400px) * .5625)))}
+  @supports (height:100dvh){.wt-car{--cw:max(180px,min(60vw,290px,calc((100dvh - 400px) * .5625)))}}
+  @media (min-width:900px){.wt-car,.wt-car[class]{--cw:max(200px,min(290px,calc((100vh - 400px) * .5625)))}}
+
+  /* Adjust page: preview + all options, one screen, no scrolling */
+  .wt-adj *,.wt-pane *{box-sizing:border-box}
+  .wt-adj{position:fixed;inset:0;z-index:960;background:rgba(8,9,12,.72);-webkit-backdrop-filter:blur(24px) saturate(1.3);backdrop-filter:blur(24px) saturate(1.3);opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s;color:#f2f2ef;font:15px/1.4 Barlow,system-ui,sans-serif}
+  .wt-adj.on{opacity:1;visibility:visible;transition:opacity .25s}
+  .wt-adj-in{box-sizing:border-box;height:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom));transform:translateY(16px);transition:transform .35s cubic-bezier(.2,.85,.25,1)}
+  .wt-adj.on .wt-adj-in{transform:none}
+  .wt-adj-top{display:flex;align-items:center;justify-content:space-between;height:48px;flex:none}
+  .wt-adj-top small{display:block;font:600 11px Barlow,system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#FF5A1F}
+  .wt-adj-top b{font:600 19px Barlow,system-ui,sans-serif}
+  .wt-adj-done{height:34px;padding:0 16px;border-radius:999px;border:0;background:#f4f4f2;color:#0b0c0f;font:600 14px Barlow,system-ui,sans-serif;cursor:pointer}
+  .wt-adj-prev{flex:1;min-height:0;position:relative;margin:6px 0 12px}
+  .wt-adj-prev canvas{position:absolute;top:0;left:50%;transform:translateX(-50%);height:100%;width:auto;aspect-ratio:9/16;max-width:100%;border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.5);touch-action:none;cursor:grab}
+  .wt-adj-prev canvas:active{cursor:grabbing}
+  .wt-adj-opts{flex:none;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:18px;padding:2px 14px}
+  .wt-adj-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px}
+  .wt-adj-row+.wt-adj-row,.wt-adj-chips+.wt-adj-row{border-top:1px solid rgba(255,255,255,.07)}
+  .wt-adj-row>span{font-weight:500}
+  .wt-adj-zoom{gap:10px}
+  .wt-adj-zoom svg{width:16px;height:16px;color:#8b8e97;flex:none}
+  .wt-adj-zoom input{flex:1;accent-color:#FF5A1F;min-width:60px}
+  .wt-adj-zoom small{color:#7d808a;font-size:12.5px;white-space:nowrap}
+  .wt-sw{position:relative;width:46px;height:28px;border-radius:999px;border:0;background:rgba(255,255,255,.18);cursor:pointer;flex:none;transition:background .2s}
+  .wt-sw i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.3);transition:transform .25s cubic-bezier(.3,1.3,.5,1)}
+  .wt-sw[aria-checked="true"]{background:#FF5A1F} .wt-sw[aria-checked="true"] i{transform:translateX(18px)}
+  .wt-sw:focus-visible,.wt-seg2 button:focus-visible,.wt-chip:focus-visible,.wt-adj-done:focus-visible,.wt-pill:focus-visible,.wt-adj-b:focus-visible{outline:2px solid #FF5A1F;outline-offset:2px}
+  .wt-adj-chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:0 0 12px}
+  .wt-adj-chips::-webkit-scrollbar{display:none}
+  .wt-adj-chips[hidden]{display:none}
+  .wt-adj-chips .wt-chip{height:40px;padding:0 12px;border-radius:10px;flex:none;background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.1)}
+  .wt-adj-chips .wt-chip img{height:20px;max-width:76px;opacity:.55}
+  .wt-adj-chips .wt-chip[aria-pressed="true"]{border-color:#FF5A1F;background:rgba(255,90,31,.12)} .wt-adj-chips .wt-chip[aria-pressed="true"] img{opacity:1}
+  .wt-seg2{display:inline-flex;padding:2px;border-radius:999px;background:rgba(255,255,255,.06)}
+  .wt-seg2 button{border:0;background:none;color:#a3a6ae;font:500 13px Barlow,system-ui,sans-serif;height:30px;padding:0 11px;border-radius:999px;cursor:pointer;white-space:nowrap;transition:background .2s,color .2s}
+  .wt-seg2 button[aria-checked="true"]{background:#f4f4f2;color:#0b0c0f}
+  .wt-adj .wt-sel select{height:32px;font:500 13.5px Barlow,system-ui,sans-serif;background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.1)}
+  @media (max-height:700px){.wt-adj-row{min-height:42px}.wt-adj-zoom small{display:none}}
+  @media (prefers-reduced-motion:reduce){.rx-tabs,.rx-tabs .rx-ind,.wt-pane,.wt-slide,.wt-sh-kinds .wt-kind-ind,.wt-adj,.wt-adj-in,.wt-sw i{transition:none !important}}
   `;
 
   const TZS = [["London", "Europe/London"], ["Paris", "Europe/Paris"], ["Dubai", "Asia/Dubai"], ["Mumbai", "Asia/Kolkata"], ["Singapore", "Asia/Singapore"], ["Shanghai", "Asia/Shanghai"], ["Tokyo", "Asia/Tokyo"], ["Sydney", "Australia/Sydney"], ["Auckland", "Pacific/Auckland"], ["Johannesburg", "Africa/Johannesburg"], ["São Paulo", "America/Sao_Paulo"], ["New York", "America/New_York"], ["Chicago", "America/Chicago"], ["Mexico City", "America/Mexico_City"], ["Los Angeles", "America/Los_Angeles"]];
@@ -1494,7 +1570,7 @@
       if (t === cur && !opt.force) { if (t !== "page") panes[t]?.scrollTo({ top: 0, behavior: "smooth" }); else window.scrollTo({ top: 0, behavior: "smooth" }); return; }
       cur = t;
       const i = ["page", "share", "acct"].indexOf(t);
-      ind.style.transform = `translateX(${i * 74}px)`;
+      ind.style.transform = `translateX(${i * 64}px)`;
       bar.querySelectorAll(".rx-tab").forEach(b => {
         const on = b.dataset.t === t; b.setAttribute("aria-selected", String(on));
         if (TAB_ICONS[b.dataset.t]) b.querySelector(".rx-ticon").innerHTML = TAB_ICONS[b.dataset.t](on);
@@ -1576,44 +1652,50 @@
     let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEYS) || "{}"); } catch (e) {}
     const keep = () => { try { localStorage.setItem(KEYS, JSON.stringify(saved)); } catch (e) {} };
     saved.photos = saved.photos || {}; saved.frames = saved.frames || {};
+    saved.show = Object.assign({ logo: true, sponsors: true, sched: "all" }, saved.show || {});
     const nmOf = x => typeof x === "object" && x ? (x.en || "") : (x || "");
     const seriesName = sl => ((R.series || []).find(s => s.slug === sl) || {}).name || (R.label || {})[sl] || "";
     const upcoming = (R.events || []).filter(e => e.e >= TODAY).sort((a, b) => a.s.localeCompare(b.s)).slice(0, 12);
     const fmtR = (a, b) => { const A = new Date(a + "T12:00:00Z"), B = new Date(b + "T12:00:00Z"), m = x => x.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" }); return a === b ? `${A.getUTCDate()} ${m(A)}` : A.getUTCMonth() === B.getUTCMonth() ? `${A.getUTCDate()}–${B.getUTCDate()} ${m(A)}` : `${A.getUTCDate()} ${m(A)} – ${B.getUTCDate()} ${m(B)}`; };
     const sps = [...(R.sponsors || [])].sort((a, b) => (a.sort || 0) - (b.sort || 0));
+    if (!saved.sp) saved.sp = sps.slice(0, 4).map(x => x.id);
     const canFiles = (() => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File([new Blob(["x"], { type: "image/jpeg" })], "x.jpg", { type: "image/jpeg" })] })); } catch (e) { return false; } })();
-    const shortUrl = R.pageUrl.replace(/^https?:\/\//, "").replace(/\/$/, "");
+    const NAMES = { week: "Race week", weekend: "This weekend", day: "Race day" };
+    const HEAD = `<div class="wt-eyebrow">Share</div><h1 class="wt-ph-t">Social media</h1>`;
 
-    if (!upcoming.length) {
-      return pane("rx-pane-share", `<h1 class="wt-ph-t">Share</h1><p class="wt-ph-s">Ready-made Instagram Stories for your race weekends.</p>
-        <div class="wt-grp wt-sh-empty"><b>No upcoming races yet</b>Add the championships you race in on My page, and your share cards appear here.</div>`);
-    }
-    const ZOOM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';
-    const el = pane("rx-pane-share", `
-      <div class="wt-sh-l">
-        <h1 class="wt-ph-t">Share</h1><p class="wt-ph-s">Instagram Stories for your race weekends.</p>
-        <label class="wt-sh-pick"><span class="wt-sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Race</span><select id="wt-sh-ev">${upcoming.map(e => `<option value="${e.uuid || e.id}">${esc(nmOf(e.name))} · ${fmtR(e.s, e.e)}</option>`).join("")}</select></label>
-        <div class="wt-sh-kinds" role="tablist" aria-label="Card"><span class="wt-kind-ind" aria-hidden="true"></span>${["week", "weekend", "day"].map(k => `<button role="tab" data-k="${k}" aria-selected="false">${{ week: "Race week", weekend: "This weekend", day: "Race day" }[k]}</button>`).join("")}</div>
-        <div class="wt-car" id="wt-car">${["week", "weekend", "day"].map(k => `<div class="wt-slide" data-k="${k}"><canvas aria-label="${{ week: "Race week", weekend: "This weekend", day: "Race day" }[k]} card preview"></canvas><span class="wt-drag">Drag to frame your photo</span></div>`).join("")}</div>
-        <div class="wt-sh-acts"><button type="button" class="wt-sh-copy" id="wt-sh-copy">${COPY}<span>Copy my link</span></button><button type="button" class="wt-sh-go" id="wt-sh-go">${canFiles ? SHARE : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg>'}<span>${canFiles ? "Share" : "Download image"}</span></button></div>
-        <p class="wt-sh-tip">${canFiles ? "<b>Share</b> → Instagram → Story, then add a <b>Link sticker</b> and paste your link." : "Download the image, post it as a Story, then add a <b>Link sticker</b> with your link."}</p>
-      </div>
-      <div class="wt-sh-r">
-        <div class="wt-grp-l">Photo</div>
-        <div class="wt-grp">
-          <div class="wt-sh-photo"><span class="wt-sh-thumb" id="wt-sh-thumb"></span><div><b id="wt-sh-pt">Profile photo</b><small>Used for this race only</small></div><button type="button" class="wt-sbtn" id="wt-sh-ph">Change</button></div>
-          <div class="wt-zoom">${ZOOM}<input type="range" id="wt-sh-z" min="1" max="2.5" step="0.01" value="1" aria-label="Zoom"></div>
-          <button type="button" class="wt-li" id="wt-sh-reset" hidden style="min-height:48px;font-size:15px;color:#a3a6ae">${CAM}<span>Use my profile photo</span></button>
-        </div>
-        <div class="wt-grp-l">On the card</div><div class="wt-grp"><div class="wt-chips" id="wt-sh-show" style="padding-top:14px"><button type="button" class="wt-chip" data-show="name" aria-pressed="true">Race name</button><button type="button" class="wt-chip" data-show="times" aria-pressed="true">Times</button></div></div>
-        ${sps.length ? `<div class="wt-grp-l">Partner logos</div><div class="wt-grp"><div class="wt-chips" id="wt-sh-sp" style="padding-top:14px">${sps.map(x => `<button type="button" class="wt-chip" data-sp="${x.id}" aria-pressed="false" title="${esc(x.name)}"><img src="${esc(spLogo(x))}" alt="">${esc(x.name)}</button>`).join("")}</div></div>` : ""}
-        <div class="wt-grp-l">Times</div>
-        <div class="wt-grp"><div class="wt-lrow">${GLOBE}<span>Second time zone<small style="display:block;color:#8b8e97;font-size:13.5px;font-weight:400">Shown next to local race time</small></span><label class="wt-sel"><select id="wt-sh-tz" aria-label="Second time zone"><option value="">Off</option>${TZS.map(([c, z]) => `<option value="${z}">${esc(c)}</option>`).join("")}</select></label></div></div>
-      </div>`, true);
+    if (!upcoming.length) return pane("rx-pane-share", `${HEAD}<div class="wt-grp wt-sh-empty"><b>No upcoming races yet</b>Add the championships you race in on My page, and your share cards appear here.</div>`);
+
+    const ZOOM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';
+    const SLID = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>';
+    const PHOTO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 15.5l-4.5-4.5-8 8"/></svg>';
+    const DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg>';
+    const el = pane("rx-pane-share", `${HEAD}
+      <label class="wt-sh-pick"><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Race</span><select id="wt-sh-ev">${upcoming.map(e => `<option value="${e.uuid || e.id}">${esc(nmOf(e.name))} · ${fmtR(e.s, e.e)}</option>`).join("")}</select></label>
+      <div class="wt-sh-kinds" role="tablist" aria-label="Card"><span class="wt-kind-ind" aria-hidden="true"></span>${["week", "weekend", "day"].map(k => `<button role="tab" data-k="${k}" aria-selected="false">${NAMES[k]}</button>`).join("")}</div>
+      <div class="wt-sh-photo"><button type="button" class="wt-pill" id="wt-sh-ph">${PHOTO}<span>Change photo</span></button><button type="button" class="wt-pill wt-pill-q" id="wt-sh-reset" hidden>Use profile photo</button></div>
+      <div class="wt-car" id="wt-car">${["week", "weekend", "day"].map(k => `<div class="wt-slide" data-k="${k}"><canvas aria-label="${NAMES[k]} card preview"></canvas><button type="button" class="wt-adj-b" data-adj="${k}">${SLID}<span>Adjust</span></button></div>`).join("")}</div>
+      <div class="wt-sh-acts"><button type="button" class="wt-sh-copy" id="wt-sh-copy">${COPY}<span>Copy my link</span></button><button type="button" class="wt-sh-go" id="wt-sh-go">${canFiles ? SHARE : DL}<span>${canFiles ? "Share" : "Download image"}</span></button></div>
+      <p class="wt-sh-tip">${canFiles ? "Share → Instagram → Story, then add a <b>Link sticker</b> and paste your link." : "Post the image as a Story, then add a <b>Link sticker</b> with your link."}</p>`);
+
+    // the Adjust page: small preview + every option on one screen
+    const adj = document.createElement("div"); adj.className = "wt-adj"; adj.setAttribute("role", "dialog"); adj.setAttribute("aria-modal", "true"); adj.setAttribute("aria-labelledby", "wt-adj-t");
+    adj.innerHTML = `<div class="wt-adj-in">
+      <div class="wt-adj-top"><div><small id="wt-adj-k">Race week</small><b id="wt-adj-t">Adjust</b></div><button type="button" class="wt-adj-done" id="wt-adj-done">Done</button></div>
+      <div class="wt-adj-prev"><canvas id="wt-adj-c" aria-label="Card preview: drag to move the photo"></canvas></div>
+      <div class="wt-adj-opts">
+        <div class="wt-adj-row wt-adj-zoom">${ZOOM}<input type="range" id="wt-sh-z" min="1" max="2.5" step="0.01" value="1" aria-label="Zoom"><small>Drag the picture to move it</small></div>
+        <div class="wt-adj-row"><span>My logo</span><button type="button" class="wt-sw" role="switch" data-sw="logo" aria-label="My logo"><i></i></button></div>
+        ${sps.length ? `<div class="wt-adj-row"><span>Partner logos</span><button type="button" class="wt-sw" role="switch" data-sw="sponsors" aria-label="Partner logos"><i></i></button></div>
+        <div class="wt-adj-chips" id="wt-sh-sp">${sps.map(x => `<button type="button" class="wt-chip" data-sp="${x.id}" aria-pressed="false" title="${esc(x.name)}"><img src="${esc(spLogo(x))}" alt="${esc(x.name)}"></button>`).join("")}</div>` : ""}
+        <div class="wt-adj-row" id="wt-adj-sched"><span>Schedule</span><div class="wt-seg2" role="radiogroup" aria-label="Schedule">${[["all", "All"], ["qr", "Quali + races"], ["r", "Races"]].map(([v, l]) => `<button type="button" role="radio" data-sched="${v}">${l}</button>`).join("")}</div></div>
+        <div class="wt-adj-row"><span>Second time zone</span><label class="wt-sel"><select id="wt-sh-tz" aria-label="Second time zone"><option value="">Off</option>${TZS.map(([c, z]) => `<option value="${z}">${esc(c)}</option>`).join("")}</select></label></div>
+      </div></div>`;
+    document.body.appendChild(adj);
 
     // state
-    const S2 = { ev: upcoming[0], kind: null, imgs: {}, blobs: {}, photo: null };
+    const S2 = { ev: upcoming[0], kind: null, imgs: {}, blobs: {}, photo: null, adj: false };
     const canv = Object.fromEntries([...el.querySelectorAll(".wt-slide")].map(s => [s.dataset.k, s.querySelector("canvas")]));
+    const adjC = adj.querySelector("#wt-adj-c");
     const loadImg = src => S2.imgs[src] || (S2.imgs[src] = new Promise(res => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }));
     const evKey = () => S2.ev.uuid || S2.ev.id;
     const photoUrl = () => saved.photos[evKey()] || p.photo_url || p.hero_url || "";
@@ -1625,29 +1707,27 @@
         sessions: t ? t.sessions.map(s => ({ date: s.date, time: HM(s.time), utc: s.utc, label: nmOf(s.label), type: s.type })) : [] };
     };
     let logos = [], athLogo = null, serLogo = null;
-    const opts = ghost => ({ photo: S2.photo, logo: athLogo, seriesLogo: serLogo, focal: focal(), frame: frame(), tz2: saved.tz2 ? { zone: saved.tz2, city: (TZS.find(z => z[1] === saved.tz2) || [""])[0] } : null, logos, ghost, layout: S2.layout, show: saved.show || {} });
+    const opts = ghost => ({ photo: S2.photo, logo: athLogo, seriesLogo: serLogo, focal: focal(), frame: frame(), tz2: saved.tz2 ? { zone: saved.tz2, city: (TZS.find(z => z[1] === saved.tz2) || [""])[0] } : null, logos, ghost, layout: S2.layout, show: saved.show });
 
-    // draw: the active card first (and its image for sharing), the two others right after
+    // draw: the card being looked at first (and its image, ready for sharing), the others right after
     let raf = 0;
     const blobOf = k => { S2.blobs[k] = null; const c = document.createElement("canvas"); rnxCards.draw(c, k, data(), opts(false)); c.toBlob(b => { S2.blobs[k] = b; }, "image/jpeg", .92); };
-    function render(onlyActive) {
+    function render(quick) {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         const d = data();
-        rnxCards.draw(canv[S2.kind], S2.kind, d, opts(true));
-        if (onlyActive) return;
-        blobOf(S2.kind);
+        if (S2.adj) rnxCards.draw(adjC, S2.kind, d, opts(true));
+        if (quick) return;
+        rnxCards.draw(canv[S2.kind], S2.kind, d, opts(true)); blobOf(S2.kind);
         setTimeout(() => ["week", "weekend", "day"].filter(k => k !== S2.kind).forEach(k => { rnxCards.draw(canv[k], k, d, opts(true)); blobOf(k); }), 60);
       });
     }
     async function refreshPhoto() {
       const u = photoUrl(); S2.photo = u ? await loadImg(u) : null;
-      $("#wt-sh-thumb").style.backgroundImage = u ? `url('${u.replace(/'/g, "%27")}')` : "";
-      $("#wt-sh-pt").textContent = saved.photos[evKey()] ? "Your photo" : "Profile photo";
       $("#wt-sh-reset").hidden = !saved.photos[evKey()];
       $("#wt-sh-z").value = frame().z || 1;
     }
-    // AI: where the athlete is in the photo (once per photo; the result is kept on the server and here)
+    // AI: where the athlete is in the photo (once per photo; kept on the server and here)
     async function analyse() {
       const u = photoUrl(); S2.layout = null;
       if (!u || !u.startsWith(C.url)) return;
@@ -1668,14 +1748,20 @@
     async function refreshLogos() {
       const ids = (saved.sp || []).filter(id => sps.some(x => x.id === id));
       logos = (await Promise.all(ids.map(id => loadImg(spLogo(sps.find(x => x.id === id)))))).filter(Boolean);
-      el.querySelectorAll("[data-sp]").forEach(b => { const on = ids.includes(b.dataset.sp); b.setAttribute("aria-pressed", String(on)); b.disabled = !on && ids.length >= 4; });
+      adj.querySelectorAll("[data-sp]").forEach(b => { const on = ids.includes(b.dataset.sp); b.setAttribute("aria-pressed", String(on)); b.disabled = !on && ids.length >= 4; });
+    }
+    function syncControls() {
+      adj.querySelectorAll("[data-sw]").forEach(b => b.setAttribute("aria-checked", String(saved.show[b.dataset.sw] !== false)));
+      adj.querySelectorAll("[data-sched]").forEach(b => b.setAttribute("aria-checked", String(saved.show.sched === b.dataset.sched)));
+      const chips = adj.querySelector("#wt-sh-sp"); if (chips) chips.hidden = saved.show.sponsors === false;
+      $("#wt-sh-tz").value = saved.tz2 || "";
     }
 
     // card picker + carousel stay in step
     const car = $("#wt-car"), kinds = [...el.querySelectorAll(".wt-sh-kinds [data-k]")], kind_ind = el.querySelector(".wt-kind-ind");
     function setKind(k, scroll) {
       S2.kind = k;
-      kinds.forEach((b, i) => { const on = b.dataset.k === k; b.setAttribute("aria-selected", String(on)); if (on) { kind_ind.style.width = b.offsetWidth + "px"; kind_ind.style.transform = `translateX(${b.offsetLeft - 4}px)`; } });
+      kinds.forEach(b => { const on = b.dataset.k === k; b.setAttribute("aria-selected", String(on)); if (on) { kind_ind.style.width = b.offsetWidth + "px"; kind_ind.style.transform = `translateX(${b.offsetLeft - 3}px)`; } });
       el.querySelectorAll(".wt-slide").forEach(s => s.classList.toggle("on", s.dataset.k === k));
       if (scroll) { const s = el.querySelector(`.wt-slide[data-k="${k}"]`); car.scrollTo({ left: s.offsetLeft - (car.clientWidth - s.offsetWidth) / 2, behavior: scroll === "instant" ? "auto" : "smooth" }); }
       if (!S2.blobs[k]) blobOf(k);
@@ -1687,64 +1773,78 @@
       el.querySelectorAll(".wt-slide").forEach(s => { const d = Math.abs(s.offsetLeft + s.offsetWidth / 2 - mid); if (!best || d < best.d) best = { d, k: s.dataset.k }; });
       if (best && best.k !== S2.kind) setKind(best.k);
     }, 90); }, { passive: true });
-    // tapping a side card brings it to the middle
-    el.querySelectorAll(".wt-slide").forEach(s => s.addEventListener("click", () => { if (s.dataset.k !== S2.kind) setKind(s.dataset.k, true); }));
-
     function suggest() {
       const k = rnxCards.suggest(data(), TODAY);
       kinds.forEach(b => { b.querySelector("i")?.remove(); if (b.dataset.k === k) b.insertAdjacentHTML("beforeend", `<i aria-label="suggested today"></i>`); });
       return k;
     }
 
-    // drag (and pinch) the photo inside the active card
+    // open / close Adjust
+    let opener = null;
+    function openAdj(k) {
+      if (k !== S2.kind) setKind(k, true);
+      opener = document.activeElement; S2.adj = true; syncControls();
+      adj.querySelector("#wt-adj-k").textContent = NAMES[S2.kind];
+      adj.querySelector("#wt-adj-sched").hidden = S2.kind !== "weekend";   // the full schedule is only on This weekend
+      adj.classList.add("on"); document.body.classList.add("rx-notabs");
+      render(true); setTimeout(() => $("#wt-adj-done").focus({ preventScroll: true }), 50);
+    }
+    function closeAdj() { S2.adj = false; adj.classList.remove("on"); document.body.classList.remove("rx-notabs"); keep(); render(); opener?.focus?.({ preventScroll: true }); }
+    el.querySelectorAll("[data-adj]").forEach(b => b.onclick = e => { e.stopPropagation(); openAdj(b.dataset.adj); });
+    el.querySelectorAll(".wt-slide").forEach(s => s.addEventListener("click", () => { if (s.dataset.k !== S2.kind) setKind(s.dataset.k, true); else openAdj(s.dataset.k); }));
+    $("#wt-adj-done").onclick = closeAdj;
+    adj.addEventListener("keydown", e => {
+      if (e.key === "Escape") { e.stopPropagation(); closeAdj(); }
+      if (e.key === "Tab") { const f = [...adj.querySelectorAll("button:not([disabled]):not([hidden]),input,select")].filter(x => x.offsetParent); const i = f.indexOf(document.activeElement); if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); } }
+    });
+
+    // drag (and pinch) the photo in the Adjust preview
     { const ptrs = new Map(); let base = null;
-      Object.entries(canv).forEach(([k, c]) => {
-        c.addEventListener("pointerdown", e => { if (k !== S2.kind || !S2.photo) return; c.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); base = null; el.querySelector(`.wt-slide[data-k="${k}"] .wt-drag`)?.classList.remove("show"); });
-        c.addEventListener("pointermove", e => {
-          if (!ptrs.has(e.pointerId) || k !== S2.kind) return;
-          const prev = ptrs.get(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-          const fr = frame(), sc = rnxCards.W / c.clientWidth;
-          if (ptrs.size === 2) {
-            const [a, b] = [...ptrs.values()], dist = Math.hypot(a.x - b.x, a.y - b.y);
-            if (base) { fr.z = Math.min(2.5, Math.max(1, base.z * dist / base.d)); $("#wt-sh-z").value = fr.z; } else base = { d: dist, z: fr.z || 1 };
-          } else {
-            const [ox, oy] = rnxCards.overflow(k, S2.photo, fr.z || 1), f0 = rnxCards.focus(opts(false)) || focal();
-            if (fr.fx == null) { fr.fx = f0.x; fr.fy = f0.y; }
-            if (ox > 0) fr.fx = Math.min(1, Math.max(0, fr.fx - (e.clientX - prev.x) * sc / ox));
-            if (oy > 0) fr.fy = Math.min(1, Math.max(0, fr.fy - (e.clientY - prev.y) * sc / oy));
-          }
-          render(true);
-        });
-        const up = e => { if (!ptrs.delete(e.pointerId)) return; if (ptrs.size < 2) base = null; if (!ptrs.size) { keep(); render(); } };
-        c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up);
+      adjC.addEventListener("pointerdown", e => { if (!S2.photo) return; adjC.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); base = null; });
+      adjC.addEventListener("pointermove", e => {
+        if (!ptrs.has(e.pointerId)) return;
+        const prev = ptrs.get(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        const fr = frame(), sc = rnxCards.W / adjC.clientWidth;
+        if (ptrs.size === 2) {
+          const [a, b] = [...ptrs.values()], dist = Math.hypot(a.x - b.x, a.y - b.y);
+          if (base) { fr.z = Math.min(2.5, Math.max(1, base.z * dist / base.d)); $("#wt-sh-z").value = fr.z; } else base = { d: dist, z: fr.z || 1 };
+        } else {
+          const [ox, oy] = rnxCards.overflow(S2.kind, S2.photo, fr.z || 1), f0 = rnxCards.focus(opts(false)) || focal();
+          if (fr.fx == null) { fr.fx = f0.x; fr.fy = f0.y; }
+          if (ox > 0) fr.fx = Math.min(1, Math.max(0, fr.fx - (e.clientX - prev.x) * sc / ox));
+          if (oy > 0) fr.fy = Math.min(1, Math.max(0, fr.fy - (e.clientY - prev.y) * sc / oy));
+        }
+        render(true);
       });
+      const up = e => { if (!ptrs.delete(e.pointerId)) return; if (ptrs.size < 2) base = null; if (!ptrs.size) keep(); };
+      adjC.addEventListener("pointerup", up); adjC.addEventListener("pointercancel", up);
     }
     $("#wt-sh-z").oninput = e => { frame().z = +e.target.value; render(true); };
-    $("#wt-sh-z").onchange = () => { keep(); render(); };
+    $("#wt-sh-z").onchange = () => keep();
+    adj.querySelectorAll("[data-sw]").forEach(b => b.onclick = async () => {
+      const k = b.dataset.sw; saved.show[k] = saved.show[k] === false;
+      if (k === "sponsors" && saved.show.sponsors && !(saved.sp || []).length) { saved.sp = sps.slice(0, 4).map(x => x.id); await refreshLogos(); }
+      syncControls(); keep(); render(true);
+    });
+    adj.querySelectorAll("[data-sched]").forEach(b => b.onclick = () => { saved.show.sched = b.dataset.sched; syncControls(); keep(); render(true); });
+    adj.querySelectorAll("[data-sp]").forEach(b => b.onclick = async () => {
+      const ids = new Set(saved.sp || []); ids.has(b.dataset.sp) ? ids.delete(b.dataset.sp) : ids.add(b.dataset.sp);
+      saved.sp = sps.map(x => x.id).filter(id => ids.has(id)); keep(); await refreshLogos(); render(true);
+    });
+    $("#wt-sh-tz").onchange = e => { saved.tz2 = e.target.value; keep(); render(true); };
 
     $("#wt-sh-ev").onchange = async e => { S2.ev = upcoming.find(x => (x.uuid || x.id) === e.target.value) || upcoming[0]; await Promise.all([refreshPhoto(), refreshBrand()]); setKind(suggest(), "instant"); render(); await analyse(); render(); };
-    $("#wt-sh-tz").value = saved.tz2 || "";
-    $("#wt-sh-tz").onchange = e => { saved.tz2 = e.target.value; keep(); render(); };
-    el.querySelectorAll("[data-sp]").forEach(b => b.onclick = async () => {
-      const ids = new Set(saved.sp || []); ids.has(b.dataset.sp) ? ids.delete(b.dataset.sp) : ids.add(b.dataset.sp);
-      saved.sp = sps.map(x => x.id).filter(id => ids.has(id)); keep(); await refreshLogos(); render();
-    });
     $("#wt-sh-ph").onclick = async () => {
       const f = await pickFile(); if (!f) return;
-      const btn = $("#wt-sh-ph"); btn.disabled = true; btn.textContent = "Uploading…";
+      const btn = $("#wt-sh-ph"), lab = btn.querySelector("span"); btn.disabled = true; lab.textContent = "Uploading…";
       try {
         const u = await upload(await safePicture(f, false, 1800), `share/${p.id}-${Date.now()}.jpg`);
         saved.photos[evKey()] = u; saved.frames[u] = { z: 1 }; keep(); await refreshPhoto(); render(); await analyse(); render();
-        el.querySelector(`.wt-slide[data-k="${S2.kind}"] .wt-drag`)?.classList.add("show");
       } catch (e) { alert("Couldn't upload the photo: " + e.message); }
-      btn.disabled = false; btn.textContent = "Change";
+      btn.disabled = false; lab.textContent = "Change photo";
     };
     $("#wt-sh-reset").onclick = async () => { delete saved.photos[evKey()]; keep(); await refreshPhoto(); render(); await analyse(); render(); };
 
-    el.querySelectorAll("[data-show]").forEach(b => {
-      b.setAttribute("aria-pressed", String((saved.show || {})[b.dataset.show] !== false));
-      b.onclick = () => { saved.show = saved.show || {}; saved.show[b.dataset.show] = (saved.show[b.dataset.show] === false); b.setAttribute("aria-pressed", String(saved.show[b.dataset.show])); keep(); render(); };
-    });
     $("#wt-sh-copy").onclick = async () => {
       const b = $("#wt-sh-copy");
       try { await navigator.clipboard.writeText(R.pageUrl); } catch (e) { prompt("Your page link:", R.pageUrl); return; }
@@ -1761,7 +1861,7 @@
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
     };
 
-    // load the card drawing code and the fonts once, the first time Share opens
+    // load the card drawing code once, the first time Share opens
     let ready = null;
     el.__open = () => {
       if (!ready) ready = (async () => {

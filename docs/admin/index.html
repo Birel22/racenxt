@@ -1732,6 +1732,18 @@ async function usage(){
   }, "Saved");
 }
 
+
+// the checker's proof on a suggestion: each date or time looked up again on the source page, with the exact words
+function checkBox(c){
+  if (!c) return "";
+  if (!c.readable && !c.found) return `<div class="ck"><span class="chip warn">Checker couldn't read the source</span> <span class="muted" style="font-size:12px">Check it yourself with the link above.</span></div>`;
+  const all = c.found === c.total, none = !c.found;
+  const miss = (c.items || []).filter(i => !i.found), hit = (c.items || []).filter(i => i.found);
+  return `<div class="ck"><span class="chip ${all ? "good" : none ? "bad" : "warn"}">${all ? "✓ Checked on the source" : none ? "✗ Not found on the source" : "Partly found on the source"} · ${c.found}/${c.total}</span>${c.retried ? ` <span class="muted" style="font-size:12px">checked again with the stronger model</span>` : ""}
+    ${miss.length ? `<div style="font-size:13px;margin:6px 0 2px"><b>Not found on the page:</b>${miss.map(i => `<div class="dim">• ${esc(i.item)}</div>`).join("")}</div>` : ""}
+    ${hit.length ? `<details style="font-size:13px;margin-top:4px"><summary class="muted">Proof (${hit.length})</summary>${hit.map(i => `<div style="margin:4px 0"><span class="dim">${esc(i.item)}</span>${i.quote ? `<div class="muted">“${esc(i.quote)}”</div>` : ""}${i.src && i.src !== c.url ? `<div class="muted" style="font-size:12px">${i.press ? "Press: " : "Source: "}<a href="${esc(i.src)}" target="_blank" rel="noopener">${esc(i.src)}</a></div>` : ""}</div>`).join("")}</details>` : ""}</div>`;
+}
+ // ---------- Users ----------
 // ---------- Users ----------
 const SOC = ["instagram","facebook","x","youtube","tiktok","website"];
 async function users(){

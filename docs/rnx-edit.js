@@ -1546,10 +1546,66 @@
   .wt-seg2 button[aria-checked="true"]{background:#f4f4f2;color:#0b0c0f}
   .wt-adj .wt-sel select{height:32px;font:500 13.5px Barlow,system-ui,sans-serif;background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.1)}
   @media (max-height:700px){.wt-adj-row{min-height:42px}.wt-adj-zoom small{display:none}}
+  .wt-tz-b{height:32px;max-width:200px;padding:0 30px 0 13px;border-radius:999px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.06);color:#f2f2ef;font:500 13.5px Barlow,system-ui,sans-serif;cursor:pointer;position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wt-tz-b::after{content:"";position:absolute;right:13px;top:50%;width:6px;height:6px;border-right:1.5px solid #9a9da6;border-bottom:1.5px solid #9a9da6;transform:translateY(-70%) rotate(45deg)}
+  .wt-tz-b span{display:block;overflow:hidden;text-overflow:ellipsis}
+  .wt-tzp{position:absolute;inset:0;z-index:2;background:rgba(10,11,14,.96);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 16px 0;max-width:520px;margin:0 auto}
+  .wt-tzp[hidden]{display:none}
+  .wt-tzp-top{display:flex;align-items:center;gap:10px;flex:none;padding-bottom:10px}
+  .wt-tzp-s{flex:1;display:flex;align-items:center;gap:8px;height:42px;padding:0 13px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1)}
+  .wt-tzp-s svg{width:17px;height:17px;color:#8b8e97;flex:none}
+  .wt-tzp-s input{flex:1;min-width:0;border:0;outline:0;background:none;color:#f2f2ef;font:500 16px Barlow,system-ui,sans-serif}
+  .wt-tzp-s:focus-within{border-color:rgba(255,90,31,.6)}
+  .wt-tzp-x{border:0;background:none;color:#cfd0d4;font:500 15px Barlow,system-ui,sans-serif;cursor:pointer;padding:0 2px}
+  .wt-tzp-l{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+  .wt-tzp-h{font:600 11px Barlow,system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#7d808a;margin:16px 4px 6px}
+  .wt-tzp-o{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 6px;border:0;border-bottom:1px solid rgba(255,255,255,.06);background:none;color:#f2f2ef;text-align:left;cursor:pointer;font:15px Barlow,system-ui,sans-serif}
+  .wt-tzp-o:hover{background:rgba(255,255,255,.04)}
+  .wt-tzp-o span{flex:1;min-width:0}
+  .wt-tzp-o b{display:block;font-weight:500}
+  .wt-tzp-o small{display:block;color:#8b8e97;font-size:13px}
+  .wt-tzp-o em{font-style:normal;color:#a3a6ae;font:500 13px Barlow,system-ui,sans-serif}
+  .wt-tzp-o[aria-selected="true"] b{color:#FF5A1F}
+  .wt-tzp-o:focus-visible{outline:2px solid #FF5A1F;outline-offset:-2px}
+  .wt-tzp-none{color:#8b8e97;padding:24px 6px;text-align:center}
   @media (prefers-reduced-motion:reduce){.rx-tabs,.rx-tabs .rx-ind,.wt-pane,.wt-slide,.wt-sh-kinds .wt-kind-ind,.wt-adj,.wt-adj-in,.wt-sw i{transition:none !important}}
   `;
 
-  const TZS = [["London", "Europe/London"], ["Paris", "Europe/Paris"], ["Dubai", "Asia/Dubai"], ["Mumbai", "Asia/Kolkata"], ["Singapore", "Asia/Singapore"], ["Shanghai", "Asia/Shanghai"], ["Tokyo", "Asia/Tokyo"], ["Sydney", "Australia/Sydney"], ["Auckland", "Pacific/Auckland"], ["Johannesburg", "Africa/Johannesburg"], ["São Paulo", "America/Sao_Paulo"], ["New York", "America/New_York"], ["Chicago", "America/Chicago"], ["Mexico City", "America/Mexico_City"], ["Los Angeles", "America/Los_Angeles"]];
+  // second time zone: well-known cities (incl. racing towns) + every time zone the browser knows
+  const TZ_CITIES = [
+    ["London", "Europe/London", "United Kingdom"], ["Silverstone", "Europe/London", "United Kingdom"], ["Dublin", "Europe/Dublin", "Ireland"],
+    ["Paris", "Europe/Paris", "France"], ["Le Mans", "Europe/Paris", "France"], ["Magny-Cours", "Europe/Paris", "France"], ["Monaco", "Europe/Monaco", "Monaco"],
+    ["Geneva", "Europe/Zurich", "Switzerland"], ["Zurich", "Europe/Zurich", "Switzerland"], ["Brussels", "Europe/Brussels", "Belgium"], ["Spa-Francorchamps", "Europe/Brussels", "Belgium"],
+    ["Amsterdam", "Europe/Amsterdam", "Netherlands"], ["Zandvoort", "Europe/Amsterdam", "Netherlands"], ["Berlin", "Europe/Berlin", "Germany"], ["Munich", "Europe/Berlin", "Germany"], ["Nürburgring", "Europe/Berlin", "Germany"], ["Hockenheim", "Europe/Berlin", "Germany"],
+    ["Madrid", "Europe/Madrid", "Spain"], ["Barcelona", "Europe/Madrid", "Spain"], ["Jerez", "Europe/Madrid", "Spain"], ["Valencia", "Europe/Madrid", "Spain"], ["Lisbon", "Europe/Lisbon", "Portugal"], ["Portimão", "Europe/Lisbon", "Portugal"],
+    ["Rome", "Europe/Rome", "Italy"], ["Milan", "Europe/Rome", "Italy"], ["Monza", "Europe/Rome", "Italy"], ["Imola", "Europe/Rome", "Italy"], ["Mugello", "Europe/Rome", "Italy"], ["Vienna", "Europe/Vienna", "Austria"], ["Spielberg", "Europe/Vienna", "Austria"],
+    ["Budapest", "Europe/Budapest", "Hungary"], ["Prague", "Europe/Prague", "Czech Republic"], ["Warsaw", "Europe/Warsaw", "Poland"], ["Stockholm", "Europe/Stockholm", "Sweden"], ["Oslo", "Europe/Oslo", "Norway"], ["Copenhagen", "Europe/Copenhagen", "Denmark"], ["Helsinki", "Europe/Helsinki", "Finland"],
+    ["Athens", "Europe/Athens", "Greece"], ["Istanbul", "Europe/Istanbul", "Turkey"], ["Moscow", "Europe/Moscow", "Russia"], ["Kyiv", "Europe/Kyiv", "Ukraine"],
+    ["Dubai", "Asia/Dubai", "United Arab Emirates"], ["Abu Dhabi", "Asia/Dubai", "United Arab Emirates"], ["Yas Marina", "Asia/Dubai", "United Arab Emirates"], ["Doha", "Asia/Qatar", "Qatar"], ["Lusail", "Asia/Qatar", "Qatar"], ["Bahrain", "Asia/Bahrain", "Bahrain"], ["Sakhir", "Asia/Bahrain", "Bahrain"],
+    ["Riyadh", "Asia/Riyadh", "Saudi Arabia"], ["Jeddah", "Asia/Riyadh", "Saudi Arabia"], ["Tel Aviv", "Asia/Jerusalem", "Israel"], ["Cairo", "Africa/Cairo", "Egypt"], ["Johannesburg", "Africa/Johannesburg", "South Africa"], ["Cape Town", "Africa/Johannesburg", "South Africa"], ["Kyalami", "Africa/Johannesburg", "South Africa"], ["Lagos", "Africa/Lagos", "Nigeria"], ["Nairobi", "Africa/Nairobi", "Kenya"], ["Casablanca", "Africa/Casablanca", "Morocco"],
+    ["Mumbai", "Asia/Kolkata", "India"], ["Delhi", "Asia/Kolkata", "India"], ["Bangalore", "Asia/Kolkata", "India"], ["Karachi", "Asia/Karachi", "Pakistan"],
+    ["Singapore", "Asia/Singapore", "Singapore"], ["Kuala Lumpur", "Asia/Kuala_Lumpur", "Malaysia"], ["Sepang", "Asia/Kuala_Lumpur", "Malaysia"], ["Bangkok", "Asia/Bangkok", "Thailand"], ["Buriram", "Asia/Bangkok", "Thailand"], ["Jakarta", "Asia/Jakarta", "Indonesia"], ["Mandalika", "Asia/Makassar", "Indonesia"], ["Manila", "Asia/Manila", "Philippines"], ["Ho Chi Minh City", "Asia/Ho_Chi_Minh", "Vietnam"],
+    ["Hong Kong", "Asia/Hong_Kong", "Hong Kong"], ["Macau", "Asia/Macau", "Macau"], ["Shanghai", "Asia/Shanghai", "China"], ["Beijing", "Asia/Shanghai", "China"], ["Taipei", "Asia/Taipei", "Taiwan"], ["Seoul", "Asia/Seoul", "South Korea"],
+    ["Tokyo", "Asia/Tokyo", "Japan"], ["Fuji", "Asia/Tokyo", "Japan"], ["Suzuka", "Asia/Tokyo", "Japan"], ["Motegi", "Asia/Tokyo", "Japan"],
+    ["Sydney", "Australia/Sydney", "Australia"], ["Bathurst", "Australia/Sydney", "Australia"], ["Melbourne", "Australia/Melbourne", "Australia"], ["Phillip Island", "Australia/Melbourne", "Australia"], ["Brisbane", "Australia/Brisbane", "Australia"], ["Adelaide", "Australia/Adelaide", "Australia"], ["Perth", "Australia/Perth", "Australia"],
+    ["Auckland", "Pacific/Auckland", "New Zealand"], ["Honolulu", "Pacific/Honolulu", "United States"],
+    ["New York", "America/New_York", "United States"], ["Miami", "America/New_York", "United States"], ["Daytona Beach", "America/New_York", "United States"], ["Sebring", "America/New_York", "United States"], ["Watkins Glen", "America/New_York", "United States"], ["Charlotte", "America/New_York", "United States"], ["Atlanta", "America/New_York", "United States"], ["Boston", "America/New_York", "United States"], ["Washington, D.C.", "America/New_York", "United States"], ["Detroit", "America/Detroit", "United States"], ["Indianapolis", "America/Indiana/Indianapolis", "United States"],
+    ["Chicago", "America/Chicago", "United States"], ["Austin", "America/Chicago", "United States"], ["Road America", "America/Chicago", "United States"], ["Dallas", "America/Chicago", "United States"], ["Houston", "America/Chicago", "United States"], ["Denver", "America/Denver", "United States"], ["Phoenix", "America/Phoenix", "United States"],
+    ["Los Angeles", "America/Los_Angeles", "United States"], ["Long Beach", "America/Los_Angeles", "United States"], ["Laguna Seca", "America/Los_Angeles", "United States"], ["Las Vegas", "America/Los_Angeles", "United States"], ["San Francisco", "America/Los_Angeles", "United States"], ["Seattle", "America/Los_Angeles", "United States"],
+    ["Toronto", "America/Toronto", "Canada"], ["Montreal", "America/Toronto", "Canada"], ["Mosport", "America/Toronto", "Canada"], ["Vancouver", "America/Vancouver", "Canada"], ["Calgary", "America/Edmonton", "Canada"],
+    ["Mexico City", "America/Mexico_City", "Mexico"], ["Bogotá", "America/Bogota", "Colombia"], ["Lima", "America/Lima", "Peru"], ["Santiago", "America/Santiago", "Chile"], ["Buenos Aires", "America/Argentina/Buenos_Aires", "Argentina"], ["Termas de Río Hondo", "America/Argentina/Tucuman", "Argentina"],
+    ["São Paulo", "America/Sao_Paulo", "Brazil"], ["Interlagos", "America/Sao_Paulo", "Brazil"], ["Rio de Janeiro", "America/Sao_Paulo", "Brazil"]
+  ];
+  const TZS = TZ_CITIES.map(c => [c[0], c[1]]);
+  function tzOffset(zone) { try { return (new Intl.DateTimeFormat("en-GB", { timeZone: zone, timeZoneName: "shortOffset" }).formatToParts(new Date()).find(x => x.type === "timeZoneName") || {}).value || ""; } catch (e) { return ""; } }
+  function tzAll() {   // every option, once: our cities first, then the browser's own list of zones
+    if (tzAll.list) return tzAll.list;
+    const seen = new Set(TZ_CITIES.map(c => c[0].toLowerCase())), out = TZ_CITIES.map(([city, zone, country]) => ({ city, zone, country }));
+    let zones = []; try { zones = Intl.supportedValuesOf("timeZone"); } catch (e) {}
+    zones.forEach(z => { const parts = z.split("/"); if (parts.length < 2) return; const city = parts[parts.length - 1].replace(/_/g, " "); if (seen.has(city.toLowerCase())) return; seen.add(city.toLowerCase()); out.push({ city, zone: z, country: parts[0] === "America" && parts.length > 2 ? parts[1].replace(/_/g, " ") : parts[0] }); });
+    out.forEach(o => { o.off = tzOffset(o.zone); o.key = `${o.city} ${o.country} ${o.zone} ${o.off}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); });
+    return (tzAll.list = out);
+  }
 
   function mountTabs(ctx) {
     const p = R.profile, photo = p.photo_url || p.hero_url;
@@ -1690,7 +1746,11 @@
         ${sps.length ? `<div class="wt-adj-row"><span>Partner logos</span><button type="button" class="wt-sw" role="switch" data-sw="sponsors" aria-label="Partner logos"><i></i></button></div>
         <div class="wt-adj-chips" id="wt-sh-sp">${sps.map(x => `<button type="button" class="wt-chip" data-sp="${x.id}" aria-pressed="false" title="${esc(x.name)}"><img src="${esc(spLogo(x))}" alt="${esc(x.name)}"></button>`).join("")}</div>` : ""}
         <div class="wt-adj-row" id="wt-adj-sched"><span>Schedule</span><div class="wt-seg2" role="radiogroup" aria-label="Schedule">${[["all", "All"], ["qr", "Quali + races"], ["r", "Races"]].map(([v, l]) => `<button type="button" role="radio" data-sched="${v}">${l}</button>`).join("")}</div></div>
-        <div class="wt-adj-row"><span>Second time zone</span><label class="wt-sel"><select id="wt-sh-tz" aria-label="Second time zone"><option value="">Off</option>${TZS.map(([c, z]) => `<option value="${z}">${esc(c)}</option>`).join("")}</select></label></div>
+        <div class="wt-adj-row"><span>Second time zone</span><button type="button" class="wt-tz-b" id="wt-sh-tz" aria-haspopup="dialog"><span>Off</span></button></div>
+      </div>
+      <div class="wt-tzp" id="wt-tzp" hidden role="dialog" aria-label="Choose a second time zone">
+        <div class="wt-tzp-top"><label class="wt-tzp-s"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="wt-tzp-q" type="search" placeholder="Search a city or country" autocomplete="off" enterkeyhint="search" aria-label="Search a city or country"></label><button type="button" class="wt-tzp-x" id="wt-tzp-x">Cancel</button></div>
+        <div class="wt-tzp-l" id="wt-tzp-l" role="listbox" aria-label="Time zones"></div>
       </div></div>`;
     document.body.appendChild(adj);
 
@@ -1709,7 +1769,7 @@
         sessions: t ? t.sessions.map(s => ({ date: s.date, time: HM(s.time), utc: s.utc, label: nmOf(s.label), type: s.type })) : [] };
     };
     let logos = [], athLogo = null, serLogo = null;
-    const opts = ghost => ({ photo: S2.photo, logo: athLogo, seriesLogo: serLogo, focal: focal(), frame: frame(), tz2: saved.tz2 ? { zone: saved.tz2, city: (TZS.find(z => z[1] === saved.tz2) || [""])[0] } : null, logos, ghost, layout: S2.layout, show: saved.show });
+    const opts = ghost => ({ photo: S2.photo, logo: athLogo, seriesLogo: serLogo, focal: focal(), frame: frame(), tz2: saved.tz2 ? { zone: saved.tz2, city: saved.tz2city || (TZS.find(z => z[1] === saved.tz2) || [""])[0] || saved.tz2.split("/").pop().replace(/_/g, " ") } : null, logos, ghost, layout: S2.layout, show: saved.show });
 
     // draw: the card being looked at first (and its image, ready for sharing), the others right after
     let raf = 0;
@@ -1756,7 +1816,7 @@
       adj.querySelectorAll("[data-sw]").forEach(b => b.setAttribute("aria-checked", String(saved.show[b.dataset.sw] !== false)));
       adj.querySelectorAll("[data-sched]").forEach(b => b.setAttribute("aria-checked", String(saved.show.sched === b.dataset.sched)));
       const chips = adj.querySelector("#wt-sh-sp"); if (chips) chips.hidden = saved.show.sponsors === false;
-      $("#wt-sh-tz").value = saved.tz2 || "";
+      $("#wt-sh-tz").querySelector("span").textContent = saved.tz2 ? `${saved.tz2city || saved.tz2.split("/").pop().replace(/_/g, " ")} · ${tzOffset(saved.tz2)}` : "Off";
     }
 
     // card picker + carousel stay in step
@@ -1833,7 +1893,32 @@
       const ids = new Set(saved.sp || []); ids.has(b.dataset.sp) ? ids.delete(b.dataset.sp) : ids.add(b.dataset.sp);
       saved.sp = sps.map(x => x.id).filter(id => ids.has(id)); keep(); await refreshLogos(); render(true);
     });
-    $("#wt-sh-tz").onchange = e => { saved.tz2 = e.target.value; keep(); render(true); };
+    // time zone picker: search + list (cities, countries, offsets)
+    { const tzp = adj.querySelector("#wt-tzp"), q = adj.querySelector("#wt-tzp-q"), list = adj.querySelector("#wt-tzp-l");
+      const mine = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return ""; } })();
+      const row = (o, label) => `<button type="button" role="option" class="wt-tzp-o" data-z="${esc(o.zone)}" data-c="${esc(o.city)}" aria-selected="${saved.tz2 === o.zone && (saved.tz2city || "") === o.city}"><span><b>${esc(label || o.city)}</b><small>${esc(o.country || "")}</small></span><em>${esc(o.off || tzOffset(o.zone))}</em></button>`;
+      const draw = () => {
+        const v = q.value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim(), all = tzAll();
+        let html = "";
+        if (!v) {
+          html += `<button type="button" role="option" class="wt-tzp-o" data-z="" aria-selected="${!saved.tz2}"><span><b>Off</b><small>Local race time only</small></span></button>`;
+          if (mine) html += row({ zone: mine, city: mine.split("/").pop().replace(/_/g, " "), country: "Your time zone" });
+          html += `<div class="wt-tzp-h">Popular</div>` + all.slice(0, TZ_CITIES.length).filter(o => ["London", "Paris", "Geneva", "Dubai", "New York", "Miami", "Los Angeles", "Chicago", "Mexico City", "São Paulo", "Tokyo", "Singapore", "Sydney", "Shanghai", "Mumbai", "Johannesburg"].includes(o.city)).map(o => row(o)).join("");
+        } else {
+          const words = v.split(/\s+/), hits = all.filter(o => words.every(w => o.key.includes(w)));
+          hits.sort((a, b) => (b.city.toLowerCase().startsWith(v) - a.city.toLowerCase().startsWith(v)));
+          html += hits.length ? hits.slice(0, 80).map(o => row(o)).join("") : `<div class="wt-tzp-none">No city found. Try a nearby big city or the country.</div>`;
+        }
+        list.innerHTML = html; list.scrollTop = 0;
+      };
+      const open = () => { q.value = ""; draw(); tzp.hidden = false; setTimeout(() => q.focus(), 60); };
+      const close = () => { tzp.hidden = true; $("#wt-sh-tz").focus({ preventScroll: true }); };
+      $("#wt-sh-tz").onclick = open;
+      adj.querySelector("#wt-tzp-x").onclick = close;
+      q.oninput = draw;
+      q.addEventListener("keydown", e => { if (e.key === "Enter") { const f = list.querySelector(".wt-tzp-o"); if (f) f.click(); } if (e.key === "Escape") { e.stopPropagation(); close(); } });
+      list.onclick = e => { const b = e.target.closest(".wt-tzp-o"); if (!b) return; saved.tz2 = b.dataset.z || ""; saved.tz2city = b.dataset.z ? b.dataset.c : ""; keep(); syncControls(); render(true); close(); };
+    }
 
     $("#wt-sh-ev").onchange = async e => { S2.ev = upcoming.find(x => (x.uuid || x.id) === e.target.value) || upcoming[0]; await Promise.all([refreshPhoto(), refreshBrand()]); setKind(suggest(), "instant"); render(); await analyse(); render(); };
     $("#wt-sh-ph").onclick = async () => {

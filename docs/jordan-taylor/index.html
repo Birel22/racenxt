@@ -663,7 +663,7 @@ const MONTHS = {en:["January","February","March","April","May","June","July","Au
 const MSHORT = {en:["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],
                 fr:["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."]};
 let LANG = "en";
-try { const saved = localStorage.getItem("lang"); if (saved === "fr" || saved === "en") LANG = saved; else throw 0; }
+try { const q = new URLSearchParams(location.search).get("lang"); const saved = q === "fr" || q === "en" ? q : localStorage.getItem("lang"); if (saved === "fr" || saved === "en") LANG = saved; else throw 0; }
 catch(e){ const langs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""]; if (String(langs[0]||"").toLowerCase().startsWith("fr")) LANG = "fr"; }
 const T = k => I18N[LANG][k];
 const esc0 = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));

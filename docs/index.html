@@ -133,7 +133,23 @@
   .fc.mini{flex-direction:row;align-items:flex-start;gap:14px;padding:20px 22px}
   .fc.mini .body{padding:0;flex:1}
   .fc.mini p{margin-top:6px}
-  .fmini{display:grid;gap:14px;margin-top:14px}
+  .sto{position:absolute;left:0;right:0;top:20px;height:260px}
+  .sto img{position:absolute;top:0;left:50%;width:118px;aspect-ratio:9/16;border-radius:12px;box-shadow:0 18px 40px -12px rgba(0,0,0,.85),0 0 0 1px rgba(255,255,255,.1);transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+  .sto img:nth-child(1){transform:translateX(-150%) rotate(-8deg) translateY(14px)}
+  .sto img:nth-child(2){transform:translateX(-50%);z-index:2}
+  .sto img:nth-child(3){transform:translateX(50%) rotate(8deg) translateY(14px)}
+  .fc:hover .sto img:nth-child(1){transform:translateX(-158%) rotate(-11deg) translateY(12px)}
+  .fc:hover .sto img:nth-child(3){transform:translateX(58%) rotate(11deg) translateY(12px)}
+  .rs{position:absolute;left:22px;right:22px;top:22px;padding:14px;border-radius:14px 14px 0 0;background:#15161b;border:1px solid #2c2e35;border-bottom:0;display:grid;gap:8px}
+  .rs-h small{display:block;font:700 11px 'Barlow Condensed',sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--acc)}
+  .rs-h b{font:700 19px 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.02em}
+  .rs-r{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:#1b1c22;border:1px solid #2a2c33}
+  .rs-r b{display:block;font:700 15px 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.03em}
+  .rs-r small{color:var(--mute);font-size:12px}
+  .rs-p{flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:800 19px 'Barlow Condensed',sans-serif;background:#25262d;color:var(--ink)}
+  .rs-r.p1 .rs-p{background:linear-gradient(160deg,#f6c64a,#c98d12);color:#1a1205}
+  .rs-g{margin-left:auto;font:600 12px Barlow,sans-serif;color:var(--dim);white-space:nowrap}
+  @media (min-width:640px){.fgrid{grid-template-columns:repeat(2,1fr)}}
   /* live timing, drawn like the page */
   .lt{position:absolute;left:22px;right:22px;top:34px;display:grid;gap:10px}
   .lt .row{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:14px;background:#1b1c22;border:1px solid #2c2e35}
@@ -146,21 +162,6 @@
   .lt .pos{display:flex;gap:8px}
   .lt .pos span{flex:1;padding:10px 12px;border-radius:12px;background:#17181d;border:1px solid #26282e;color:var(--mute);font-size:12px}
   .lt .pos span b{display:block;color:var(--ink);font:700 18px 'Space Grotesk',sans-serif;text-transform:none}
-  /* stories, small */
-  .fanout{position:absolute;left:50%;top:18px;width:330px;height:330px;margin-left:-165px;transform:scale(.66);transform-origin:50% 0}
-  .story{position:absolute;top:10px;width:150px;aspect-ratio:9/16;border-radius:18px;padding:14px 12px;overflow:hidden;color:#fff;box-shadow:0 24px 50px -18px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.08) inset;background:linear-gradient(170deg,#262830,#0f1014 60%);display:flex;flex-direction:column;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
-  .story::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,90,31,.0) 40%,rgba(255,90,31,.18));pointer-events:none}
-  .story .k{font:700 11px 'Barlow Condensed',sans-serif;letter-spacing:.24em;text-transform:uppercase;color:var(--acc)}
-  .story .t{margin-top:6px;font:700 19px/1.02 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.01em}
-  .story .ln{margin-top:auto;display:grid;gap:7px;position:relative;z-index:1}
-  .story .ln div{display:flex;justify-content:space-between;gap:6px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.07);font:600 11px Barlow,sans-serif;color:#e6e6e8}
-  .story .ln b{color:#fff}
-  .story .by{margin-top:10px;font:700 9px 'Space Grotesk',sans-serif;letter-spacing:-.02em;color:#9a9ca3;position:relative;z-index:1}
-  .story .by i{font-style:normal;color:var(--acc)}
-  .s1{left:0;transform:rotate(-9deg) translateY(16px)}
-  .s2{left:50%;margin-left:-75px;z-index:2;transform:translateY(-6px)}
-  .s3{right:0;transform:rotate(9deg) translateY(16px)}
-  .fc:hover .s1{transform:rotate(-12deg) translate(-8px,14px)} .fc:hover .s3{transform:rotate(12deg) translate(8px,14px)}
   /* steps */
   .steps{display:grid;gap:12px;margin-top:30px;counter-reset:s}
   .step{display:flex;gap:16px;align-items:flex-start;padding:18px 20px;border-radius:18px;border:1px solid var(--line);background:var(--panel)}
@@ -195,14 +196,16 @@
     .cta .btn{flex:0 0 auto}
     .device{width:330px}
     section{padding-top:120px}
-    .fgrid{grid-template-columns:repeat(3,1fr);gap:18px}
-    .fmini{grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
+    .fgrid{gap:18px}
     .hero{min-height:calc(100svh - 72px);display:flex;align-items:center}
     .hero .wrap{width:100%}
     .steps{grid-template-columns:repeat(3,1fr)}
     .step{flex-direction:column}
     .fans{grid-template-columns:repeat(3,1fr)}
     .final{padding:70px 40px}
+  }
+  @media (min-width:1100px){
+    .fgrid{grid-template-columns:repeat(4,1fr)}
   }
 </style>
 </head>
@@ -234,8 +237,8 @@
         <h1>Your season.<br>One link.<br><em>Always up to date.</em></h1>
         <p class="lead">Add your championships or races once. Race dates, schedules, broadcasts and live timing update themselves, all in one place for your fans and family.</p>
         <div class="series">
-          <span class="s-ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V4"/><path d="M4 4h14l-2.5 4L18 12H4"/></svg></span>
-          <div><b>We cover every championship or single event.</b>
+          <span class="s-ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+          <div><b>We cover every championship or single event. <em>Added within 24&nbsp;hours.</em></b>
           <span>Don't see yours? Request it when you sign up. If we can't add it, we refund you.</span></div>
         </div>
         <div class="cta">
@@ -279,7 +282,7 @@
       </div>
       <div class="fgrid">
         <article class="fc rv">
-          <div class="media"><img src="img/feat-calendar.webp?v=2" alt="The race calendar on a live page" width="500" height="350" loading="lazy" decoding="async"></div>
+          <div class="media"><img src="img/feat-calendar.webp?v=3" alt="The race calendar on a live page" width="500" height="350" loading="lazy" decoding="async"></div>
           <div class="body"><div class="hd"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg></span><h3>Race calendar</h3><span class="bdg a">Auto</span></div><p>Every round of every championship you race, in one calendar. New dates and changes appear on their own.</p></div>
         </article>
         <article class="fc rv">
@@ -287,7 +290,7 @@
           <div class="body"><div class="hd"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><h3>Weekend schedules</h3><span class="bdg a">Auto</span></div><p>Practice, qualifying and race times in each fan’s own time zone. One tap adds them to their calendar, with an alert.</p></div>
         </article>
         <article class="fc rv">
-          <div class="media"><img class="fit" src="img/feat-watch.webp?v=2" alt="Where to watch: official stream and TV" width="500" height="350" loading="lazy" decoding="async"></div>
+          <div class="media"><img class="fit" src="img/feat-watch.webp?v=3" alt="Where to watch: official stream and TV" width="500" height="350" loading="lazy" decoding="async"></div>
           <div class="body"><div class="hd"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="13" rx="3"/><path d="M10 9.5v4l3.5-2z"/><path d="M8 21h8"/></svg></span><h3>Broadcasts</h3><span class="bdg a">Auto</span></div><p>The official stream and TV channels for every race, ready when the lights go out.</p></div>
         </article>
         <article class="fc rv">
@@ -295,21 +298,21 @@
           <div class="body"><div class="hd"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M10 2.5h4M12 2.5v3.5M12 13.5l3-3M18.5 6.5l1.3-1.3"/></svg></span><h3>Live timing</h3><span class="bdg a">Auto</span></div><p>On race weekends, the live timing for your session is one tap away on your page.</p></div>
         </article>
         <article class="fc rv">
-          <div class="media"><div class="fanout" aria-hidden="true">
-            <div class="story s1"><span class="k">Race week</span><span class="t">Next race<br>this week</span><div class="ln"><div><span>Fri</span><b>Practice</b></div><div><span>Sun</span><b>Race</b></div></div><span class="by">whats<i>[</i>the<i>]</i>link</span></div>
-            <div class="story s2"><span class="k">This weekend</span><span class="t">All your<br>sessions</span><div class="ln"><div><span>Practice 1</span><b>Fri 10:10</b></div><div><span>Qualifying</span><b>Sat 14:30</b></div><div><span>Race</span><b>Sun 11:00</b></div></div><span class="by">whats<i>[</i>the<i>]</i>link</span></div>
-            <div class="story s3"><span class="k">Race day</span><span class="t">Lights out<br>today</span><div class="ln"><div><span>Race</span><b>11:00</b></div><div><span>Watch</span><b>Live</b></div></div><span class="by">whats<i>[</i>the<i>]</i>link</span></div>
-          </div></div>
-          <div class="body"><div class="hd"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="3"/><path d="M9 7.5h6M9 11h6M9 14.5h4"/></svg></span><h3>Social posts</h3><span class="bdg a">Auto</span></div><p>Ready-to-post Stories for race week, the weekend and race day. Share in one tap.</p></div>
+          <div class="media"><div class="sto" aria-hidden="true"><img src="img/story-week.webp?v=2" alt="" loading="lazy"><img src="img/story-weekend.webp?v=2" alt="" loading="lazy"><img src="img/story-day.webp?v=2" alt="" loading="lazy"></div></div>
+          <div class="body"><div class="hd"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="3"/><path d="M9 7.5h6M9 11h6M9 14.5h4"/></svg></span><h3>Social media</h3><span class="bdg a">Auto</span></div><p>Ready-to-post content for race week, the weekend and race day. Share in one tap.</p></div>
         </article>
         <article class="fc rv">
-          <div class="media"><img src="img/feat-car.webp?v=2" alt="Car specs with team, number and teammates" width="500" height="350" loading="lazy" decoding="async"></div>
+          <div class="media"><img src="img/feat-car.webp?v=3" alt="Car specs with team, number and teammates" width="484" height="380" loading="lazy" decoding="async"></div>
           <div class="body"><div class="hd"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15.5l1.6-4.6A3 3 0 0 1 7.4 9h9.2a3 3 0 0 1 2.8 1.9l1.6 4.6"/><rect x="2.5" y="13" width="19" height="5" rx="2"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/></svg></span><h3>Car specs</h3><span class="bdg a">Auto</span></div><p>Your car, number, team and teammates, with full specs in metric or imperial.</p></div>
         </article>
-      </div>
-      <div class="fmini">
-        <article class="fc mini rv"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M12 9.5v7M8.5 13h7"/></svg></span><div class="body"><div class="hd"><h3>Custom events</h3><span class="bdg m">Manual</span></div><p>Test days, sponsor events, anything else: add it and it sits in your calendar with the rest.</p></div></article>
-        <article class="fc mini rv"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg></span><div class="body"><div class="hd"><h3>Results</h3><span class="bdg s">Soon</span></div><p>Your race results, straight on your page.</p></div></article>
+        <article class="fc rv">
+          <div class="media"><img src="img/feat-custom.webp?v=2" alt="A custom event on the calendar" width="474" height="348" loading="lazy" decoding="async"></div>
+          <div class="body"><div class="hd"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M12 9.5v7M8.5 13h7"/></svg></span><h3>Custom events</h3><span class="bdg m">Manual</span></div><p>Test days, sim days, sponsor events: add anything and it sits in your calendar with the rest.</p></div>
+        </article>
+        <article class="fc rv">
+          <div class="media"><div class="rs" aria-hidden="true"><div class="rs-h"><small>Results</small><b>4 Hours of Jerez</b></div><div class="rs-r p1"><span class="rs-p">P1</span><span><b>Race 1</b><small>LMP2 · #04</small></span><span class="rs-g">+ 0.0</span></div><div class="rs-r"><span class="rs-p">P3</span><span><b>Race 2</b><small>LMP2 · #04</small></span><span class="rs-g">Podium</span></div></div></div>
+          <div class="body"><div class="hd"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg></span><h3>Results</h3><span class="bdg s">Soon</span></div><p>Your race results, straight on your page after every race.</p></div>
+        </article>
       </div>
     </div>
   </section>

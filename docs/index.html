@@ -32,6 +32,10 @@
   .grow{flex:1}
   .acct{position:relative;display:flex;align-items:center;gap:10px}
   #m-go{padding:0 14px}
+  #signup{position:relative;animation:glow 3.2s ease-in-out infinite}
+  @keyframes glow{0%,55%,100%{box-shadow:0 0 0 0 rgba(255,90,31,0)}70%{box-shadow:0 0 0 6px rgba(255,90,31,.28)}85%{box-shadow:0 0 0 10px rgba(255,90,31,0)}}
+  @media (max-width:879px){#signin{border-color:transparent;background:none;padding:0 10px;color:var(--dim)}.top .wrap{gap:6px}}
+  @media (prefers-reduced-motion:reduce){#signup{animation:none}}
   .av{width:40px;height:40px;border-radius:50%;border:1px solid #34363e;background:#1d1e24 center/cover;color:#e4e4e6;font:700 16px Barlow,sans-serif;cursor:pointer;padding:0}
   .av:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
   .menu{position:absolute;right:0;top:52px;width:240px;padding:6px;border-radius:16px;background:#17181d;border:1px solid #2a2c33;box-shadow:0 24px 50px -12px rgba(0,0,0,.7);display:grid}
@@ -70,11 +74,11 @@
     h1 em{white-space:nowrap}
     .lead{margin-top:16px;max-width:31ch;color:#b9bac1;font-size:16.5px}
     .ld-l{display:none} .ld-s{display:inline}
-    .h-txt .cta{order:4;width:100%;flex-direction:column;align-items:center;gap:6px;margin-top:24px}
+    .h-txt .cta{order:4;width:100%;flex-direction:column;align-items:center;gap:6px;margin-top:16px}
     .h-txt .cta .btn{width:100%;max-width:360px;height:54px;font-size:17px;border-radius:16px}
     #how-l{height:44px!important;background:none;border:0;color:var(--dim);font-weight:600;font-size:15px!important}
     #how-l::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);margin-left:4px}
-    .h-txt .series{order:5;margin-top:10px;width:100%;max-width:360px;text-align:left;padding:13px 14px;gap:12px;align-items:center}
+    .h-txt .series{order:3;margin-top:22px;width:100%;max-width:360px;text-align:left;padding:13px 14px;gap:12px;align-items:center}
     .h-txt .series .s-ic{width:34px;height:34px;border-radius:10px}
     .h-txt .series b{font-size:15px;line-height:1.3}
     .h-txt .series span:not(.s-ic){font-size:13px;margin-top:3px}
@@ -198,6 +202,23 @@
   .fan{display:flex;gap:14px;align-items:center;padding:16px 18px;border-radius:16px;background:var(--panel);border:1px solid var(--line);color:#d6d7db;font-size:16px}
   .fan svg{flex:none;color:var(--acc)}
 
+  /* FAQ */
+  .faq{display:grid;gap:30px}
+  .faq .sub a{color:var(--ink)}
+  .qas{display:grid;gap:10px}
+  .qa{border:1px solid var(--line);border-radius:16px;background:linear-gradient(180deg,#16171c,#121318);transition:border-color .2s}
+  .qa[open]{border-color:#34363e}
+  .qa summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:16px;padding:18px 20px;font:600 17px/1.35 'Space Grotesk',system-ui,sans-serif;letter-spacing:-.01em}
+  .qa summary::-webkit-details-marker{display:none}
+  .qa summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:16px}
+  .qa summary i{margin-left:auto;flex:none;width:28px;height:28px;border-radius:50%;background:#1f2026;position:relative;transition:transform .25s,background .2s}
+  .qa summary i::before,.qa summary i::after{content:"";position:absolute;left:50%;top:50%;width:11px;height:2px;margin:-1px 0 0 -5.5px;background:var(--ink);border-radius:2px}
+  .qa summary i::after{transform:rotate(90deg);transition:transform .25s}
+  .qa[open] summary i{background:var(--acc)}
+  .qa[open] summary i::after{transform:rotate(0)}
+  .qa p{margin:0;padding:0 20px 20px;color:var(--dim);font-size:16px;line-height:1.6;max-width:62ch}
+  @media (min-width:880px){.faq{grid-template-columns:.8fr 1.2fr;gap:60px;align-items:start}.faq>.rv{position:sticky;top:110px}}
+  section.fin{padding-top:0}
   /* final */
   .final{margin:80px 0 0;padding:46px 22px;border-radius:28px;text-align:center;background:radial-gradient(120% 90% at 50% 0%,rgba(255,90,31,.22),transparent 60%),var(--panel);border:1px solid var(--line)}
   .final h2{margin-top:0}
@@ -240,6 +261,7 @@
     <a class="wtl" href="./" aria-label="whatsthelink">whats<i>[</i>the<i>]</i>link</a>
     <span class="grow"></span>
     <a class="btn sm ghost" id="signin" href="app.html">Sign in</a>
+    <a class="btn sm pri" id="signup" href="app.html?new">Sign up</a>
     <div class="acct" id="acct" hidden>
       <a class="btn sm pri" id="m-go" href="app.html">My editor</a>
       <button type="button" class="av" id="av" aria-haspopup="menu" aria-expanded="false" aria-label="Your account"></button>
@@ -368,6 +390,35 @@
         <div class="fan rv"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Your car, team, sponsors and socials, all on your page.</div>
       </div>
 
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap faq">
+      <div class="rv">
+        <span class="eyebrow">FAQ</span>
+        <h2>Questions,<br>answered.</h2>
+        <p class="sub">Anything else? Write to us at <a href="mailto:info@whatsthelink.app">info@whatsthelink.app</a>.</p>
+      </div>
+      <div class="qas">
+        <details class="qa rv"><summary>How does my page stay up to date?<i aria-hidden="true"></i></summary><p>We follow the official sources of every championship you race, all season. When a date, a session time or a broadcast changes, your page changes with it. Our system finds the change and a person checks it before it goes live.</p></details>
+        <details class="qa rv"><summary>My championship isn't in the list. What happens?<i aria-hidden="true"></i></summary><p>Request it when you sign up. We add it within 24 hours, and you pay nothing until it's live on your page. If we can't add it, we refund you.</p></details>
+        <details class="qa rv"><summary>I race in more than one championship. Is that a problem?<i aria-hidden="true"></i></summary><p>Not at all. Add every championship you race and they're merged into one calendar. If a series has several classes, you only see the sessions for yours.</p></details>
+        <details class="qa rv"><summary>Can I add events that aren't part of a championship?<i aria-hidden="true"></i></summary><p>Yes. Test days, sim days, sponsor events, media days: add anything as a custom event and it sits in your calendar with the rest.</p></details>
+        <details class="qa rv"><summary>Do my fans need an app or an account?<i aria-hidden="true"></i></summary><p>No. Your page opens in any browser. Fans see every time in their own time zone and can add sessions to their calendar, with an alert, in one tap.</p></details>
+        <details class="qa rv"><summary>Can I change the official session times?<i aria-hidden="true"></i></summary><p>Official timetables stay exactly as the championship publishes them, so they're always right. You can add your own times and links on top, like an autograph session or a team stream.</p></details>
+        <details class="qa rv"><summary>Can I make the page my own?<i aria-hidden="true"></i></summary><p>Yes. Add your photo, your logo, your partners' logos, your social links and your car. It looks like a page built for you, because it is.</p></details>
+        <details class="qa rv"><summary>How do I share it?<i aria-hidden="true"></i></summary><p>You get one link for your bio, your Stories and your partners. Before each race we also make ready-to-post Stories for race week, the weekend and race day, with your photo and your times.</p></details>
+        <details class="qa rv"><summary>Who is it for?<i aria-hidden="true"></i></summary><p>Drivers, riders and teams racing in a championship, from karting and club racing to the top series.</p></details>
+        <details class="qa rv"><summary>How much does it cost?<i aria-hidden="true"></i></summary><p>9.90 USD a month, on a 12-month plan billed monthly. It covers every championship you add, all season.</p></details>
+        <details class="qa rv"><summary>Will results be on my page?<i aria-hidden="true"></i></summary><p>Results are coming soon. They'll appear on your page after every race, without you doing anything.</p></details>
+      </div>
+    </div>
+  </section>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "How does my page stay up to date?", "acceptedAnswer": {"@type": "Answer", "text": "We follow the official sources of every championship you race, all season. When a date, a session time or a broadcast changes, your page changes with it. Our system finds the change and a person checks it before it goes live."}}, {"@type": "Question", "name": "My championship isn't in the list. What happens?", "acceptedAnswer": {"@type": "Answer", "text": "Request it when you sign up. We add it within 24 hours, and you pay nothing until it's live on your page. If we can't add it, we refund you."}}, {"@type": "Question", "name": "I race in more than one championship. Is that a problem?", "acceptedAnswer": {"@type": "Answer", "text": "Not at all. Add every championship you race and they're merged into one calendar. If a series has several classes, you only see the sessions for yours."}}, {"@type": "Question", "name": "Can I add events that aren't part of a championship?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Test days, sim days, sponsor events, media days: add anything as a custom event and it sits in your calendar with the rest."}}, {"@type": "Question", "name": "Do my fans need an app or an account?", "acceptedAnswer": {"@type": "Answer", "text": "No. Your page opens in any browser. Fans see every time in their own time zone and can add sessions to their calendar, with an alert, in one tap."}}, {"@type": "Question", "name": "Can I change the official session times?", "acceptedAnswer": {"@type": "Answer", "text": "Official timetables stay exactly as the championship publishes them, so they're always right. You can add your own times and links on top, like an autograph session or a team stream."}}, {"@type": "Question", "name": "Can I make the page my own?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Add your photo, your logo, your partners' logos, your social links and your car. It looks like a page built for you, because it is."}}, {"@type": "Question", "name": "How do I share it?", "acceptedAnswer": {"@type": "Answer", "text": "You get one link for your bio, your Stories and your partners. Before each race we also make ready-to-post Stories for race week, the weekend and race day, with your photo and your times."}}, {"@type": "Question", "name": "Who is it for?", "acceptedAnswer": {"@type": "Answer", "text": "Drivers, riders and teams racing in a championship, from karting and club racing to the top series."}}, {"@type": "Question", "name": "How much does it cost?", "acceptedAnswer": {"@type": "Answer", "text": "9.90 USD a month, on a 12-month plan billed monthly. It covers every championship you add, all season."}}, {"@type": "Question", "name": "Will results be on my page?", "acceptedAnswer": {"@type": "Answer", "text": "Results are coming soon. They'll appear on your page after every race, without you doing anything."}}]}</script>
+
+  <section class="fin">
+    <div class="wrap">
       <div class="final rv">
         <h2>Your link is waiting.</h2>
         <p class="sub">Built by a racing driver, for every driver who races in a championship.</p>
@@ -384,6 +435,7 @@
   <div class="wrap">
     <span class="wtl">whats<i>[</i>the<i>]</i>link</span>
     <span class="grow"></span>
+    <a href="#faq">FAQ</a>
     <a href="mailto:info@whatsthelink.app">Contact</a>
     <a href="app.html">Sign in</a>
     <span>© <span id="yr"></span> Meliora Stars</span>
@@ -548,7 +600,7 @@
     let p = null; try { const rows = await fetch(`${URL0}/rest/v1/profile_members?user_id=eq.${u.id}&select=profiles(id,slug,display_name,photo_url,hero_url)&order=created_at`, { headers: A }).then(r => r.ok ? r.json() : []);
       const cur = localStorage.getItem("rnx_profile"); p = ((rows.find(r => r.profiles?.id === cur) || rows[0]) || {}).profiles || null; } catch (e) {}
     const $ = id => document.getElementById(id);
-    $("signin").hidden = true; $("acct").hidden = false;
+    $("signin").hidden = true; $("signup").hidden = true; $("acct").hidden = false;
     const ph = p && (p.photo_url || p.hero_url);
     if (ph) $("av").style.backgroundImage = `url('${ph.replace(/'/g, "%27")}')`; else $("av").textContent = ((p?.display_name || u.email || "?")[0] || "?").toUpperCase();
     $("m-name").textContent = p ? p.display_name : "Your account"; $("m-mail").textContent = u.email || "";

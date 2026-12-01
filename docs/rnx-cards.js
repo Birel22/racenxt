@@ -66,13 +66,43 @@
     for (let i = 0; i <= 12; i++) { const k = i / 12, s = k * k * (3 - 2 * k); g.addColorStop(k, `rgba(0,0,0,${(a0 * (1 - s)).toFixed(3)})`); }
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, y1);
   }
-  function photo(ctx, img, focal, frame) {
-    ctx.fillStyle = "#15161b"; ctx.fillRect(0, 0, W, H);
-    if (!img || !img.naturalWidth) return;
+  // where the photo sits on the card ("cover"), from the focal point and the athlete's own framing
+  function geo(img, focal, frame) {
     const s = Math.max(W / img.naturalWidth, H / img.naturalHeight) * ((frame && frame.z) || 1);
     const iw = img.naturalWidth * s, ih = img.naturalHeight * s;
     const fx = frame && frame.fx != null ? frame.fx : focal ? focal.x : .5, fy = frame && frame.fy != null ? frame.fy : focal ? focal.y : .3;
-    ctx.imageSmoothingQuality = "high"; ctx.drawImage(img, -(iw - W) * fx, -(ih - H) * fy, iw, ih);
+    return { iw, ih, x: -(iw - W) * fx, y: -(ih - H) * fy };
+  }
+  function photo(ctx, img, focal, frame) {
+    ctx.fillStyle = "#15161b"; ctx.fillRect(0, 0, W, H);
+    if (!img || !img.naturalWidth) return;
+    const g = geo(img, focal, frame);
+    ctx.imageSmoothingQuality = "high"; ctx.drawImage(img, g.x, g.y, g.iw, g.ih);
+  }
+  // AI layout: centre the photo on the athlete and say where their face lands on the card
+  function aim(o) {
+    const L = o.layout, img = o.photo;
+    if (!L || !L.subject || !img || !img.naturalWidth) return null;
+    const fr = o.frame || {};
+    if (fr.fx == null) {   // not framed by hand: centre on the athlete (face first)
+      const g0 = geo(img, null, { z: fr.z || 1, fx: .5, fy: .5 }), src = L.face || L.subject;
+      const cx = (src[0] + src[2]) / 2, cy = (src[1] + src[3]) / 2;
+      const fx = g0.iw > W ? Math.min(1, Math.max(0, (cx * g0.iw - W / 2) / (g0.iw - W))) : .5;
+      const fy = g0.ih > H ? Math.min(1, Math.max(0, (cy * g0.ih - H * .32) / (g0.ih - H))) : .5;
+      o.focal = { x: fx, y: fy };
+    }
+    const g = geo(img, o.focal, o.frame), f = L.face || [L.subject[0], L.subject[1], L.subject[2], L.subject[1] + (L.subject[3] - L.subject[1]) * .3];
+    return { top: g.y + f[1] * g.ih, bottom: g.y + f[3] * g.ih, calm: L.calm };
+  }
+  // text at the bottom (default) or at the top, whichever keeps the athlete's face clear
+  function place(o, hBlock) {
+    const face = aim(o);
+    const botTop = BOTTOM - hBlock, topBot = TOP + 130 + hBlock;
+    if (!face) return "bottom";
+    const overB = Math.max(0, face.bottom + 30 - botTop), overT = Math.max(0, topBot + 30 - face.top);
+    if (!overB) return "bottom";
+    if (!overT) return "top";
+    return overT < overB ? "top" : "bottom";
   }
   function drawLogo(ctx, img, x, y, maxW, maxH, align = "left", alpha = 1) {   // y = vertical centre
     if (!img || !img.naturalWidth) return 0;
@@ -128,77 +158,98 @@
       txt(ctx, "Your link sticker goes here", W / 2, y + 78, bf(600, 26), "rgba(255,255,255,.55)", "center");
     }
   }
-  // championship logo (or name), race name, place + dates; drawn upwards from `bottom`
-  function titleBlock(ctx, d, o, bottom, size) {
+  // championship logo (or name), race name, place + dates; drawn upwards from `bottom`. Returns its height.
+  function titleBlock(ctx, d, o, bottom, size, dry) {
+    const showName = !o.show || o.show.name !== false;
     const meta = [d.venue, dateRange(d.start, d.end)].filter(Boolean).join("   ·   ").toUpperCase();
-    txt(ctx, clip(ctx, meta, bf(600, 32), 940), 72, bottom, bf(600, 32), SOFT);
     const mk = z => hf(800, z, true);
-    const t = lines2(ctx, (d.event || "").toUpperCase(), mk, size, 950, 84);
-    const lh = t.z * .9; let y = bottom - 54;
+    const t = showName ? lines2(ctx, (d.event || "").toUpperCase(), mk, size, 950, 84) : { z: 0, lines: [] };
+    const lh = t.z * .9, nameH = t.lines.length ? 54 + (t.lines.length - 1) * lh + t.z * .72 : 0;
+    const h = 32 + nameH + 100 + (showName ? 0 : 20);
+    if (dry) return h;
+    txt(ctx, clip(ctx, meta, bf(600, 32), 940), 72, bottom, bf(600, 32), SOFT);
+    let y = bottom - 54;
     for (let i = t.lines.length - 1; i >= 0; i--) { txt(ctx, t.lines[i], 66, y, mk(t.z), TXT); if (i) y -= lh; }
-    const top = y - t.z * .72;
+    const top = showName ? y - t.z * .72 : bottom - 52;
     if (!drawLogo(ctx, o.seriesLogo, 72, top - 56, 280, 62)) txt(ctx, (d.series || "").toUpperCase(), 72, top - 34, hf(700, 34), OR, "left", 3);
-    return top - 100;
+    return h;
+  }
+  // darken where the text goes: the bottom part (text at the bottom) or the top part (text at the top)
+  function shade(ctx, mode, yEdge) {
+    if (mode === "bottom") return fadeDown(ctx, yEdge - 520, yEdge + 80, "11,12,15", .88);
+    const g = ctx.createLinearGradient(0, yEdge - 80, 0, yEdge + 520);
+    for (let i = 0; i <= 12; i++) { const k = i / 12, s = k * k * (3 - 2 * k); g.addColorStop(k, `rgba(11,12,15,${(.88 * (1 - s)).toFixed(3)})`); }
+    ctx.fillStyle = "rgba(11,12,15,.88)"; ctx.fillRect(0, 0, W, Math.max(0, yEdge - 80)); ctx.fillStyle = g; ctx.fillRect(0, yEdge - 80, W, 600);
   }
 
   // ---------- A: race week ----------
   function week(ctx, d, o) {
-    photo(ctx, o.photo, o.focal, o.frame);
+    const showT = !o.show || o.show.times !== false;
     const races = (d.sessions || []).filter(isRace).slice(0, 3), n = races.length;
     const logos = (o.logos || []).filter(l => l && l.naturalWidth);
-    const tileH = n ? (o.tz2 ? 240 : 200) : 170;
-    const ph = 30 + tileH + 30 + (logos.length ? SPONSOR_H : 0), py = BOTTOM - ph, px = 50, pw = W - 100;
-    fadeDown(ctx, py - 760, py - 140, "11,12,15", .88);
+    const tileH = !showT ? 0 : n ? (o.tz2 ? 240 : 200) : 170;
+    const ph = (showT ? 30 + tileH + 30 : 0) + (logos.length ? SPONSOR_H : 0), px = 50, pw = W - 100;
+    const th = titleBlock(ctx, d, o, 0, 168, true), gap = ph ? 46 : 0;
+    const mode = place(o, th + gap + ph);
+    photo(ctx, o.photo, o.focal, o.frame);
+    const py = mode === "bottom" ? BOTTOM - ph : TOP + 130 + th + gap;
+    const tBottom = py - gap;
+    shade(ctx, mode, mode === "bottom" ? tBottom - th : py + ph);
     header(ctx, d, o, "RACE WEEK");
-    titleBlock(ctx, d, o, py - 46, 168);
-    panel(ctx, px, py, pw, ph);
-    const ix = px + 30, iw = pw - 60, gap = 18, tw = n ? (iw - gap * (n - 1)) / n : iw, ty = py + 30;
-    if (!n) {
+    titleBlock(ctx, d, o, tBottom, 168);
+    if (ph) panel(ctx, px, py, pw, ph);
+    const ix = px + 30, iw = pw - 60, g = 18, tw = n ? (iw - g * (n - 1)) / n : iw, ty = py + 30;
+    if (showT && !n) {
       txt(ctx, "RACE WEEKEND", ix + 8, ty + 50, hf(700, 30), OR, "left", 3);
       txt(ctx, d.end && d.end !== d.start ? `${wd(d.start)} ${dm(d.start)} – ${wd(d.end)} ${dm(d.end)}` : `${wd(d.start)} ${dm(d.start)}`, ix + 6, ty + 132, hf(800, 72, true), TXT);
     }
-    races.forEach((s, i) => {   // one tile per race, side by side
-      const x = ix + i * (tw + gap), big = n === 1 ? 126 : n === 2 ? 112 : 90;
+    if (showT) races.forEach((s, i) => {   // one tile per race, side by side
+      const x = ix + i * (tw + g), big = n === 1 ? 126 : n === 2 ? 112 : 90;
       rr(ctx, x, ty, tw, tileH, 24); ctx.fillStyle = "rgba(255,255,255,.06)"; ctx.fill();
       rr(ctx, x, ty + 26, 7, tileH - 52, 4); ctx.fillStyle = OR; ctx.fill();
       const lab = n === 1 ? "RACE" : (s.label || "RACE").toUpperCase();
       txt(ctx, clip(ctx, lab, hf(700, 30), tw - 200), x + 34, ty + 52, hf(700, 30), OR, "left", 2.5);
       txt(ctx, `${wd(s.date)} ${dm(s.date)}`, x + tw - 28, ty + 52, hf(700, 30), SOFT, "right", 1.5);
-      const yT = ty + (o.tz2 ? 170 : 172);
-      txt(ctx, s.time, x + 28, yT, hf(800, big, true), TXT);
+      txt(ctx, s.time, x + 28, ty + 172, hf(800, big, true), TXT);
       if (o.tz2) txt(ctx, clip(ctx, `${t2(s, o.tz2.zone)}  ${o.tz2.city.toUpperCase()}`, hf(700, 28), tw - 60), x + 34, ty + tileH - 26, hf(700, 28), SOFT, "left", 2);
     });
-    if (n) txt(ctx, o.tz2 ? "LOCAL TIME" : "LOCAL TIME", px + pw - 34, py - 18, hf(700, 24), MUT, "right", 2.5);
-    sponsors(ctx, logos, px, py + 30 + tileH + 30, pw);
+    if (showT && n) txt(ctx, "LOCAL TIME", px + pw - 34, mode === "bottom" ? py - 18 : py + ph + 40, hf(700, 24), MUT, "right", 2.5);
+    sponsors(ctx, logos, px, py + (showT ? 30 + tileH + 30 : 0), pw, showT);
     the(ctx, W - 72, BOTTOM + 47, 26, .6);
     cta(ctx, "LIVE STREAM & FULL SCHEDULE", o);
   }
 
   // ---------- B: this weekend, every session ----------
   function weekend(ctx, d, o) {
-    photo(ctx, o.photo, o.focal, o.frame);
+    const showT = !o.show || o.show.times !== false;
     const logos = (o.logos || []).filter(l => l && l.naturalWidth);
-    let ss = (d.sessions || []).slice();
+    let ss = showT ? (d.sessions || []).slice() : [];
     const days = list => [...new Set(list.map(s => s.date))];
     const H_HEAD = 70, H_DAY = 20;
-    const need = (list, rh) => H_HEAD + list.length * rh + days(list).length * H_DAY + 16 + (logos.length ? SPONSOR_H : 0);
+    const need = (list, rh) => (showT ? H_HEAD + list.length * rh + days(list).length * H_DAY + 16 : 0) + (logos.length ? SPONSOR_H : 0);
     const maxPanel = BOTTOM - 860;   // keep room for the photo and the race name
     let rh = 76;
     if (need(ss, rh) > maxPanel) rh = 64;
     if (need(ss, rh) > maxPanel) ss = ss.filter(s => isRace(s) || s.type === "qualifying" || /quali|hyperpole|pole/i.test(s.label || ""));
     while (ss.length > 1 && need(ss, rh) > maxPanel) { const k = ss.findIndex(s => !isRace(s)); ss.splice(k >= 0 ? k : 0, 1); }
-    const ph = ss.length ? need(ss, rh) : 210 + (logos.length ? SPONSOR_H : 0), py = BOTTOM - ph, px = 50, pw = W - 100;
-    fadeDown(ctx, py - 640, py - 120, "11,12,15", .88);
+    const ph = !showT ? (logos.length ? SPONSOR_H : 0) : ss.length ? need(ss, rh) : 210 + (logos.length ? SPONSOR_H : 0), px = 50, pw = W - 100;
+    const th = titleBlock(ctx, d, o, 0, 136, true), gap = ph ? 46 : 0;
+    const mode = place(o, th + gap + ph);
+    photo(ctx, o.photo, o.focal, o.frame);
+    const py = mode === "bottom" ? BOTTOM - ph : TOP + 130 + th + gap, tBottom = py - gap;
+    shade(ctx, mode, mode === "bottom" ? tBottom - th : py + ph);
     header(ctx, d, o, "THIS WEEKEND");
-    titleBlock(ctx, d, o, py - 46, 136);
-    panel(ctx, px, py, pw, ph);
+    titleBlock(ctx, d, o, tBottom, 136);
+    if (ph) panel(ctx, px, py, pw, ph);
     const colDay = px + 36, colTime = px + 190, colName = px + 350, colZ = px + pw - 36;
-    txt(ctx, "SCHEDULE", colDay, py + 50, hf(700, 28), OR, "left", 3);
-    txt(ctx, "LOCAL", colTime, py + 50, hf(700, 24), MUT, "left", 2.5);
-    if (o.tz2) txt(ctx, o.tz2.city.toUpperCase(), colZ, py + 50, hf(700, 24), MUT, "right", 2.5);
-    if (!ss.length) {
-      txt(ctx, d.end && d.end !== d.start ? `${wd(d.start)} ${dm(d.start)} – ${wd(d.end)} ${dm(d.end)}` : `${wd(d.start)} ${dm(d.start)}`, px + 36, py + 136, hf(800, 64, true), TXT);
-      txt(ctx, "Times coming soon", px + 36, py + 184, bf(600, 30), SOFT);
+    if (showT) {
+      txt(ctx, "SCHEDULE", colDay, py + 50, hf(700, 28), OR, "left", 3);
+      txt(ctx, "LOCAL", colTime, py + 50, hf(700, 24), MUT, "left", 2.5);
+      if (o.tz2) txt(ctx, o.tz2.city.toUpperCase(), colZ, py + 50, hf(700, 24), MUT, "right", 2.5);
+      if (!ss.length) {
+        txt(ctx, d.end && d.end !== d.start ? `${wd(d.start)} ${dm(d.start)} – ${wd(d.end)} ${dm(d.end)}` : `${wd(d.start)} ${dm(d.start)}`, px + 36, py + 136, hf(800, 64, true), TXT);
+        txt(ctx, "Times coming soon", px + 36, py + 184, bf(600, 30), SOFT);
+      }
     }
     let y = py + H_HEAD, cur = null;
     ss.forEach(s => {
@@ -216,30 +267,40 @@
       if (v) txt(ctx, v, colZ, cy, hf(700, 32), SOFT, "right", 1);
       y += rh;
     });
-    sponsors(ctx, logos, px, py + ph - SPONSOR_H, pw);
+    sponsors(ctx, logos, px, py + ph - SPONSOR_H, pw, showT);
     the(ctx, W - 72, BOTTOM + 47, 26, .6);
     cta(ctx, "WHERE TO WATCH & LIVE TIMING", o);
   }
 
   // ---------- C: race day ----------
   function day(ctx, d, o) {
-    photo(ctx, o.photo, o.focal, o.frame);
+    const showT = !o.show || o.show.times !== false, showN = !o.show || o.show.name !== false;
     const logos = (o.logos || []).filter(l => l && l.naturalWidth);
     const races = (d.sessions || []).filter(isRace);
     const s = races.find(x => x.date === d.today) || races.find(x => x.date >= (d.today || "")) || races[0];
-    const ph = logos.length ? SPONSOR_H : 0, py = BOTTOM - ph, px = 50, pw = W - 100;
-    let y = logos.length ? py - 44 : BOTTOM - 16;
-    const top = y - (o.tz2 && s ? 58 : 0) - 56 - 245 - 34 - 110;   // where the text block starts: darken from just above it
-    fadeDown(ctx, top - 420, top + 40, "11,12,15", .88);
+    const big = showT && s;
+    // the text block, measured from its bottom line upwards
+    const lineH = 56, tzH = o.tz2 && big ? 58 : 0, timeH = big ? 340 * .72 + 34 : 0, nameBig = !big && showN;
+    const blockH = tzH + (showN && big ? lineH : 0) + (big ? 40 + timeH + 34 : 0) + (nameBig ? 300 : 0) + 120;
+    const ph = logos.length ? SPONSOR_H : 0, px = 50, pw = W - 100, gap = ph ? 44 : 16;
+    const mode = place(o, blockH + gap + ph);
+    photo(ctx, o.photo, o.focal, o.frame);
+    const py = mode === "bottom" ? BOTTOM - ph : TOP + 130 + blockH + gap;
+    let y = py - gap;
+    shade(ctx, mode, mode === "bottom" ? y - blockH : py + ph);
     header(ctx, d, o, "RACE DAY", true);
     const line = [races.length > 1 && s ? (s.label || "").toUpperCase() : "", (d.event || "").toUpperCase()].filter(Boolean).join("  ·  ");
-    if (o.tz2 && s) { txt(ctx, `${t2(s, o.tz2.zone)} IN ${o.tz2.city.toUpperCase()}`, 72, y, hf(700, 34), SOFT, "left", 2.5); y -= 58; }
-    txt(ctx, clip(ctx, line, hf(800, 50, true), 940), 70, y, hf(800, 50, true), TXT); y -= 56;
-    if (s) {
+    if (tzH) { txt(ctx, `${t2(s, o.tz2.zone)} IN ${o.tz2.city.toUpperCase()}`, 72, y, hf(700, 34), SOFT, "left", 2.5); y -= tzH; }
+    if (big) {
+      if (showN) { txt(ctx, clip(ctx, line, hf(800, 50, true), 940), 70, y, hf(800, 50, true), TXT); y -= lineH; }
       txt(ctx, s.time, 50, y, hf(800, 340, true), TXT);
-      y -= 340 * .72 + 34;
+      y -= timeH;
       txt(ctx, "LIGHTS OUT  ·  LOCAL TIME", 72, y, hf(700, 34), OR, "left", 4);
-    } else { txt(ctx, dateRange(d.start, d.end), 60, y, hf(800, 150, true), TXT); y -= 130; }
+    } else if (nameBig) {
+      const t = lines2(ctx, (d.event || "").toUpperCase(), z => hf(800, z, true), 150, 950, 90);
+      for (let i = t.lines.length - 1; i >= 0; i--) { txt(ctx, t.lines[i], 60, y, hf(800, t.z, true), TXT); y -= t.z * .9; }
+      y += t.z * .9 - t.z * .75 - 20;
+    }
     if (!drawLogo(ctx, o.seriesLogo, 72, y - 74, 280, 62)) txt(ctx, (d.series || "").toUpperCase(), 72, y - 52, hf(700, 34), SOFT, "left", 3);
     if (logos.length) { panel(ctx, px, py, pw, ph); sponsors(ctx, logos, px, py, pw, false); }
     the(ctx, W - 72, BOTTOM + 47, 26, .6);
@@ -257,6 +318,7 @@
       if (today >= d.start && today <= (d.end || d.start)) return "weekend";
       return "week";
     },
+    focus(o) { const c = { ...o }; aim(c); return c.focal; },   // the photo's focal point after AI centring
     overflow(kind, img, z) {   // how far the photo can move (for dragging): [x, y] in card pixels
       if (!img || !img.naturalWidth) return [0, 0];
       const s = Math.max(W / img.naturalWidth, H / img.naturalHeight) * (z || 1);

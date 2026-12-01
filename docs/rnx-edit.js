@@ -1429,6 +1429,8 @@
   .wt-slide canvas:active{cursor:grabbing}
   .wt-slide .wt-drag{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);padding:8px 14px;border-radius:999px;background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;font:600 13px Barlow,system-ui,sans-serif;pointer-events:none;opacity:0;transition:opacity .3s;white-space:nowrap}
   .wt-slide.on .wt-drag.show{opacity:1}
+  .wt-slide::after{content:"Placing text around you…";position:absolute;left:50%;bottom:16px;transform:translate(-50%,8px);padding:7px 13px;border-radius:999px;background:rgba(0,0,0,.6);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;font:600 12.5px Barlow,system-ui,sans-serif;white-space:nowrap;opacity:0;transition:opacity .3s,transform .3s;pointer-events:none}
+  .wt-slide.on.ai::after{opacity:1;transform:translate(-50%,0)}
   .wt-sh-acts{display:flex;gap:10px;margin:16px 0 10px}
   #rx-pane-share .wt-ph-s{margin-bottom:14px}
   #rx-pane-share .wt-sh-pick,#rx-pane-share .wt-sh-kinds{margin-bottom:12px}
@@ -1464,7 +1466,7 @@
   @media (min-width:900px){
     .wt-pane-in.wide{max-width:980px;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:40px;align-items:start}
     .wt-pane-in.wide .wt-sh-l{position:sticky;top:0}
-    .wt-car,.wt-car[class]{--cw:max(200px,min(300px,calc((100vh - 360px) * .5625)));margin:0}
+    .wt-car,.wt-car[class]{--cw:max(200px,min(300px,calc((100vh - 430px) * .5625)));margin:0}
   }
   @media (prefers-reduced-motion:reduce){.rx-tabs,.rx-tabs .rx-ind,.wt-pane,.wt-slide,.wt-sh-kinds .wt-kind-ind{transition:none !important}}
   `;
@@ -1603,6 +1605,7 @@
           <div class="wt-zoom">${ZOOM}<input type="range" id="wt-sh-z" min="1" max="2.5" step="0.01" value="1" aria-label="Zoom"></div>
           <button type="button" class="wt-li" id="wt-sh-reset" hidden style="min-height:48px;font-size:15px;color:#a3a6ae">${CAM}<span>Use my profile photo</span></button>
         </div>
+        <div class="wt-grp-l">On the card</div><div class="wt-grp"><div class="wt-chips" id="wt-sh-show" style="padding-top:14px"><button type="button" class="wt-chip" data-show="name" aria-pressed="true">Race name</button><button type="button" class="wt-chip" data-show="times" aria-pressed="true">Times</button></div></div>
         ${sps.length ? `<div class="wt-grp-l">Partner logos</div><div class="wt-grp"><div class="wt-chips" id="wt-sh-sp" style="padding-top:14px">${sps.map(x => `<button type="button" class="wt-chip" data-sp="${x.id}" aria-pressed="false" title="${esc(x.name)}"><img src="${esc(spLogo(x))}" alt="">${esc(x.name)}</button>`).join("")}</div></div>` : ""}
         <div class="wt-grp-l">Times</div>
         <div class="wt-grp"><div class="wt-lrow">${GLOBE}<span>Second time zone<small style="display:block;color:#8b8e97;font-size:13.5px;font-weight:400">Shown next to local race time</small></span><label class="wt-sel"><select id="wt-sh-tz" aria-label="Second time zone"><option value="">Off</option>${TZS.map(([c, z]) => `<option value="${z}">${esc(c)}</option>`).join("")}</select></label></div></div>
@@ -1622,7 +1625,7 @@
         sessions: t ? t.sessions.map(s => ({ date: s.date, time: HM(s.time), utc: s.utc, label: nmOf(s.label), type: s.type })) : [] };
     };
     let logos = [], athLogo = null, serLogo = null;
-    const opts = ghost => ({ photo: S2.photo, logo: athLogo, seriesLogo: serLogo, focal: focal(), frame: frame(), tz2: saved.tz2 ? { zone: saved.tz2, city: (TZS.find(z => z[1] === saved.tz2) || [""])[0] } : null, logos, ghost });
+    const opts = ghost => ({ photo: S2.photo, logo: athLogo, seriesLogo: serLogo, focal: focal(), frame: frame(), tz2: saved.tz2 ? { zone: saved.tz2, city: (TZS.find(z => z[1] === saved.tz2) || [""])[0] } : null, logos, ghost, layout: S2.layout, show: saved.show || {} });
 
     // draw: the active card first (and its image for sharing), the two others right after
     let raf = 0;
@@ -1643,6 +1646,20 @@
       $("#wt-sh-pt").textContent = saved.photos[evKey()] ? "Your photo" : "Profile photo";
       $("#wt-sh-reset").hidden = !saved.photos[evKey()];
       $("#wt-sh-z").value = frame().z || 1;
+    }
+    // AI: where the athlete is in the photo (once per photo; the result is kept on the server and here)
+    async function analyse() {
+      const u = photoUrl(); S2.layout = null;
+      if (!u || !u.startsWith(C.url)) return;
+      saved.layouts = saved.layouts || {};
+      if (saved.layouts[u]) { S2.layout = saved.layouts[u]; return; }
+      el.querySelectorAll(".wt-slide").forEach(sl => sl.classList.add("ai"));
+      try {
+        const r = await fetch(`${C.url}/functions/v1/photo-layout`, { method: "POST", headers: { apikey: C.key, Authorization: `Bearer ${await token()}`, "Content-Type": "application/json" }, body: JSON.stringify({ url: u, profile_id: p.id }) });
+        const j = await r.json();
+        if (j && j.subject) { saved.layouts[u] = { subject: j.subject, face: j.face, calm: j.calm }; keep(); if (photoUrl() === u) S2.layout = saved.layouts[u]; }
+      } catch (e) { console.warn("photo layout", e); }
+      el.querySelectorAll(".wt-slide").forEach(sl => sl.classList.remove("ai"));
     }
     async function refreshBrand() {
       athLogo = p.logo_url ? await loadImg(p.logo_url) : null;
@@ -1691,7 +1708,7 @@
             const [a, b] = [...ptrs.values()], dist = Math.hypot(a.x - b.x, a.y - b.y);
             if (base) { fr.z = Math.min(2.5, Math.max(1, base.z * dist / base.d)); $("#wt-sh-z").value = fr.z; } else base = { d: dist, z: fr.z || 1 };
           } else {
-            const [ox, oy] = rnxCards.overflow(k, S2.photo, fr.z || 1), f0 = focal();
+            const [ox, oy] = rnxCards.overflow(k, S2.photo, fr.z || 1), f0 = rnxCards.focus(opts(false)) || focal();
             if (fr.fx == null) { fr.fx = f0.x; fr.fy = f0.y; }
             if (ox > 0) fr.fx = Math.min(1, Math.max(0, fr.fx - (e.clientX - prev.x) * sc / ox));
             if (oy > 0) fr.fy = Math.min(1, Math.max(0, fr.fy - (e.clientY - prev.y) * sc / oy));
@@ -1705,7 +1722,7 @@
     $("#wt-sh-z").oninput = e => { frame().z = +e.target.value; render(true); };
     $("#wt-sh-z").onchange = () => { keep(); render(); };
 
-    $("#wt-sh-ev").onchange = async e => { S2.ev = upcoming.find(x => (x.uuid || x.id) === e.target.value) || upcoming[0]; await Promise.all([refreshPhoto(), refreshBrand()]); setKind(suggest(), "instant"); render(); };
+    $("#wt-sh-ev").onchange = async e => { S2.ev = upcoming.find(x => (x.uuid || x.id) === e.target.value) || upcoming[0]; await Promise.all([refreshPhoto(), refreshBrand()]); setKind(suggest(), "instant"); render(); await analyse(); render(); };
     $("#wt-sh-tz").value = saved.tz2 || "";
     $("#wt-sh-tz").onchange = e => { saved.tz2 = e.target.value; keep(); render(); };
     el.querySelectorAll("[data-sp]").forEach(b => b.onclick = async () => {
@@ -1717,13 +1734,17 @@
       const btn = $("#wt-sh-ph"); btn.disabled = true; btn.textContent = "Uploading…";
       try {
         const u = await upload(await safePicture(f, false, 1800), `share/${p.id}-${Date.now()}.jpg`);
-        saved.photos[evKey()] = u; saved.frames[u] = { z: 1 }; keep(); await refreshPhoto(); render();
+        saved.photos[evKey()] = u; saved.frames[u] = { z: 1 }; keep(); await refreshPhoto(); render(); await analyse(); render();
         el.querySelector(`.wt-slide[data-k="${S2.kind}"] .wt-drag`)?.classList.add("show");
       } catch (e) { alert("Couldn't upload the photo: " + e.message); }
       btn.disabled = false; btn.textContent = "Change";
     };
-    $("#wt-sh-reset").onclick = async () => { delete saved.photos[evKey()]; keep(); await refreshPhoto(); render(); };
+    $("#wt-sh-reset").onclick = async () => { delete saved.photos[evKey()]; keep(); await refreshPhoto(); render(); await analyse(); render(); };
 
+    el.querySelectorAll("[data-show]").forEach(b => {
+      b.setAttribute("aria-pressed", String((saved.show || {})[b.dataset.show] !== false));
+      b.onclick = () => { saved.show = saved.show || {}; saved.show[b.dataset.show] = (saved.show[b.dataset.show] === false); b.setAttribute("aria-pressed", String(saved.show[b.dataset.show])); keep(); render(); };
+    });
     $("#wt-sh-copy").onclick = async () => {
       const b = $("#wt-sh-copy");
       try { await navigator.clipboard.writeText(R.pageUrl); } catch (e) { prompt("Your page link:", R.pageUrl); return; }
@@ -1748,6 +1769,7 @@
         await rnxCards.fontsReady();
         await Promise.all([refreshPhoto(), refreshLogos(), refreshBrand()]);
         setKind(suggest(), "instant"); render();
+        await analyse(); render();
       })().catch(e => { console.warn(e); ready = null; });
       else if (S2.kind) setTimeout(() => setKind(S2.kind, "instant"), 30);
     };

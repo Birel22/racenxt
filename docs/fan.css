@@ -576,3 +576,12 @@
   .tt-pos{justify-self:end;display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:24px;padding:0 6px;border-radius:6px;border:1px solid var(--line);color:var(--text);font:700 14px/1 'Barlow Condensed';letter-spacing:.03em;white-space:nowrap}
   .tt-modal.selecting .tt-row .tt-pos{display:none}
   .tt-row.done .tt-pos{text-decoration:none}
+
+  .ev.ev2 .ev-res-i{display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-weight:600}
+  .ev.ev2 .ev-res .pos{color:#fff}
+  .ev-res .pos.p1,.tt-pos.p1{color:#E9C25A}
+  .ev-res .pos.p2,.tt-pos.p2{color:#C9CED6}
+  .ev-res .pos.p3,.tt-pos.p3{color:#D08B52}
+  .tt-pos.p1{border-color:rgba(233,194,90,.55);background:rgba(233,194,90,.10)}
+  .tt-pos.p2{border-color:rgba(201,206,214,.5);background:rgba(201,206,214,.08)}
+  .tt-pos.p3{border-color:rgba(208,139,82,.55);background:rgba(208,139,82,.10)}

@@ -102,10 +102,12 @@ function render(){
 // results: "P3 GTP · P7 overall"; DNF etc. when not classified
 const resPos = r => r.status && r.status !== "classified" ? T("st_" + r.status) : r.pic ? `P${r.pic}` : r.pos ? `P${r.pos}` : "";
 const resLine = r => { const p = resPos(r); if (!p) return ""; const cls = r.cls && r.status === "classified" && r.pic ? ` ${esc(r.cls)}` : ""; return `<b>${p}</b>${cls}`; };   // class result only
+// P1 gold, P2 silver, P3 bronze, the rest white
+const podium = r => r.status === "classified" && r.pic >= 1 && r.pic <= 3 ? ` p${r.pic}` : "";
 function resChip(ev){
   const races = (ev.results || []).filter(r => r.type === "race" && resPos(r)); if (!races.length) return "";
   const many = races.length > 1;
-  return `<span class="ev-res" title="${T("results")}">${races.map((r, i) => `${many ? `<small>${T("raceShort")}${i + 1}</small>` : ""}${resLine(r)}`).join('<span class="sep"></span>')}</span>`;
+  return `<span class="ev-res" title="${T("results")}">${races.map((r, i) => `<span class="ev-res-i">${T("raceWord")}${many ? " " + (i + 1) : ""}: <b class="pos${podium(r)}">${resPos(r)}</b></span>`).join('<span class="sep"></span>')}</span>`;
 }
 function monthHtml(k, evs, multiY){
   return [k].map(k => { const m = +k.slice(5,7)-1, yr = +k.slice(0,4); return `
@@ -171,7 +173,7 @@ function fillTT(i){
       let g = days[days.length-1]; if (!g || g.label !== dl) { g = {label:dl, rows:[]}; days.push(g); }
       const nowT = NOW(), isLive = sesStart(s) <= nowT && nowT < sesEnd(s), isDone = nowT >= sesEnd(s);
       const rr = res.find(r => r.session ? r.session === s.id : r.type === s.type && r.start && Math.abs(Date.parse(r.start + "Z") - Date.parse(s.date + "T" + s.time + ":00Z")) <= 3 * 36e5);
-      g.rows.push(`<label class="tt-row pick${isDone ? " done" : ""}${isLive ? " is-live" : ""}${rr ? " has-res" : ""}"><span>${tm}</span><span>${isLive ? '<span class="live-badge sm"><i></i>LIVE</span>' : ""}${esc(L(s.label))}</span><input type="checkbox" class="tt-pick" data-k="${k}" aria-label="${esc(L(s.label))}"><i class="box" aria-hidden="true"></i>${rr ? `<span class="tt-pos" title="${T("results")}">${resPos(rr)}</span>` : `<button type="button" class="cal-ico" data-k="${k}" aria-label="${T("addOne")} – ${esc(L(s.label))}" title="${T("addOne")}">${CALICON}</button>`}</label>`);
+      g.rows.push(`<label class="tt-row pick${isDone ? " done" : ""}${isLive ? " is-live" : ""}${rr ? " has-res" : ""}"><span>${tm}</span><span>${isLive ? '<span class="live-badge sm"><i></i>LIVE</span>' : ""}${esc(L(s.label))}</span><input type="checkbox" class="tt-pick" data-k="${k}" aria-label="${esc(L(s.label))}"><i class="box" aria-hidden="true"></i>${rr ? `<span class="tt-pos${podium(rr)}" title="${T("results")}">${resPos(rr)}</span>` : `<button type="button" class="cal-ico" data-k="${k}" aria-label="${T("addOne")} – ${esc(L(s.label))}" title="${T("addOne")}">${CALICON}</button>`}</label>`);
     });
     html += days.map(g => `<div class="tt-day"><b>${esc(g.label)}</b>${g.rows.join("")}</div>`).join("");
     ft = `<div class="pick-area"><div class="pick-bar"><button type="button" class="pick-cancel">${T("cancel")}</button><button type="button" class="pick-toggle">${T("selectAll")}</button></div><button type="button" class="cal-all" disabled>${CALICON}<span class="cal-all-txt">${T("pickNone")}</span></button></div>`;

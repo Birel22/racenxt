@@ -118,7 +118,25 @@ async function f1Sessions(events: any[], years: number[]) {
         const sprint = /sprint/i.test(o.label), page = o.type === "race" ? (sprint ? "sprint-results" : "race-result") : (sprint ? "sprint-qualifying" : "qualifying");
         const url = `${F1}${race.base}/${page}`;
         out.push({ event_id: ev.id, folder: `f1-${race.id}-${page}`, label: o.label, type: o.type, date: o.local_start.slice(0, 10), when: o.local_start.slice(0, 16), load: async () => {
-          const p = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" } }); if (!p.ok) return null;
+          // first the FIA's own results page for this session (every session, any time, with car numbers)
+        if (fia) {
+          const kind = o.type === "qualifying" ? "qualifying-classification" : /sprint/i.test(o.label) ? "sprint-race-classification" : "feature-race-classification";
+          const fu = `https://www.fia.com/events/${fia}/season-${y}/${rd.path.split("/").pop()}/${kind}`;
+          try {
+            const fp = await fetch(fu, { headers: { "user-agent": "Mozilla/5.0" } });
+            if (fp.ok) {
+              const { head, rows } = htmlTable(await fp.text());
+              const iPos = head.findIndex(h => /^POS/.test(h)), iNo = head.findIndex(h => /^NR|^NO/.test(h)), iDrv = head.findIndex(h => /DRIVER/.test(h)), iTime = head.findIndex(h => /^TIME$/.test(h));
+              if (iDrv >= 0 && rows.length) return { url: fu, official: true, rows: rows.map(c => {
+                const pos = parseInt(c[iPos], 10), t = (iTime >= 0 ? c[iTime] : "") + " " + (c[iPos] || "");
+                const status = /\bDQ|DSQ/i.test(t) ? "dsq" : /\bDNS/i.test(t) ? "dns" : /\bDNF/i.test(t) ? "dnf" : isNaN(pos) ? "nc" : "classified";
+                return { pos: isNaN(pos) ? null : pos, pic: isNaN(pos) ? null : pos, num: iNo >= 0 ? carNo(c[iNo]) : "", cls: "", status, drivers: norm(c[iDrv]) };
+              }) };
+            }
+          } catch (_) { /* the F2 page below */ }
+        }
+        // otherwise the Results box of the round page, when it shows this session
+        const p = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" } }); if (!p.ok) return null;
           const { head, rows } = htmlTable(await p.text());
           const iPos = head.findIndex(h => /^POS/.test(h)), iNo = head.findIndex(h => /^NO/.test(h)), iDrv = head.findIndex(h => /DRIVER/.test(h)), iTime = head.findIndex(h => /TIME|RETIRED/.test(h));
           if (iNo < 0 || iDrv < 0) return null;
@@ -135,8 +153,8 @@ async function f1Sessions(events: any[], years: number[]) {
 }
 
 // ---------- F2 / F3: the round page on the official site ----------
-// The page's Results box shows one session at a time, normally the last one finished; it's read after every session.
-async function f2Sessions(site: string, events: any[], years: number[]) {
+// Results: the FIA's results page for each session (fia.com/events/…); the round page's Results box as a fallback.
+async function f2Sessions(site: string, events: any[], years: number[], fia?: string) {
   const out: any[] = [];
   for (const y of years) {
     const r = await fetch(`${site}/en/racing/${y}`, { headers: { "user-agent": "Mozilla/5.0" } }); if (!r.ok) continue;
@@ -150,6 +168,24 @@ async function f2Sessions(site: string, events: any[], years: number[]) {
       const url = site + rd.path;
       const ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(qualifying,race)&select=id,type,label,local_start&order=local_start`);
       for (const o of ours) out.push({ event_id: ev.id, folder: `f2-${rd.path.split("/").pop()}-${norm(o.label).replace(/\s/g, "-")}`, label: o.label, type: o.type, date: o.local_start.slice(0, 10), when: o.local_start.slice(0, 16), load: async () => {
+        // first the FIA's own results page for this session (every session, any time, with car numbers)
+        if (fia) {
+          const kind = o.type === "qualifying" ? "qualifying-classification" : /sprint/i.test(o.label) ? "sprint-race-classification" : "feature-race-classification";
+          const fu = `https://www.fia.com/events/${fia}/season-${y}/${rd.path.split("/").pop()}/${kind}`;
+          try {
+            const fp = await fetch(fu, { headers: { "user-agent": "Mozilla/5.0" } });
+            if (fp.ok) {
+              const { head, rows } = htmlTable(await fp.text());
+              const iPos = head.findIndex(h => /^POS/.test(h)), iNo = head.findIndex(h => /^NR|^NO/.test(h)), iDrv = head.findIndex(h => /DRIVER/.test(h)), iTime = head.findIndex(h => /^TIME$/.test(h));
+              if (iDrv >= 0 && rows.length) return { url: fu, official: true, rows: rows.map(c => {
+                const pos = parseInt(c[iPos], 10), t = (iTime >= 0 ? c[iTime] : "") + " " + (c[iPos] || "");
+                const status = /\bDQ|DSQ/i.test(t) ? "dsq" : /\bDNS/i.test(t) ? "dns" : /\bDNF/i.test(t) ? "dnf" : isNaN(pos) ? "nc" : "classified";
+                return { pos: isNaN(pos) ? null : pos, pic: isNaN(pos) ? null : pos, num: iNo >= 0 ? carNo(c[iNo]) : "", cls: "", status, drivers: norm(c[iDrv]) };
+              }) };
+            }
+          } catch (_) { /* the F2 page below */ }
+        }
+        // otherwise the Results box of the round page, when it shows this session
         const p = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" } }); if (!p.ok) return null;
         const page = await p.text(), i = page.indexOf(">Results</h2>"); if (i < 0) return null;
         const part = page.slice(i), shown = strip(part.match(/class="[^"]*_label"[^>]*>([^<]+)</)?.[1] || "");
@@ -185,7 +221,7 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
     const files = await akFiles(src.client, years);
     sessions = akSessions(files, src.folder).map(s => ({ ...s, load: async () => { const p = akPick(s); if (!p) return null; const r = await fetch(p.url); if (!r.ok) return null; return { rows: readClassification(await r.text()), official: p.official, url: p.url }; } }));
   } else if (src.provider === "f1web") sessions = await f1Sessions(events, years);
-  else if (src.provider === "f2web" && src.site) sessions = await f2Sessions(src.site, events, years);
+  else if (src.provider === "f2web" && src.site) sessions = await f2Sessions(src.site, events, years, src.fia);
   else return { skipped: "no results source" };
   const ath = await athletes(series.id, opt.entryYear ? [opt.entryYear] : years, opt.names);
   const out = { sessions: 0, published: 0, unchanged: 0, missing: [] as string[], found: [] as any[] };

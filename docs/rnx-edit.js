@@ -115,8 +115,6 @@
   .rx-mode button:focus-visible,.rx-av-b:focus-visible,.rx-edit-b:focus-visible{outline:2px solid #FF5A1F;outline-offset:2px}
   body.rx-edit:not(.rx-view) .lang-m{display:none}
   /* fan view: the same switch stays in the same place (tap Edit to come back); the language choice sits under it, as fans see it */
-  body.rx-view .lang-m{top:66px}
-  @media (max-width:620px){body.rx-view .lang-m{top:58px}}
   .rx-pow{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin:8px 0 2px;font:600 10.5px Barlow,system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:rgba(244,244,242,.68)}
   .rx-pow .rx-brand{font:800 italic 16px 'Barlow Condensed',sans-serif;letter-spacing:-.2px;text-transform:none;color:#f4f4f2}
   .rx-brand .x{background:linear-gradient(90deg,#FF5A1F 50%,#f4f4f2 50%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;padding-right:1px}
@@ -131,7 +129,11 @@
   .rx-exit{display:none;position:fixed;left:50%;bottom:calc(62px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:900;align-items:center;gap:8px;height:42px;padding:0 16px;border-radius:999px;border:1px solid #3b3e47;background:rgba(17,18,22,.9);backdrop-filter:blur(10px);color:#a9abb2;font:500 14px Barlow,system-ui,sans-serif;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.5);white-space:nowrap}
   .rx-exit b{color:#FF5A1F;font-weight:700}
   .rx-exit svg{width:17px;height:17px}
-  body.rx-view .rx-exit{display:none}
+  body.rx-view .rx-exit{display:flex;bottom:calc(14px + env(safe-area-inset-bottom));animation:rxExitIn .35s cubic-bezier(.2,.8,.2,1)}
+  .rx-exit i{width:1px;height:16px;background:#3b3e47}
+  @keyframes rxExitIn{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
+  body.rx-tour-on .rx-exit{display:none!important}
+  @media (prefers-reduced-motion:reduce){body.rx-view .rx-exit{animation:none}}
   .rx-edit-b{position:relative;z-index:6;margin-left:auto;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px 0 10px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(10,11,14,.5);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#f4f4f2;font:600 13px Barlow,system-ui,sans-serif;letter-spacing:.01em;text-transform:none;cursor:pointer;white-space:nowrap;flex:none;transition:background .15s,border-color .15s}
   .rx-edit-b svg{width:14px;height:14px;color:#FF5A1F}
   .rx-edit-b:hover{background:rgba(10,11,14,.75);border-color:rgba(255,255,255,.3)}
@@ -609,6 +611,84 @@
       await upd("profiles", p.id, { ...r, updated_at: new Date().toISOString() });
     }, "Profile saved");
   }
+  // ---------- page theme: one of our dark looks + the accent colour (or the logo's colour) ----------
+  const PALETTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.5-.2-.8-.5-1.1-.3-.3-.5-.7-.5-1.1 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5C21 6.3 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/></svg>';
+  // the logo's main colour, made bright enough to read on a dark page
+  async function logoColour(url) {
+    const img = await new Promise((ok, no) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = no; i.src = url + (url.includes("?") ? "&" : "?") + "cc=1"; });
+    const n = 72, c = document.createElement("canvas"); c.width = n; c.height = n;
+    const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0, n, n);
+    const d = x.getImageData(0, 0, n, n).data, bins = {};
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 140) continue;
+      const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, dd = mx - mn;
+      if (dd < .12) continue;   // greys, black, white
+      const sat = dd / (1 - Math.abs(2 * l - 1));
+      if (sat < .3 || l < .12 || l > .92) continue;
+      let h = mx === r ? ((g - b) / dd) % 6 : mx === g ? (b - r) / dd + 2 : (r - g) / dd + 4; h = (h * 60 + 360) % 360;
+      const k = Math.round(h / 15) % 24, o = bins[k] || (bins[k] = { n: 0, h: 0, s: 0 });
+      o.n++; o.h += h; o.s += sat;
+    }
+    const top = Object.values(bins).sort((a, b) => b.n - a.n)[0];
+    if (!top || top.n < 12) return null;   // a black / white / grey logo: no colour to take
+    const h = top.h / top.n, sat = Math.min(.92, Math.max(.6, top.s / top.n)), l = .64;
+    const f = k => { const a = sat * Math.min(l, 1 - l), t = (k + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(t - 3, 9 - t, 1)))).toString(16).padStart(2, "0"); };
+    return "#" + f(0) + f(8) + f(4);
+  }
+  function themeCss() {
+    if (document.getElementById("rx-th-css")) return;
+    const st = document.createElement("style"); st.id = "rx-th-css"; st.textContent = `
+      .rx-th-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+      .rx-th{display:grid;gap:7px;padding:0;border:0;background:none;color:#c9cbd0;font:600 13px Barlow,system-ui,sans-serif;text-align:left;cursor:pointer}
+      .rx-th-pv{position:relative;display:block;aspect-ratio:4/5;border-radius:12px;background:var(--b);border:1.5px solid #2c2f37;overflow:hidden;transition:border-color .15s,transform .15s}
+      .rx-th-pv .t1{position:absolute;left:10%;right:10%;top:12%;height:34%;border-radius:6px;background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02))}
+      .rx-th-pv .t2{position:absolute;left:10%;width:58%;top:52%;height:9px;border-radius:2px;background:linear-gradient(90deg,#f2f2ef 0 38%,transparent 38% 44%,var(--a) 44%)}
+      .rx-th-pv .t3{position:absolute;left:10%;right:10%;bottom:10%;height:22%;border-radius:6px;background:var(--p);border:1px solid var(--l);border-left:3px solid var(--a)}
+      .rx-th.on{color:#fff}.rx-th.on .rx-th-pv{border-color:#f2f2ef}
+      .rx-th:hover .rx-th-pv{transform:translateY(-1px)}
+      .rx-th:focus-visible .rx-th-pv{outline:2px solid #FF5A1F;outline-offset:2px}
+      .rx-acc{display:flex;flex-wrap:wrap;gap:10px}
+      .rx-sw{width:36px;height:36px;border-radius:50%;border:0;background:var(--c);cursor:pointer;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);transition:transform .15s}
+      .rx-sw.on{box-shadow:0 0 0 2px #0f1014,0 0 0 4px #f2f2ef}
+      .rx-sw:hover{transform:scale(1.06)}.rx-sw:focus-visible{outline:2px solid #FF5A1F;outline-offset:3px}
+      .rx-th-logo{display:flex;align-items:center;justify-content:center;gap:10px}
+      .rx-th-logo i{width:16px;height:16px;border-radius:50%;background:var(--c,#555);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+      .rx-th-logo.on{border-color:#f2f2ef}`;
+    document.head.appendChild(st);
+  }
+  async function themeSheet() {
+    window.__rxTab?.("page");
+    themeCss();
+    const T = window.rnxThemes, A = window.rnxAccents, p = R.profile, start = p.theme || null;
+    const cur = { id: start?.id && T[start.id] ? start.id : "carbon", accent: start?.accent || null, logo: !!start?.logo };
+    const logoUrl = p.logo_src_url || p.logo_url;
+    let logoC = cur.logo ? cur.accent : null;
+    const acc = () => (cur.accent || T[cur.id].accent).toLowerCase();
+    const body = () => `
+      <div><div class="rx-f">Theme</div><div class="rx-th-grid">${Object.entries(T).map(([k, t]) => `<button type="button" class="rx-th${cur.id === k ? " on" : ""}" data-th="${k}" aria-pressed="${cur.id === k}" style="--b:${t.bg};--p:${t.panel};--l:${t.line};--a:${cur.id === k ? acc() : t.accent}"><span class="rx-th-pv"><i class="t1"></i><i class="t2"></i><i class="t3"></i></span>${t.name}</button>`).join("")}</div></div>
+      <div><div class="rx-f">Accent colour</div><div class="rx-acc">${A.map(([n, c]) => `<button type="button" class="rx-sw${!cur.logo && acc() === c ? " on" : ""}" data-c="${c}" style="--c:${c}" aria-label="${n}" title="${n}" aria-pressed="${!cur.logo && acc() === c}"></button>`).join("")}</div></div>
+      <button type="button" class="rx-b rx-full rx-th-logo${cur.logo ? " on" : ""}" id="rx-th-logo"${logoUrl ? "" : " disabled"} style="${logoC ? `--c:${logoC}` : ""}"><i></i>Match my logo</button>
+      <div class="rx-help" id="rx-th-msg">${logoUrl ? "Your page changes behind this window as you pick. Championship colours stay the same." : "Add your logo in Edit profile to use its colour."}</div>`;
+    const draw = () => { $("#rx-b").innerHTML = body(); rnxApplyTheme(cur, false); };
+    const go = sheet("Page theme", body(), { label: "Your page", ok: "Save", after() {
+      rnxApplyTheme(cur, false);
+      $("#rx-b").onclick = async e => {
+        const th = e.target.closest("[data-th]"), sw = e.target.closest("[data-c]"), lg = e.target.closest("#rx-th-logo");
+        if (th) { cur.id = th.dataset.th; if (!cur.logo) cur.accent = null; draw(); }
+        else if (sw) { cur.accent = sw.dataset.c === T[cur.id].accent ? null : sw.dataset.c; cur.logo = false; draw(); }
+        else if (lg && logoUrl) {
+          if (!logoC) { lg.disabled = true; $("#rx-th-msg").textContent = "Reading your logo's colour…"; try { logoC = await logoColour(logoUrl); } catch (er) { logoC = null; } lg.disabled = false; }
+          if (!logoC) { $("#rx-th-msg").textContent = "Your logo has no colour to take (black, white or grey). Pick one above."; return; }
+          cur.accent = logoC; cur.logo = true; draw();
+        }
+      };
+    }, collect: () => ({ ...cur }) });
+    const r = await go;
+    if (!r) { rnxApplyTheme(start); return; }
+    const theme = r.id === "carbon" && !r.accent ? null : { id: r.id, accent: r.accent || null, logo: !!r.logo };
+    save(async () => { await upd("profiles", p.id, { theme }); R.profile.theme = theme; rnxApplyTheme(theme); }, "Theme saved");
+  }
+
   // ---------- subscription (Stripe Checkout and Customer Portal, through the billing function) ----------
   let BILL_ON = false;
   const JUST_PAID = new URLSearchParams(location.search).get("billing") === "done";   // read before the address is cleaned up
@@ -1421,6 +1501,12 @@
     transform:translate(-50%,0);transition:transform .42s cubic-bezier(.2,.9,.25,1),opacity .3s ease;font:600 11px Barlow,system-ui,sans-serif}
   body.rx-view .rx-tabs,body.rx-on .rx-tabs,body.rx-notabs .rx-tabs{transform:translate(-50%,140%);opacity:0;pointer-events:none}
   .rx-tabs .rx-ind{position:absolute;top:6px;left:6px;width:72px;height:52px;border-radius:999px;background:rgba(255,255,255,.13);transition:transform .5s cubic-bezier(.34,1.32,.5,1);pointer-events:none}
+  .rx-tsep{align-self:center;width:1px;height:26px;margin:0 4px;background:rgba(255,255,255,.14)}
+  .rx-prevb{display:flex;align-items:center;gap:7px;height:44px;padding:0 16px 0 13px;border:0;border-radius:999px;background:rgba(255,255,255,.92);color:#0d0e11;font:700 14px Barlow,system-ui,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .15s,background .2s}
+  .rx-prevb svg{width:17px;height:17px;flex:none}
+  .rx-prevb:hover{background:#fff}.rx-prevb:active{transform:scale(.96)}
+  .rx-prevb:focus-visible{outline:2px solid #FF5A1F;outline-offset:2px}
+  @media (max-width:360px){.rx-prevb span{display:none}.rx-prevb{padding:0 13px}}
   .rx-tab{position:relative;width:72px;height:52px;border:0;border-radius:999px;background:none;color:rgba(255,255,255,.6);display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:color .25s}
   .rx-tab svg{width:27px;height:27px;transition:transform .25s cubic-bezier(.3,1.4,.5,1)}
   .rx-tab:active svg,.rx-tab:active .rx-tav{transform:scale(.86)}
@@ -1673,8 +1759,10 @@
     bar.innerHTML = `<span class="rx-ind" aria-hidden="true"></span>
       <button class="rx-tab" role="tab" id="rx-tab-page" data-t="page" aria-selected="true" aria-label="My page"><span class="rx-ticon">${TAB_ICONS.page(true)}</span><span class="rx-ttip">My page</span></button>
       <button class="rx-tab" role="tab" id="rx-tab-share" data-t="share" aria-selected="false" aria-label="Share"><span class="rx-ticon">${TAB_ICONS.share(false)}</span><span class="rx-ttip">Share</span></button>
-      <button class="rx-tab" role="tab" id="rx-tab-acct" data-t="acct" aria-selected="false" aria-label="Account"><span class="rx-tav" style="${photo ? `background-image:url('${esc(photo)}')` : ""}">${photo ? "" : esc(initials)}</span><span class="rx-ttip">Account</span></button>`;
+      <button class="rx-tab" role="tab" id="rx-tab-acct" data-t="acct" aria-selected="false" aria-label="Account"><span class="rx-tav" style="${photo ? `background-image:url('${esc(photo)}')` : ""}">${photo ? "" : esc(initials)}</span><span class="rx-ttip">Account</span></button>
+      <span class="rx-tsep" aria-hidden="true"></span><button type="button" class="rx-prevb" id="rx-prev" aria-label="Preview your page as fans see it">${EYE}<span>Preview</span></button>`;
     document.body.appendChild(bar);
+    bar.querySelector("#rx-prev").onclick = () => { if (cur !== "page") select("page"); ctx.preview(true); };
     // an orange dot on Share during race week (7 days before a race until its last day)
     const soon = (R.events || []).some(e => e.e >= TODAY && (new Date(e.s + "T12:00:00Z") - new Date(TODAY + "T12:00:00Z")) / 864e5 <= 7);
     if (soon) $("#rx-tab-share").insertAdjacentHTML("beforeend", `<i class="rx-tdot" aria-hidden="true"></i>`);
@@ -1730,6 +1818,7 @@
       <div class="wt-grp-l">Your page</div>
       <div class="wt-grp">
         <button class="wt-li" data-a="profile">${PEN}<span>Edit profile</span><small>Photo, name, logo, socials</small>${CHEV}</button>
+        <button class="wt-li" data-a="theme">${PALETTE}<span>Page theme</span><small>Colours of your page</small>${CHEV}</button>
         <button class="wt-li" data-a="copy">${LINK}<span>Copy page link</span><small>${esc(short)}</small></button>
         <button class="wt-li" data-a="open">${GLOBE}<span>Open my fan page</span>${CHEV}</button>
       </div>
@@ -1752,6 +1841,7 @@
       if (b.dataset.slug) { localStorage.setItem("rnx_profile", b.dataset.id); location.href = editUrl(b.dataset.slug); return; }
       const a = b.dataset.a;
       if (a === "profile") editProfile();
+      if (a === "theme") themeSheet();
       if (a === "billing") billingSheet();
       if (a === "copy") { const s = b.querySelector("small"), t0 = s.textContent; try { await navigator.clipboard.writeText(url); s.textContent = "Copied"; s.style.color = "#7fe0a0"; setTimeout(() => { s.textContent = t0; s.style.color = ""; }, 1800); } catch (er) { prompt("Your page link:", url); } afterShare(); }
       if (a === "open") window.open(url, "_blank", "noopener");
@@ -2052,7 +2142,7 @@
 
     // Edit / Fan view switch + account, on the photo (no fixed bar)
     const MODE = `<div class="rx-mode" role="radiogroup" aria-label="Page mode"><button type="button" role="radio" data-m="edit" aria-checked="true">${PEN}Edit</button><button type="button" role="radio" data-m="fan" aria-checked="false">${EYE}Fan view</button></div>`;
-    const exit = document.createElement("button"); exit.className = "rx-exit"; exit.innerHTML = `${EYE} Fan view · <b>Back to editing</b>`;
+    const exit = document.createElement("button"); exit.className = "rx-exit"; exit.innerHTML = `${EYE}<span>Fan preview</span><i aria-hidden="true"></i><b>Back to editing</b>`;
     document.body.appendChild(exit);
     const preview = on => {
       try { sessionStorage.setItem("rnx_view:" + p.id, on ? "fan" : ""); } catch (e) {}   // a refresh keeps Fan view
@@ -2061,15 +2151,12 @@
       window.scrollTo({ top: 0 });
     };
     exit.onclick = () => preview(false);
+    window.__rxPreview = preview;
 
     // one edit button on the hero
     const hero = $(".hero");
     if (hero) {
       if (getComputedStyle(hero).position === "static") hero.style.position = "relative";
-      const top = document.createElement("div"); top.className = "rx-top";
-      top.innerHTML = MODE;   // account lives in the bottom menu bar now
-      hero.appendChild(top);
-      top.querySelectorAll("[data-m]").forEach(b => b.onclick = () => preview(b.dataset.m === "fan"));
       if (!photo) { const ph = document.createElement("button"); ph.type = "button"; ph.className = "rx-photo-ph rx-only"; ph.innerHTML = `${CAM}<span>Add your photo</span>`; ph.onclick = editProfile; ph.style.cssText = "position:absolute;inset:0;border-radius:inherit;padding-bottom:18%"; hero.prepend(ph); }
       const eb = document.createElement("button"); eb.type = "button"; eb.className = "rx-edit-b rx-only"; eb.innerHTML = PEN; eb.setAttribute("aria-label", "Edit profile"); eb.title = "Edit profile"; eb.onclick = editProfile;
       // on the "Powered by whatsthelink" line, at its right end; editors also see when the page is still hidden
@@ -2247,7 +2334,7 @@
       { el: "#rx-tab-share", t: "Share", d: "Ready-made Instagram Stories for every race weekend. One tap, then post." },
     ].filter(x => document.querySelector(x.el));
     // the last step: their page exactly as fans will see it (Fan view switches back with "Edit" at the top)
-    if (fin.preview && R.entries.length) steps.push({ fan: true, t: "This is your page", d: fin.live ? "Exactly what fans see. Switch back with Edit at the top whenever you want." : "Exactly what fans will see. Make it live to share it with your fans, partners, family and friends." });
+    if (fin.preview && R.entries.length) steps.push({ fan: true, t: "This is your page", d: fin.live ? "Exactly what fans see. Tap Preview at the bottom any time to see it again." : "Exactly what fans will see. Make it live to share it with your fans, partners, family and friends." });
     if (!steps.length) return done && done();
     const ov = document.createElement("div"); ov.className = "rx-tour"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-labelledby", "rx-tour-t");
     ov.innerHTML = `<div class="rx-tour-hole"></div><div class="rx-tour-card"></div>`;
@@ -2267,7 +2354,7 @@
       const dots = `<div class="rx-tour-top"><span class="rx-tour-n">${i + 1} of ${steps.length}</span><span class="rx-tour-dots" aria-hidden="true">${steps.map((_, k) => `<i class="${k < i ? "done" : k === i ? "on" : ""}"></i>`).join("")}</span></div>`;
       if (st.fan) {
         // their real page, scrollable, with the card at the bottom
-        fin.preview(true); ov.classList.add("fan"); hole.style.display = "none";
+        fin.preview(true); ov.classList.add("fan"); hole.style.display = "none"; document.body.classList.add("rx-tour-on");
         card.innerHTML = `${dots}<h2 id="rx-tour-t">${st.t}</h2><p>${st.d}</p>
           <div class="rx-tour-btns">${fin.live ? `<button type="button" class="rx-tour-next">Start editing</button>` : `<button type="button" class="rx-tour-skip">Not now</button><button type="button" class="rx-tour-next">Make my page live</button>`}</div>`;
         card.style.animation = "none"; void card.offsetWidth; card.style.animation = "";
@@ -2296,7 +2383,7 @@
     };
     function end() {
       window.removeEventListener("resize", place); window.removeEventListener("scroll", place); document.removeEventListener("keydown", onKey, true);
-      ov.remove(); if (ov.classList.contains("fan")) fin.preview(false); window.scrollTo({ top: 0, behavior: "smooth" }); prevFocus?.focus?.({ preventScroll: true }); done && done();
+      ov.remove(); document.body.classList.remove("rx-tour-on"); if (ov.classList.contains("fan")) fin.preview(false); window.scrollTo({ top: 0, behavior: "smooth" }); prevFocus?.focus?.({ preventScroll: true }); done && done();
     }
     window.addEventListener("resize", place); window.addEventListener("scroll", place, { passive: true }); document.addEventListener("keydown", onKey, true);
     show();

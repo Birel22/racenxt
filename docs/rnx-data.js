@@ -186,9 +186,33 @@
   const NAMES = { instagram: "Instagram", facebook: "Facebook", x: "X", youtube: "YouTube", tiktok: "TikTok", store: "Merch store", website: "Website", email: "Email" };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
+  // ---------- page themes: a few dark looks designed by us, plus the accent colour ----------
+  window.rnxThemes = {
+    carbon:   { name: "Carbon",         bg: "#0d0e11", panel: "#16181d", panel2: "#1c1f25", line: "#2a2d35", accent: "#ff9a1f" },
+    midnight: { name: "Midnight",       bg: "#090d16", panel: "#101624", panel2: "#151d2e", line: "#222c40", accent: "#7cc4ff" },
+    graphite: { name: "Graphite",       bg: "#131315", panel: "#1b1b1f", panel2: "#222227", line: "#303036", accent: "#f2f2ef" },
+    racing:   { name: "Racing Green",   bg: "#09110d", panel: "#101a15", panel2: "#15211b", line: "#21322a", accent: "#d9b56c" },
+    rosso:    { name: "Rosso",          bg: "#0f0a0a", panel: "#191212", panel2: "#201717", line: "#342525", accent: "#ff4b4b" },
+    gulf:     { name: "Gulf",           bg: "#09131a", panel: "#101c24", panel2: "#15252e", line: "#233640", accent: "#8fd3f4" },
+  };
+  window.rnxAccents = [["Orange", "#ff9a1f"], ["Racing red", "#ff4b4b"], ["Ice", "#7cc4ff"], ["Gold", "#d9b56c"], ["Volt", "#c8f031"], ["Mint", "#5fe0b5"], ["Violet", "#a78bfa"], ["White", "#f2f2ef"]];
+  // theme = { id, accent } saved on the profile; null = Carbon with orange (the original look)
+  window.rnxThemeVars = function (theme) {
+    const t = rnxThemes[(theme && theme.id) || "carbon"] || rnxThemes.carbon;
+    return { "--bg": t.bg, "--panel": t.panel, "--panel2": t.panel2, "--line": t.line, "--accent": (theme && /^#[0-9a-f]{6}$/i.test(theme.accent || "") ? theme.accent : t.accent) };
+  };
+  window.rnxApplyTheme = function (theme, keep = true) {
+    const v = rnxThemeVars(theme), root = document.documentElement;
+    Object.entries(v).forEach(([k, x]) => root.style.setProperty(k, x));
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", v["--bg"]);
+    // remembered per page, so the next visit shows the right colours from the first moment
+    if (keep) try { localStorage.setItem("rnx_theme:" + (location.pathname.split("/").filter(Boolean)[0] || ""), JSON.stringify(v)); } catch (e) {}
+  };
+
   // Fills the parts of the page that come from the profile (photo, logo, socials, sponsors, filter, legend)
   window.rnxDecorate = function (R) {
     const p = R.profile;
+    rnxApplyTheme(p.theme);
     const photo = document.getElementById("rnx-photo");
     if (photo) {
       if (p.hero_url || p.photo_url) {

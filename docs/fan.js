@@ -107,7 +107,7 @@ const podium = r => r.status === "classified" && r.pic >= 1 && r.pic <= 3 ? ` p$
 function resChip(ev){
   const races = (ev.results || []).filter(r => r.type === "race" && resPos(r)); if (!races.length) return "";
   const many = races.length > 1;
-  return `<span class="ev-res" title="${T("results")}">${races.map((r, i) => `<span class="ev-res-i">${T("raceWord")}${many ? " " + (i + 1) : ""}: <b class="pos${podium(r)}">${resPos(r)}</b></span>`).join('<span class="sep"></span>')}</span>`;
+  return `<div class="ev-res" title="${T("results")}">${races.map((r, i) => `<div class="ev-res-i"><b class="pos${podium(r)}">${resPos(r)}</b><small>${many ? T("raceShort") + (i + 1) : T("raceWord")}</small></div>`).join("")}</div>`;
 }
 function monthHtml(k, evs, multiY){
   return [k].map(k => { const m = +k.slice(5,7)-1, yr = +k.slice(0,4); return `
@@ -118,11 +118,12 @@ function monthHtml(k, evs, multiY){
           <article class="ev ev2 ${ev.series}${d(ev.e) < today ? " past" : ""}${resChip(ev) ? " has-res" : ""}" id="race-${ev.id}">
             <div class="ev-date"><b>${dl.big}</b><small>${dl.small}</small>${LOGO[ev.series] ? `<img class="ev-logo${RNX.square[ev.series]?' sq':''}" src="${LOGO[ev.series]}" alt="${LABEL[ev.series]}">` : `<span class="ev-logo-txt">${esc(LABEL[ev.series])}</span>`}</div>
             <div class="ev-main">
-              <div class="ev-head"><h3 class="ev-name">${esc(L(ev.name))}</h3><span class="ev-meta">${ev.dur ? `<span class="ev-dur" title="${T("raceLength")}">${CLOCK}${esc(ev.dur)}</span>` : ""}${ev===nextEv?`<span class="ev-next">${T("next")}</span>`:''}</span></div>${resChip(ev)}
+              <div class="ev-head"><h3 class="ev-name">${esc(L(ev.name))}</h3><span class="ev-meta">${ev.dur ? `<span class="ev-dur" title="${T("raceLength")}">${CLOCK}${esc(ev.dur)}</span>` : ""}${ev===nextEv?`<span class="ev-next">${T("next")}</span>`:''}</span></div>
               <a class="where" href="${mapUrl(ev)}" target="_blank" rel="noopener" title="${T("maps")}"><svg class="pin" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>${esc(L(ev.where))}</a>
               <div class="ev-actions"><span class="country" title="${esc(L(ev.country))}"><span class="flag" role="img" aria-label="${esc(L(ev.country))}">${ev.flag}</span></span><button class="tt-btn${TIMETABLES[ev.id]?' has':''}" data-i="${EVENTS.indexOf(ev)}" aria-label="${T("schedule")} – ${esc(L(ev.name))}">${TTICON}<span>${T("schedule")}</span></button>${CARS[CAR_OF[ev.carKey || ev.series]] ? `<button class="car-btn" data-series="${ev.carKey || ev.series}" aria-label="${T("carSpecs")} – ${esc(CARS[CAR_OF[ev.carKey || ev.series]].name)}" title="${T("carSpecs")}">${carIc(ev.carKey || ev.series)}<span class="car-lbl">${T("carShort")}</span></button>` : ""}${linkBtn(ev)}</div>
               ${ev.note?`<div class="note">${esc(L(ev.note))}</div>`:''}
             </div>
+            ${resChip(ev)}
           </article>`; }).join("")}
       </div>
     </section>`; }).join("");

@@ -399,7 +399,9 @@ async function timingOk(url: string, series: any) {
   if (!okUrl(url)) return false;
   const h = host(url), site = host(series.website_url || "");
   if (/\/results?\b|archive|classification/i.test(new URL(url).pathname) && !/live/i.test(url)) return false;
-  const official = (site && baseDomain(h) === baseDomain(site)) || TIMING_HOSTS.test(h) || /live-?timing|timing/i.test(url);
+  // a timing provider's site, or the championship's own site with "timing" in the address (a "watch live" or home page is not live timing)
+  const official = TIMING_HOSTS.test(h) || (!!site && baseDomain(h) === baseDomain(site) && /timing/i.test(url));
+  if (TIMING_HOSTS.test(h) && /getraceresults|speedhive|mylaps|raceresult/i.test(h) && site && !url.toLowerCase().includes(baseDomain(site).split(".")[0].slice(0, 5)) && !/(f4|gt|kart|wsk|series|cup|champ)/i.test(new URL(url).pathname)) return false;   // a shared timing site: the page must be this championship's
   if (!official) return false;
   try {
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 10000);

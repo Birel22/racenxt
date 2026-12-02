@@ -95,8 +95,9 @@ const F1 = "https://www.formula1.com";
 const strip = (h: string) => h.replace(/<(svg|script|style)[\s\S]*?<\/\1>/gi, "").replace(/<span class="md:hidden">[^<]*<\/span>/gi, "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 function htmlTable(html: string) {
   const t = html.match(/<table[\s\S]*?<\/table>/i)?.[0] || "";
-  const head = [...t.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/gi)].map(m => strip(m[1]).toUpperCase().replace(/[.\s]+$/, ""));
+  const head: string[] = [...t.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/gi)].map(m => strip(m[1]).toUpperCase().replace(/[.\s]+$/, ""));
   const rows = [...t.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)].map(m => [...m[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map(c => strip(c[1]))).filter(r => r.length);
+  if (!head.length && rows.length) head.push(...rows.shift()!.map(h => h.toUpperCase().replace(/[.\s]+$/, "")));   // header written as a normal row
   return { head, rows, raw: t };
 }
 const MON: Record<string, string> = { jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06", jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12" };

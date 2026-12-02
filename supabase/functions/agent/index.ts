@@ -1739,7 +1739,7 @@ async function readResultsWeb(b: any) {
   const user = `Championship: ${series.name}
 Where its official results are published: ${src.url}${src.example_url ? `\nExample of one session's classification (same site): ${src.example_url}` : ""}
 Find the official classification of this session: ${b.event_name} (${b.date}) – ${b.label} (${b.type}).
-Open only official pages (start from the results page above). If it isn't published yet, say so.
+Open only official pages. Start from the results page above: if its address points to one round (e.g. r=5 or a round name), go back to the season's list of rounds or change the round in the address to reach THIS round. If it isn't published yet, say so.
 Copy every classified car, in order. "drivers": all driver names of that car. "status": classified, dnf, dns, dsq or nc. "cls": the car's class or category if the page shows one.
 JSON schema: {"found": boolean, "url": string|null, "final": boolean (true if marked final/official, false if provisional), "rows": [{"pos": number|null, "num": string, "drivers": string, "cls": string|null, "status": string}]}`;
   const { out, usage } = await ask(SYS(), user, 6, [FAST, STRONG], 2);

@@ -1,0 +1,201 @@
+// Results agent: reads the official result files of the timing company and puts each subscribed athlete's
+// qualifying and race results on their page. No AI: Al Kamel (IMSA, WEC family, ELMS, Asian Le Mans, Le Mans Cup…)
+// publishes CSV classifications listed in a public manifest.
+//
+// POST { action: "due" }                      + x-cron-secret -> called by the agent's tick: races of the last 3 days
+// POST { action: "series", series_id, year }  + x-cron-secret -> a whole season (first fill, or a manual check)
+// POST { action: "event", event_id }          + x-cron-secret or admin -> one race weekend
+// A result where car number, class and the athlete's name all match goes live. Anything unclear goes to the Review queue.
+const SB = Deno.env.get("SUPABASE_URL")!, SRK = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const H = { apikey: SRK, Authorization: `Bearer ${SRK}`, "Content-Type": "application/json" };
+const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json", "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type, x-cron-secret, apikey" } });
+async function db(path: string, opt: RequestInit = {}) {
+  const r = await fetch(`${SB}/rest/v1/${path}`, { ...opt, headers: { ...H, Prefer: "return=representation", ...(opt.headers || {}) } });
+  const t = await r.text();
+  if (!r.ok) throw new Error(`db ${r.status}: ${t.slice(0, 300)}`);
+  return t ? JSON.parse(t) : null;
+}
+const ins = (t: string, row: unknown) => db(t, { method: "POST", body: JSON.stringify(row) });
+const norm = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const carNo = (s: unknown) => String(s ?? "").replace(/[^0-9a-z]/gi, "").replace(/^0+(?=\d)/, "").toUpperCase();
+const today = () => new Date().toISOString().slice(0, 10);
+const addDays = (d: string, n: number) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+
+// ---------- Al Kamel ----------
+const AK = "https://files.alkamelcloud.com/";
+const akUrl = (rel: string) => rel.startsWith("http") ? rel : AK + rel.split("/").map(encodeURIComponent).join("/");
+async function getJson(url: string) { const r = await fetch(url, { headers: { "cache-control": "no-cache" } }); if (!r.ok) throw new Error(`${r.status} ${url}`); return r.json(); }
+// every file of the seasons that cover these years: [{ rel, name }]
+async function akFiles(client: string, years: number[]) {
+  const idx = await getJson(`${AK}${client}/manifests/results.json?_=${Date.now()}`);
+  let seasons: any[] = idx?.seasons || [];
+  if (idx?.type === "series_index") for (const s of idx.series || []) { try { const i2 = await getJson(akUrl(s.indexUrl)); seasons = seasons.concat(i2?.seasons || []); } catch (_) { /* skip */ } }
+  const want = seasons.filter(s => years.some(y => String(s.name || s.id).includes(String(y))));
+  const files: { rel: string; name: string }[] = [];
+  const walk = (n: any[]) => { for (const f of n || []) { if (f?.url) files.push({ rel: f.url, name: f.name || "" }); walk(f?.children); } };
+  for (const s of want) { try { const m = await getJson(akUrl(s.manifestUrl) + `?_=${Date.now()}`); walk(m?.folders); } catch (_) { /* season not readable */ } }
+  return files;
+}
+// session folders of one championship: { key, when (local yyyy-mm-ddThh:mm), date, label, type, files[] }
+function akSessions(files: { rel: string }[], folder: string) {
+  const want = norm(folder), by = new Map<string, any>();
+  for (const f of files) {
+    const p = f.rel.split("/"), i = p.findIndex(x => /^\d{12}_/.test(x));
+    if (i < 2) continue;
+    const champ = norm(p[i - 1].replace(/^\d+_/, ""));
+    if (!(champ === want || champ.includes(want) || want.includes(champ))) continue;
+    const key = p.slice(0, i + 1).join("/");
+    if (!by.has(key)) {
+      const m = p[i].match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})_(.+)$/)!;
+      const label = m[6].trim();
+      const type = /2nd best/i.test(label) ? null : /qualif/i.test(label) ? "qualifying" : (/\brace\b|\bcourse\b|\bgara\b|\brennen\b/i.test(label) && !/practice|warm|test|pre-?race/i.test(label)) ? "race" : null;
+      by.set(key, { key, folder: p[i], label, type, date: `${m[1]}-${m[2]}-${m[3]}`, when: `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}`, files: [] });
+    }
+    by.get(key).files.push({ rel: f.rel, sub: p.slice(i + 1, -1).join("/"), base: p[p.length - 1] });
+  }
+  return [...by.values()].filter(s => s.type);
+}
+// the classification CSV to read: official first, then provisional, then the last hour of the race
+function akPick(sess: any) {
+  const c = sess.files.filter((f: any) => /\.csv$/i.test(f.base)).map((f: any) => ({ ...f, b: f.base.replace(/^\d+_/, "") }))
+    .filter((f: any) => /^(classification|results)[_ ]/i.test(f.b) && !/bycategory|by ?class|by ?hour|driver|lap|sector|speed|pit|time ?card|weather|flag|grid/i.test(f.b));
+  if (!c.length) return null;
+  const rank = (f: any) => (/official/i.test(f.b) && !/unofficial/i.test(f.b) ? 3 : /provisional/i.test(f.b) ? 2 : /unofficial/i.test(f.b) ? 1 : 2.5) * 1000 + (f.sub ? (+((f.sub.match(/(\d+)\s*$/) || [])[1] || 0)) : 999);
+  c.sort((a: any, b: any) => rank(b) - rank(a));
+  const f = c[0];
+  return { url: akUrl(f.rel), official: /official/i.test(f.b) && !/unofficial/i.test(f.b) || (!/provisional|unofficial/i.test(f.b)) };
+}
+function parseCsv(txt: string) {
+  const lines = txt.replace(/^﻿/, "").split(/\r?\n/).filter(l => l.trim());
+  if (!lines.length) return { head: [] as string[], rows: [] as string[][] };
+  const d = (lines[0].match(/;/g) || []).length >= (lines[0].match(/,/g) || []).length ? ";" : ",";
+  const split = (l: string) => { const out: string[] = []; let cur = "", q = false; for (const ch of l) { if (ch === '"') q = !q; else if (ch === d && !q) { out.push(cur); cur = ""; } else cur += ch; } out.push(cur); return out.map(x => x.trim()); };
+  return { head: split(lines[0]).map(h => h.toUpperCase().replace(/\s+/g, "_")), rows: lines.slice(1).map(split) };
+}
+function readClassification(txt: string) {
+  const { head, rows } = parseCsv(txt);
+  const col = (re: RegExp) => head.findIndex(h => re.test(h));
+  const iPos = col(/^(POSITION|POS)$/), iNum = col(/^(NUMBER|NO|CAR_?(NUMBER|NO)|NR)$/), iSt = col(/^STATUS$/), iCls = col(/^(CLASS|CATEGORY|CAT)$/), iPic = col(/^(POSITION_IN_CLASS|CLASS_POSITION|PIC|POS_IN_CLASS|CLASS_POS)$/);
+  const iDrv = head.map((h, i) => (/DRIVER/.test(h) && (/NAME/.test(h) || /^DRIVERS?_?\d*$/.test(h))) ? i : -1).filter(i => i >= 0);
+  if (iNum < 0) return [];
+  const seen = new Map<string, number>();
+  return rows.filter(r => r[iNum]).map(r => {
+    const cls = iCls >= 0 ? r[iCls] : "";
+    const st = (iSt >= 0 ? r[iSt] : "") || "";
+    const status = /disq|dsq|excl/i.test(st) ? "dsq" : /did not start|dns/i.test(st) ? "dns" : /not classified|^nc$/i.test(st) ? "nc" : /retired|dnf|did not finish/i.test(st) ? "dnf" : "classified";
+    const pos = parseInt(iPos >= 0 ? r[iPos] : "", 10);
+    let pic = iPic >= 0 ? parseInt(r[iPic], 10) : NaN;
+    if (isNaN(pic) && status === "classified" && !isNaN(pos)) { const k = norm(cls); pic = (seen.get(k) || 0) + 1; seen.set(k, pic); }
+    return { pos: isNaN(pos) ? null : pos, pic: isNaN(pic) ? null : pic, num: carNo(r[iNum]), cls, status, drivers: norm(iDrv.map(i => r[i]).join(" ")) };
+  });
+}
+
+// ---------- matching ----------
+async function athletes(seriesId: string, years: number[]) {
+  const rows: any[] = await db(`entries?series_id=eq.${seriesId}&year=in.(${years.join(",")})&select=id,year,car_number,category,profile_id,profiles!inner(id,display_name,last_name,published,is_test)`);
+  return rows.filter(r => r.profiles?.published && !r.profiles?.is_test);
+}
+const lastName = (p: any) => norm(p.last_name || String(p.display_name || "").split(/\s+/).slice(-1)[0]);
+const sameCls = (a: string, b: string) => { const x = norm(a).replace(/\s/g, ""), y = norm(b).replace(/\s/g, ""); return !x || !y || x === y || x.includes(y) || y.includes(x); };
+
+async function processSeries(series: any, events: any[], runId?: string) {
+  const src = series.results_source || {};
+  if (src.provider !== "alkamel" || !src.client || !src.folder) return { skipped: "no results source" };
+  const years = [...new Set(events.map(e => e.year || +e.start_date.slice(0, 4)))];
+  const files = await akFiles(src.client, years);
+  const sessions = akSessions(files, src.folder);
+  const ath = await athletes(series.id, years);
+  const out = { sessions: 0, published: 0, review: 0, unchanged: 0, missing: [] as string[] };
+  if (!ath.length) return { ...out, note: "no subscribed athlete in this championship" };
+  const nowIso = new Date().toISOString().slice(0, 16);
+  for (const ev of events) {
+    const evSess = sessions.filter(s => s.date >= addDays(ev.start_date, -1) && s.date <= addDays(ev.end_date || ev.start_date, 1) && s.when <= nowIso);
+    const ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(qualifying,race)&select=id,type,label,local_start`);
+    const existing: any[] = await db(`results?event_id=eq.${ev.id}&select=id,profile_id,session_key,official,pos_class,pos_overall,status`);
+    for (const s of evSess) {
+      const pick = akPick(s); if (!pick) { out.missing.push(`${ev.name}: ${s.label}`); continue; }
+      let rows: any[] = [];
+      try { const r = await fetch(pick.url); if (!r.ok) continue; rows = readClassification(await r.text()); } catch (_) { continue; }
+      if (!rows.length) continue;
+      out.sessions++;
+      const t = Date.parse(s.when + ":00Z");
+      const mine = ours.filter(o => o.type === s.type).sort((a, b) => Math.abs(Date.parse(a.local_start + "Z") - t) - Math.abs(Date.parse(b.local_start + "Z") - t))[0];
+      const sessionId = mine && Math.abs(Date.parse(mine.local_start + "Z") - t) <= 3 * 36e5 ? mine.id : null;
+      for (const a of ath.filter(x => x.year === (ev.year || +ev.start_date.slice(0, 4)))) {
+        const ln = lastName(a.profiles), num = carNo(a.car_number);
+        const byNum = num ? rows.find(r => r.num === num) : null;
+        const byName = ln ? rows.filter(r => (" " + r.drivers + " ").includes(" " + ln + " ")) : [];
+        let row: any = null, sure = false;
+        if (byNum && ln && byNum.drivers.includes(ln) && sameCls(a.category, byNum.cls)) { row = byNum; sure = true; }
+        else if (byNum && ln && byNum.drivers.includes(ln)) row = byNum;                  // class differs: check it
+        else if (byName.length === 1) row = byName[0];                                      // other car number (car change?)
+        else if (byNum && !byNum.drivers) { row = byNum; }                                  // no driver names in this file
+        if (!row) continue;
+        const rec = { event_id: ev.id, profile_id: a.profile_id, session_id: sessionId, session_key: s.folder, session_type: s.type, session_label: s.label, local_start: s.when, car_number: row.num, class_name: row.cls || null, pos_class: row.pic, pos_overall: row.pos, status: row.status, official: pick.official, source_url: pick.url };
+        const old = existing.find(x => x.profile_id === a.profile_id && x.session_key === s.folder);
+        if (old && old.official && !pick.official) { out.unchanged++; continue; }   // never replace a final result with an earlier one
+        if (sure || old) {
+          if (old && old.official === rec.official && old.pos_class === rec.pos_class && old.pos_overall === rec.pos_overall && old.status === rec.status) { out.unchanged++; continue; }
+          await db("results?on_conflict=event_id,profile_id,session_key", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ ...rec, checked_at: new Date().toISOString() }) });
+          out.published++;
+        } else {
+          const seen: any[] = await db(`proposals?event_id=eq.${ev.id}&kind=eq.result&status=in.(pending,rejected)&payload->>profile_id=eq.${a.profile_id}&payload->>session_key=eq.${encodeURIComponent(s.folder)}&select=id`);
+          if (seen.length) continue;
+          const why = byNum && byNum.drivers.includes(ln) ? `Class in the results (${row.cls}) differs from the profile (${a.category || "none"})` : row.num !== num ? `Found under car #${row.num}, the profile says #${a.car_number || "none"}` : "Driver names not in the results file";
+          await ins("proposals", { run_id: runId || null, series_id: series.id, event_id: ev.id, kind: "result", payload: rec, evidence: { url: pick.url, excerpt: `${a.profiles.display_name} · ${s.label}: ${why}` } });
+          out.review++;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+async function run(seriesId: string, filter: string, kind = "results") {
+  const [series] = await db(`series?id=eq.${seriesId}&select=id,name,results_source`);
+  if (!series) return { error: "championship not found" };
+  const events: any[] = await db(`events?series_id=eq.${seriesId}&owner_profile_id=is.null&${filter}&select=id,name,year,start_date,end_date&order=start_date`);
+  if (!events.length) return { series: series.name, note: "no races" };
+  const [cr] = await ins("check_runs", { series_id: seriesId, kind, result: "running", pages: [] }).catch(() => [null]);
+  try {
+    const r: any = await processSeries(series, events, cr?.id);
+    if (cr) await db(`check_runs?id=eq.${cr.id}`, { method: "PATCH", body: JSON.stringify({ result: r.published || r.review ? "proposal" : "no_change", summary: r.skipped || r.note || `Results: ${r.published} published, ${r.review} to review, ${r.unchanged} unchanged (${r.sessions} sessions read).`, finished_at: new Date().toISOString(), trace: r }) });
+    return { series: series.name, ...r };
+  } catch (e) {
+    if (cr) await db(`check_runs?id=eq.${cr.id}`, { method: "PATCH", body: JSON.stringify({ result: "error", error: String((e as Error).message || e).slice(0, 300), finished_at: new Date().toISOString() }) }).catch(() => {});
+    return { series: series.name, error: String((e as Error).message || e) };
+  }
+}
+
+// races of the last 3 days, at most once an hour each championship
+async function due() {
+  const list: any[] = await db(`series?results_source=not.is.null&select=id,name`);
+  const done: any[] = [];
+  for (const s of list) {
+    const evs: any[] = await db(`events?series_id=eq.${s.id}&owner_profile_id=is.null&start_date=lte.${today()}&end_date=gte.${addDays(today(), -3)}&select=id&limit=1`);
+    if (!evs.length) continue;
+    const [last] = await db(`check_runs?series_id=eq.${s.id}&kind=eq.results&ran_at=gte.${new Date(Date.now() - 55 * 60000).toISOString()}&select=id&limit=1`);
+    if (last) continue;
+    done.push(await run(s.id, `start_date=lte.${today()}&end_date=gte.${addDays(today(), -3)}`));
+  }
+  return { checked: done };
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return json({});
+  const b = await req.json().catch(() => ({}));
+  const cron = req.headers.get("x-cron-secret");
+  let ok = false;
+  if (cron) { const [row] = await db(`agent_secrets?key=eq.cron&select=value`); ok = !!row && row.value === cron; }
+  else if (req.headers.get("authorization")) {   // an admin signed in on the admin page
+    const r = await fetch(`${SB}/rest/v1/rpc/am_i_admin`, { method: "POST", headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY")!, Authorization: req.headers.get("authorization")!, "Content-Type": "application/json" }, body: "{}" });
+    ok = r.ok && (await r.json()) === true;
+  }
+  if (!ok) return json({ error: "not allowed" }, 403);
+  try {
+    if (b.action === "due") return json(await due());
+    if (b.action === "series") { const y = +b.year || new Date().getUTCFullYear(); return json(await run(String(b.series_id), `year=eq.${y}&start_date=lte.${today()}`, "results")); }
+    if (b.action === "event") { const [ev] = await db(`events?id=eq.${b.event_id}&select=id,series_id`); if (!ev) return json({ error: "race not found" }, 404); return json(await run(ev.series_id, `id=eq.${ev.id}`)); }
+    return json({ error: "unknown action" }, 400);
+  } catch (e) { return json({ error: String((e as Error).message || e) }, 500); }
+});

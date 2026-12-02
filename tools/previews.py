@@ -18,10 +18,12 @@ ACCENT = (255, 90, 31)
 W, H = 1200, 630
 
 
-def page_with(meta):
+def page_with(meta, first=""):
     """the fan page (404.html) with this athlete's title and preview tags"""
     s = (DOCS / "404.html").read_text(encoding="utf-8")
     s = re.sub(r"<title>.*?</title>\n?", "", s, count=1)
+    # the athlete's own name in the title from the first moment (no other name while the page loads)
+    s = s.replace('<h1 data-i18n-html="title"></h1>', f'<h1 data-i18n-html="title">{html.escape(first)} <em>Race Hub</em></h1>', 1)
     return s.replace('<base href="/">', '<base href="/">\n' + MARK_A + "\n" + meta + "\n" + MARK_B, 1)
 
 
@@ -37,7 +39,8 @@ def refresh():
     for d, f in pages():
         s = f.read_text(encoding="utf-8")
         meta = s[s.index(MARK_A) + len(MARK_A):s.index(MARK_B)].strip()
-        new = page_with(meta)
+        m = re.search(r"<title>(.*?) Race Hub</title>", meta)
+        new = page_with(meta, html.unescape(m.group(1)) if m else "")
         if new != s:
             f.write_text(new, encoding="utf-8"); n += 1
     print("previews refreshed:", n)
@@ -166,7 +169,7 @@ def build():
             f'<meta name="twitter:description" content="{e(desc)}">',
             f'<meta name="twitter:image" content="{page}og.jpg?v={v}">',
         ])
-        new = page_with(meta)
+        new = page_with(meta, first)
         idx = d / "index.html"
         if not idx.exists() or idx.read_text(encoding="utf-8") != new:
             idx.write_text(new, encoding="utf-8")

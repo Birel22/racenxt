@@ -393,14 +393,47 @@ async function earlier(kind: string, filter: string) {
 // live timing pages are apps (little or no text, empty between sessions), so they can't be checked by quoting the page.
 // Accepted instead when the page opens and it is official: on the championship's own domain or a known timing provider,
 // or its address says it's live timing. Results archives are refused.
-const TIMING_HOSTS = /(^|\.)(alkamelsystems\.com|alkamelcloud\.com|tsl-timing\.com|apex-timing\.com|natsoft\.com\.au|speedhive\.mylaps\.com|mylaps\.com|raceresult\.com|getraceresults\.com|wige-livetiming\.de|livetiming\.[a-z.]+|timing\.[a-z0-9-]+\.[a-z.]+)$/i;
+const TIMING_HOSTS = /(^|\.)(alkamelsystems\.com|alkamelcloud\.com|tsl-timing\.com|apex-timing\.com|natsoft\.com\.au|speedhive\.mylaps\.com|mylaps\.com|raceresult\.com|getraceresults\.com|wige-livetiming\.de|plus\.fiawec\.com|livetiming\.[a-z.]+|timing\.[a-z0-9-]+\.[a-z.]+)$/i;
 const baseDomain = (h: string) => h.split(".").slice(-2).join(".");
+// live timing links found in the championship's own menu (a "Live timing" button on the official site): official by origin
+const MENU_OK = new Set<string>();
+async function menuTiming(series: any) {
+  const site = series.website_url; if (!okUrl(site)) return [] as string[];
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 12000);
+    const r = await fetch(site, { redirect: "follow", signal: ctl.signal, headers: { "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36", "accept-language": "en" } }); clearTimeout(t);
+    if (r.status >= 400) return [];
+    const html = await r.text(), base = r.url || site, out: string[] = [];
+    for (const m of html.matchAll(/<a\b[^>]*href=["']([^"'#][^"']*)["'][^>]*>([\s\S]{0,400}?)<\/a>/gi)) {
+      const text = m[2].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(), href = m[1];
+      if (!/live\s*-?\s*timing|livetiming|timing\s*live|chronos?\s*live|cronometraggio|live\s*-?\s*zeitnahme/i.test(text + " " + href)) continue;
+      if (/result|archive|classific|standings/i.test(text + " " + href)) continue;
+      let u: string; try { u = new URL(href.replace(/&amp;/g, "&"), base).toString(); } catch { continue; }
+      if (/^https?:/.test(u) && !out.includes(u)) out.push(u);
+    }
+    return out.slice(0, 6);
+  } catch { return []; }
+}
+// approved live timing links of other championships: examples of what a real live timing page looks like
+async function timingExamples(series: any) {
+  const rows: any[] = await db(`series?timing_url=not.is.null&id=neq.${series.id}&select=name,timing_url&order=name&limit=20`).catch(() => []) || [];
+  return rows.map(r => `${r.name}: ${r.timing_url}`).join("\n");
+}
+// the live timing agent: first the official site's own "Live timing" button (free), then the AI search with examples
+async function findTiming(series: any, src: any) {
+  const menu = await menuTiming(series);
+  for (const u of menu) { MENU_OK.add(u); if (await timingOk(u, series)) return { out: { timing_url: u }, usage: null as any, trace: { menu, picked: u } as any }; }
+  const ex = await timingExamples(series);
+  const extra = `${menu.length ? `\nLinks called "live timing" on the official site (none of them worked, check why before using one): ${menu.join(", ")}` : ""}${ex ? `\nApproved live timing links of other championships, to show what a real live timing page looks like (same kind of page, often the same providers):\n${ex}` : ""}`;
+  const r = await ask(SYS(), linksPrompt(series, src, "timing").replace("\nJSON schema:", extra + "\nJSON schema:"), 5);
+  return { out: r.out, usage: r.usage, trace: { ...r.trace, menu } as any };
+}
 async function timingOk(url: string, series: any) {
   if (!okUrl(url)) return false;
   const h = host(url), site = host(series.website_url || "");
   if (/\/results?\b|archive|classification/i.test(new URL(url).pathname) && !/live/i.test(url)) return false;
   // a timing provider's site, or the championship's own site with "timing" in the address (a "watch live" or home page is not live timing)
-  const official = TIMING_HOSTS.test(h) || (!!site && baseDomain(h) === baseDomain(site) && /timing/i.test(url));
+  const official = MENU_OK.has(url) || TIMING_HOSTS.test(h) || (!!site && baseDomain(h) === baseDomain(site) && /timing/i.test(url));
   if (TIMING_HOSTS.test(h) && /getraceresults|speedhive|mylaps|raceresult/i.test(h) && site && !url.toLowerCase().includes(baseDomain(site).split(".")[0].slice(0, 5)) && !/(f4|gt|kart|wsk|series|cup|champ)/i.test(new URL(url).pathname)) return false;   // a shared timing site: the page must be this championship's
   if (!official) return false;
   // results sites are often called "timing": Al Kamel's <championship>.alkamelsystems.com only publishes results (live timing is livetiming*.alkamelsystems.com)
@@ -624,8 +657,8 @@ async function proposeLinks(series: any, out: any, runId: string, url: string, u
 }
 // two separate agents: where to watch (stream + TV broadcasters) and live timing. Each files its own proposal.
 async function links(series: any, runId: string, src?: any) {
-  const [w, t] = await Promise.all([ask(SYS(), linksPrompt(series, src, "watch"), 5), ask(SYS(), linksPrompt(series, src, "timing"), 5)]);
-  const usage = addUsage({ ...w.usage }, t.usage);
+  const [w, t] = await Promise.all([ask(SYS(), linksPrompt(series, src, "watch"), 5), findTiming(series, src)]);
+  const usage = t.usage ? addUsage({ ...w.usage }, t.usage) : { ...w.usage };
   const fw = await proposeLinks(series, { stream_url: w.out.stream_url, broadcasters_url: w.out.broadcasters_url }, runId, series.website_url || "", usage);
   const ft = await proposeLinks(series, { timing_url: t.out.timing_url }, runId, series.website_url || "", usage);
   const found = [fw && "where to watch", ft && "live timing"].filter(Boolean);
@@ -754,8 +787,8 @@ async function discover(series: any, src: any, runId: string, kind = "discover")
   if (kind !== "monthly" || !series.stream_url || !series.broadcasters_url || !series.timing_url) {
     try {
       const S2 = { ...series, website_url: site };
-      const [w, t] = await Promise.all([ask(SYS(), linksPrompt(S2, src, "watch"), 5), ask(SYS(), linksPrompt(S2, src, "timing"), 5)]);
-      addUsage(usage, w.usage); addTrace(trace, w.trace); addUsage(usage, t.usage); addTrace(trace, t.trace);
+      const [w, t] = await Promise.all([ask(SYS(), linksPrompt(S2, src, "watch"), 5), findTiming(S2, src)]);
+      addUsage(usage, w.usage); addTrace(trace, w.trace); if (t.usage) { addUsage(usage, t.usage); addTrace(trace, t.trace); }
       if (await proposeLinks(series, { stream_url: w.out.stream_url, broadcasters_url: w.out.broadcasters_url }, runId, site || "", usage)) props.push("where to watch");
       if (await proposeLinks(series, { timing_url: t.out.timing_url }, runId, site || "", usage)) props.push("live timing");
     } catch (_) { /* where to watch next time */ }
@@ -1609,7 +1642,43 @@ async function tick(secret: string) {
   const [busy] = await db(`check_runs?kind=eq.specs&result=eq.running&ran_at=gte.${new Date(Date.now() - 15 * 60000).toISOString()}&select=id&limit=1`).catch(() => [null]);
   const [need] = busy ? [null] : await db("rpc/cars_needing_specs", { method: "POST", body: JSON.stringify({ p_limit: 1 }) }).catch(() => [null]);
   if (need) { await specsStart(); started.push({ kind: "specs" }); }
+  // links still open? a few championships per tick, each once a month (no AI)
+  try { const n = await linkHealth(2); if (n) started.push({ kind: "link_health", checked: n }); } catch (_) { /* next tick */ }
   return json({ started });
+}
+
+// Monthly check that the championship's links (stream, broadcasters, live timing) still open, without AI.
+// A link that fails is checked again the next day; failing twice, it goes to the Review queue to be removed,
+// and the where-to-watch and live timing agents look for a new one.
+const LH_KEYS = ["stream_url", "broadcasters_url", "timing_url"] as const;
+const LH_NAME: Record<string, string> = { stream_url: "official stream", broadcasters_url: "TV broadcasters", timing_url: "live timing" };
+async function linkHealth(limit: number) {
+  const month = new Date(Date.now() - 30 * 864e5).toISOString();
+  const [all, done]: any[] = await Promise.all([db(`series?select=id,name,stream_url,broadcasters_url,timing_url&order=name`), db(`link_health?select=series_id,checked_at,dead`)]);
+  const by = new Map<string, any>((done || []).map((d: any) => [d.series_id, d]));
+  const due = (all || []).filter((s: any) => LH_KEYS.some(k => s[k]) && (!by.get(s.id) || by.get(s.id).checked_at < month)).slice(0, limit);
+  for (const s of due) {
+    const prev: string[] = by.get(s.id)?.dead || [], dead: string[] = [], props: any = {};
+    const alive = await Promise.all(LH_KEYS.map(k => s[k] ? pageAlive(s[k]) : Promise.resolve(true)));
+    for (const [i, k] of LH_KEYS.entries()) {
+      const u = s[k]; if (!u || alive[i]) continue;
+      dead.push(u);
+      if (prev.includes(u)) props[k] = "";   // failed twice, a day apart
+    }
+    const keys = Object.keys(props);
+    if (keys.length) {
+      const seen: any[] = await db(`proposals?series_id=eq.${s.id}&kind=eq.series_links&status=in.(pending,rejected)&select=evidence`).catch(() => []) || [];
+      for (const k of keys) if (seen.some(p => p.evidence?.url === s[k])) delete props[k];   // already waiting, or you said it works
+      for (const k of Object.keys(props)) {
+        await ins("proposals", { series_id: s.id, kind: "series_links", payload: { [k]: "" }, evidence: { url: s[k], excerpt: `This ${LH_NAME[k]} link no longer opens (checked twice, a day apart). Approve to remove it. Reject if it works for you.` } });
+      }
+      if (Object.keys(props).length) fetch(`${SB}/functions/v1/agent`, { method: "POST", headers: { Authorization: `Bearer ${SRK}`, "Content-Type": "application/json" }, body: JSON.stringify({ action: "links", series_id: s.id }) }).catch(() => {});
+    }
+    // a link that just failed for the first time: look again tomorrow
+    const again = dead.some(u => !prev.includes(u));
+    await db("link_health?on_conflict=series_id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ series_id: s.id, checked_at: again ? new Date(Date.now() - 29 * 864e5).toISOString() : new Date().toISOString(), dead }) });
+  }
+  return due.length;
 }
 
 // the classes job started by the database (after new races of a shared calendar are approved): run as the service role

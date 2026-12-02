@@ -18,7 +18,7 @@
   .partners a{display:block;padding:6px;border-radius:6px}
   .partners a:hover img{opacity:1}
   .partners a:focus-visible{outline:2px solid var(--lm);outline-offset:2px}
-  .partners .p-cad{height:40px} .partners .p-cnx{height:22px} .partners .p-ao{height:34px}
+
   .socials{display:flex;gap:6px}
   .socials a{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;color:var(--text);opacity:.85;transition:opacity .15s,background .15s}
   .socials a:hover{opacity:1;background:rgba(255,255,255,.12)}
@@ -39,9 +39,9 @@
   .car-btn{color:#b9bcc3 !important}
   .car-lbl{display:none;font:600 13px 'Barlow',sans-serif;margin-left:6px}
   @media (min-width:621px){ .car-btn{width:auto;padding:0 12px 0 9px} .car-lbl{display:inline} }
-  .country-row{gap:10px !important}
+
   .country{white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
-  .country-row > button{flex:none}
+
   .car-img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:10px;margin:2px 0 14px;background:var(--panel2)}
   .car-specs{margin-bottom:22px}
   .spec{display:grid;grid-template-columns:38% 1fr;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:1.35}
@@ -71,8 +71,8 @@
   .share-btn:focus-visible{outline:2px solid var(--lm);outline-offset:2px}
   .share-btn svg{width:16px;height:16px}
   .tt-head h3 .tt-share{position:static;display:inline-flex;vertical-align:middle;margin:-4px 0 0 6px;width:32px;height:32px}
-  .page-share{position:absolute;top:20px;right:118px;z-index:2;width:38px;height:38px;display:flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(13,14,17,.65);color:#f4f4f2;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-  .page-share svg{width:17px;height:17px} .page-share:focus-visible{outline:2px solid var(--lm);outline-offset:2px}
+
+
   .past-wrap{display:flex;justify-content:center;margin:26px 0 8px}
   .past-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--dim);font:600 15px 'Barlow',sans-serif;cursor:pointer}
   .past-btn span{font-size:13px;color:var(--mute)} .past-btn:hover{color:var(--text)}
@@ -81,25 +81,25 @@
   .ev.flash{box-shadow:0 0 0 2px var(--c);transition:box-shadow .3s}
   #toast{position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(10px);background:var(--text);color:var(--bg);font:600 14px 'Barlow',sans-serif;padding:9px 16px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:70}
   #toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
-  .carno{display:inline-flex;align-items:center;font:700 12px 'Barlow',sans-serif;letter-spacing:.02em;color:var(--text);border:1px solid var(--line);border-radius:5px;padding:1px 6px;margin-left:8px;vertical-align:3px;text-transform:none}
+
   .team-box{display:flex;align-items:center;gap:14px;padding:12px 14px;margin:0 0 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
   .team-num{font:800 28px 'Barlow Condensed';line-height:1;color:var(--text);min-width:52px;text-align:center}
   .team-box b{display:block;font:600 15px 'Barlow',sans-serif}
   .team-box span:not(.team-num){display:block;font-size:13px;color:var(--muted);margin-top:2px;line-height:1.35}
   .page-cue{position:fixed;left:50%;bottom:calc(2px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(calc((1 - var(--pc,1)) * 12px));opacity:var(--pc,1);display:flex;align-items:center;gap:6px;font:600 13px 'Barlow',sans-serif;color:var(--text);background:rgba(28,31,37,.9);border:1px solid #3a3d45;border-radius:999px;padding:7px 14px 7px 11px;pointer-events:none;z-index:40;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 6px 20px rgba(0,0,0,.4);transition:opacity .12s linear,transform .12s linear}
   .page-cue svg{width:14px;height:14px;animation:cue-bob 1.6s ease-in-out infinite}
-  .page-cue.gone{display:none}
-  .chip-lm{height:14px;width:auto;display:block}
-  .lm24{display:inline-flex;align-items:center;justify-content:center;font:800 10px 'Barlow Condensed';letter-spacing:0;background:var(--lm);color:#1a1206;border-radius:4px;height:18px;padding:0 4px}
+
+
+
   header{position:relative;padding-bottom:0;margin-bottom:18px}
-  .stripe{display:flex;gap:6px;margin-bottom:22px}
-  .stripe span{height:4px;width:44px;border-radius:2px}
+
+
   .eyebrow{font-family:'Barlow Condensed';font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-size:14px}
   h1{font-family:'Barlow Condensed';font-weight:800;font-size:clamp(44px,9vw,76px);line-height:.95;text-transform:uppercase;margin:6px 0 10px;letter-spacing:.01em}
   h1 em{font-style:normal;color:var(--lm)}
   .sub{color:var(--muted);font-size:16px}
 
-  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:24px 0 0}
+
   .stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 14px 12px}
   .stat b{display:block;font-family:'Barlow Condensed';font-size:34px;font-weight:700;line-height:1}
   .stat small{color:var(--muted);font-size:13px}
@@ -150,8 +150,8 @@
   a.where:hover{color:var(--text);text-decoration:underline;text-underline-offset:3px}
   a.where:focus-visible{outline:2px solid var(--lm);outline-offset:2px;border-radius:3px}
   .pin{width:12px;height:12px;vertical-align:-1px;margin-right:4px;opacity:.7}
-  .country-row{display:flex;align-items:center;gap:14px;margin-top:6px}
-  .country-row .country{margin-top:0}
+
+
   .tt-btn{display:inline-flex;align-items:center;gap:5px;font:600 13px 'Barlow',sans-serif;color:var(--muted);background:none;border:1px solid var(--line);border-radius:999px;padding:3px 10px;cursor:pointer;transition:color .15s,border-color .15s}
   .tt-btn:hover{color:var(--text);border-color:#4a4d56}
   .tt-btn:focus-visible{outline:2px solid var(--lm);outline-offset:2px}
@@ -195,7 +195,7 @@
   .tt-head small{font:600 12px 'Barlow Condensed';letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
   .tt-head h3{font:700 26px 'Barlow Condensed';text-transform:uppercase;line-height:1.1;margin:2px 0}
   .tt-head span{color:var(--muted);font-size:14px}
-  .tt-tz{font-size:13px;color:var(--dim);margin-bottom:10px}
+
   .tt-day{margin-bottom:14px}
   .tt-day b{display:block;font:700 15px 'Barlow Condensed';letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
   .tt-row{display:grid;grid-template-columns:56px 1fr;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}
@@ -203,7 +203,7 @@
   .tt-mode{display:inline-flex;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:3px;margin-bottom:10px}
   .tt-mode button{font:600 13px 'Barlow',sans-serif;color:var(--muted);background:none;border:0;border-radius:999px;padding:5px 12px;cursor:pointer}
   .tt-mode button[aria-pressed="true"]{background:var(--text);color:var(--bg)}
-  .tt-mode button:focus-visible,.cal-add:focus-visible,.cal-all:focus-visible{outline:2px solid var(--lm);outline-offset:2px}
+  .tt-mode button:focus-visible,.cal-all:focus-visible{outline:2px solid var(--lm);outline-offset:2px}
   .tt-row{grid-template-columns:56px 1fr 30px !important;align-items:center}
   .tt-row.pick{cursor:pointer;position:relative}
   .tt-row.pick input{position:absolute;opacity:0;width:1px;height:1px}
@@ -227,19 +227,19 @@
   .pick-toggle:hover{color:var(--text)}
   .cal-all{width:100%;border:0;cursor:pointer}
   .cal-all:disabled{background:var(--panel2);color:var(--dim);cursor:default}
-  .cal-add{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:8px;border:1px solid var(--line);color:var(--muted);transition:color .15s,border-color .15s}
-  .cal-add:hover{color:var(--text);border-color:#4a4d56}
-  .cal-add svg{width:16px;height:16px}
+
+
+
   .cal-all{display:flex;align-items:center;justify-content:center;gap:8px;margin:6px 0 8px;padding:11px 14px;border-radius:999px;background:var(--text);color:var(--bg);text-decoration:none;font:700 14px 'Barlow Condensed';letter-spacing:.1em;text-transform:uppercase}
   .cal-all svg{width:16px;height:16px}
-  .inline-ic{width:13px;height:13px;vertical-align:-2px}
+
   .sub-link{width:100%;text-align:left;font:inherit;cursor:pointer;display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--panel);flex-basis:100%}
   .sub-link:hover{border-color:#4a4d56}
   .sub-link:focus-visible{outline:2px solid var(--lm);outline-offset:2px}
   .sub-link svg{width:20px;height:20px;flex:none}
   .sub-link b{display:block;font:700 15px 'Barlow Condensed';letter-spacing:.08em;text-transform:uppercase}
   .sub-link small{color:var(--muted);font-size:13px}
-  .tt-inc{color:var(--elms)}
+
   .sub-opt{display:flex;align-items:center;justify-content:space-between;gap:12px;text-decoration:none;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:var(--panel2)}
   .sub-opt:hover{border-color:#4a4d56}
   .sub-opt.done{opacity:.6}
@@ -253,8 +253,8 @@
   .country{display:inline-flex;align-items:center;gap:6px;color:var(--text);font-weight:600;margin-top:6px;font-size:15px}
   .flag{font-size:18px;line-height:1}
   .badge{font:700 12px 'Barlow Condensed';letter-spacing:.14em;text-transform:uppercase;color:var(--c);border:1px solid var(--c);border-radius:4px;padding:4px 8px;white-space:nowrap}
-  .series-logo{width:76px;height:24px;object-fit:contain;object-position:right center;opacity:.72}
-  .series-logo[alt="Le Mans"]{height:30px}
+
+
   .dur{display:inline-flex;align-items:center;gap:4px;font:600 13px 'Barlow',sans-serif;letter-spacing:0;text-transform:none;color:var(--muted);margin-left:10px;vertical-align:3px;white-space:nowrap}
   .dur svg{width:13px;height:13px}
   .cd-car .car-ic{width:auto;height:12px;max-width:38px;flex:none}
@@ -283,8 +283,8 @@
   .watch:hover{filter:brightness(1.12)}
   .watch:focus-visible{outline:2px solid var(--text);outline-offset:2px}
   .watch svg{width:14px;height:14px}
-  .watch-alt{font-size:13px;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
-  .watch-alt:hover{color:var(--text)}
+
+
   .cd-units div{background:var(--panel2);border:1px solid var(--line);border-radius:8px;min-width:64px;padding:8px 6px;text-align:center}
   .cd-units b{display:block;font:700 30px 'Barlow Condensed';line-height:1;font-variant-numeric:tabular-nums}
   .cd-units small{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em}
@@ -307,18 +307,18 @@
 
   [hidden]{display:none!important}
 
-  @media (max-width:360px){ .tt-btn{font-size:0;gap:0;padding:4px 8px} .tt-btn svg{width:14px;height:14px} .country-row{gap:8px !important} }
+  @media (max-width:360px){ .tt-btn{font-size:0;gap:0;padding:4px 8px} .tt-btn svg{width:14px;height:14px} }
   @media (max-width:620px) and (max-height:620px){ .hero{min-height:210px !important} .hero h1{font-size:32px !important} .partners{padding:8px 12px !important} }
   @media (max-width:620px){
     .wrap{padding:12px 12px 48px}
-    .stats{grid-template-columns:repeat(2,1fr)}
+
     .hero{min-height:268px;min-height:clamp(200px, calc(100svh - 440px), 560px);align-items:flex-end;margin-bottom:10px;border-radius:14px}
     .hero .photo{object-position:70% 28%;height:100%}
     .hero::after{background:linear-gradient(180deg,rgba(13,14,17,.7) 0%,rgba(13,14,17,0) 30%),linear-gradient(0deg,rgba(13,14,17,.95) 0%,rgba(13,14,17,.55) 45%,rgba(13,14,17,0) 75%)}
     .hero h1{font-size:38px;margin:2px 0 0}
     .eyebrow{font-size:12px}
     .lang{top:12px;right:12px}
-    .page-share{top:12px;right:110px}
+
     .lang button{padding:5px 10px}
     .hero-text{padding:14px 16px}
     .logo{top:14px;left:16px;width:calc(92px * var(--lgs,1));max-width:38%}
@@ -327,7 +327,7 @@
     .socials svg{width:16px;height:16px}
     .partners span{display:none}
     .partners{padding:10px 12px}
-    .partners .p-cad{height:26px} .partners .p-cnx{height:14px} .partners .p-ao{height:22px}
+
     .month{grid-template-columns:1fr;gap:8px}
     .month h2{position:static;padding:10px 0 0 2px}
     .month{gap:6px}
@@ -336,8 +336,8 @@
     .name{font-size:20px}
     .ev{height:170px;grid-template-columns:72px minmax(0,1fr);grid-template-rows:auto auto;align-content:center;row-gap:10px}
     .ev .date{grid-column:1;grid-row:1;align-self:end}
-    .ev .series-logo{grid-column:1;grid-row:2;align-self:start;justify-self:start;width:56px;height:20px;object-position:left center}
-    .ev .series-logo[alt="Le Mans"]{height:26px}
+
+
     .ev > div:nth-child(2){grid-column:2;grid-row:1 / span 2;min-width:0;align-self:center}
     .name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
     .where,a.where{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -346,7 +346,7 @@
     .cd-right{width:100%;align-items:stretch}
     .watch{justify-content:center;flex:1;letter-spacing:.06em;padding:9px 10px}
     .cd-btns{width:100%}
-    .watch-alt{text-align:center}
+
     .cd-units div{flex:1;min-width:0}
     .cd-units b{font-size:22px}
     .countdown{margin-top:10px;padding:14px 14px;gap:12px}
@@ -555,5 +555,3 @@
   .u-sw button[aria-pressed="true"]{background:var(--text);color:var(--bg)}
   .u-sw button:focus-visible{outline:2px solid var(--lm);outline-offset:2px}
   /* whatsthelink logo: whats[the]link, brackets in orange */
-  .wtl{font-family:'Space Grotesk',system-ui,sans-serif;font-weight:700;font-style:normal;letter-spacing:-.035em;text-transform:none;white-space:nowrap}
-  .wtl i{font-style:normal;font-weight:500;color:#FF5A1F}

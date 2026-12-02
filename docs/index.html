@@ -32,8 +32,6 @@
   body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Barlow,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
   a{color:inherit}
   .wrap{width:100%;max-width:1120px;margin:0 auto;padding:0 22px}
-  .wtl{font-family:'Space Grotesk',system-ui,sans-serif;font-weight:700;letter-spacing:-.035em;white-space:nowrap}
-  .wtl i{font-style:normal;font-weight:500;color:var(--acc)}
   .eyebrow{font:700 13px/1 'Barlow Condensed',sans-serif;letter-spacing:.22em;white-space:nowrap;text-transform:uppercase;color:var(--acc);display:inline-flex;align-items:center;gap:10px}
   .eyebrow::before{content:"";width:22px;height:2px;background:var(--acc)}
 
@@ -267,6 +265,7 @@
     .fgrid{grid-template-columns:repeat(4,1fr)}
   }
 </style>
+<link rel="stylesheet" href="brand.css?v=20261202-030134">
 </head>
 <body>
 <header class="top" id="top">
@@ -529,7 +528,6 @@
       await wait(ms);
       call.classList.remove("on"); ring.classList.remove("on"); await wait(300);
     };
-    const sheetBody = () => q("#tt-body");
     (async () => {
       await wait(2000);
       for (;;) {

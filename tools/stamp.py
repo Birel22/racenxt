@@ -6,6 +6,6 @@ for f in ["404.html", "app.html", "admin/index.html", "index.html"]:
     p = pathlib.Path(__file__).resolve().parent.parent / "docs" / f
     if not p.exists(): continue
     s = p.read_text(encoding="utf-8")
-    s2 = re.sub(r'((?:<script src|<link rel="stylesheet" href)="(?:config|fan|rnx-[a-z-]+)\.(?:js|css))(?:\?v=[0-9-]+)?"', rf'\1?v={v}"', s)
+    s2 = re.sub(r'((?:<script src|<link rel="stylesheet" href)="(?:\.\./)?(?:config|fan|brand|rnx-[a-z-]+)\.(?:js|css))(?:\?v=[0-9-]+)?"', rf'\1?v={v}"', s)
     if s2 != s: p.write_text(s2, encoding="utf-8")
 print("stamped", v)

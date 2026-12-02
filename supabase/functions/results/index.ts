@@ -90,38 +90,86 @@ function readClassification(txt: string) {
   });
 }
 
+// ---------- Formula 1: the official results pages on formula1.com ----------
+const F1 = "https://www.formula1.com";
+const strip = (h: string) => h.replace(/<(svg|script|style)[\s\S]*?<\/\1>/gi, "").replace(/<span class="md:hidden">[^<]*<\/span>/gi, "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+function htmlTable(html: string) {
+  const t = html.match(/<table[\s\S]*?<\/table>/i)?.[0] || "";
+  const head = [...t.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/gi)].map(m => strip(m[1]).toUpperCase().replace(/[.\s]+$/, ""));
+  const rows = [...t.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)].map(m => [...m[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map(c => strip(c[1]))).filter(r => r.length);
+  return { head, rows, raw: t };
+}
+const MON: Record<string, string> = { jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06", jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12" };
+async function f1Sessions(events: any[], years: number[]) {
+  const out: any[] = [];
+  for (const y of years) {
+    const r = await fetch(`${F1}/en/results/${y}/races`, { headers: { "user-agent": "Mozilla/5.0" } }); if (!r.ok) continue;
+    const { raw } = htmlTable(await r.text());
+    // each finished Grand Prix: its link and its date
+    const races = [...raw.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)].map(m => {
+      const href = m[1].match(/href="(\/en\/results\/\d{4}\/races\/(\d+)\/([^/"]+))\/race-result"/);
+      const d = strip(m[1]).match(/\b(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i);
+      return href && d ? { base: href[1], id: href[2], date: `${y}-${MON[d[2].toLowerCase()]}-${d[1].padStart(2, "0")}` } : null;
+    }).filter(Boolean) as any[];
+    for (const ev of events.filter(e => +e.start_date.slice(0, 4) === y)) {
+      const race = races.find(x => x.date >= ev.start_date && x.date <= addDays(ev.end_date || ev.start_date, 1)); if (!race) continue;
+      const ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(qualifying,race)&select=id,type,label,local_start&order=local_start`);
+      for (const o of ours) {
+        const sprint = /sprint/i.test(o.label), page = o.type === "race" ? (sprint ? "sprint-results" : "race-result") : (sprint ? "sprint-qualifying" : "qualifying");
+        const url = `${F1}${race.base}/${page}`;
+        out.push({ event_id: ev.id, folder: `f1-${race.id}-${page}`, label: o.label, type: o.type, date: o.local_start.slice(0, 10), when: o.local_start.slice(0, 16), load: async () => {
+          const p = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" } }); if (!p.ok) return null;
+          const { head, rows } = htmlTable(await p.text());
+          const iPos = head.findIndex(h => /^POS/.test(h)), iNo = head.findIndex(h => /^NO/.test(h)), iDrv = head.findIndex(h => /DRIVER/.test(h)), iTime = head.findIndex(h => /TIME|RETIRED/.test(h));
+          if (iNo < 0 || iDrv < 0) return null;
+          return { url, official: true, rows: rows.map(c => {
+            const pos = parseInt(c[iPos], 10), t = (c[iTime] || "") + " " + (c[iPos] || "");
+            const status = /\bDQ|DSQ/i.test(t) ? "dsq" : /\bDNS/i.test(t) ? "dns" : /\bDNF/i.test(t) ? "dnf" : isNaN(pos) ? "nc" : "classified";
+            return { pos: isNaN(pos) ? null : pos, pic: isNaN(pos) ? null : pos, num: carNo(c[iNo]), cls: "", status, drivers: norm(c[iDrv]) };
+          }) };
+        } });
+      }
+    }
+  }
+  return out;
+}
+
 // ---------- matching ----------
-async function athletes(seriesId: string, years: number[]) {
+async function athletes(seriesId: string, years: number[], names?: string[]) {
+  if (names?.length) return names.map((n, i) => ({ id: "t" + i, year: years[0], car_number: "", category: "", profile_id: "test-" + i, profiles: { display_name: n, last_name: n.split(/\s+/).slice(-1)[0] } }));   // dry runs only
   const rows: any[] = await db(`entries?series_id=eq.${seriesId}&year=in.(${years.join(",")})&select=id,year,car_number,category,profile_id,profiles!inner(id,display_name,last_name,published,is_test)`);
   return rows.filter(r => r.profiles?.published && !r.profiles?.is_test);
 }
 const lastName = (p: any) => norm(p.last_name || String(p.display_name || "").split(/\s+/).slice(-1)[0]);
 const sameCls = (a: string, b: string) => { const x = norm(a).replace(/\s/g, ""), y = norm(b).replace(/\s/g, ""); return !x || !y || x === y || x.includes(y) || y.includes(x); };
 
-async function processSeries(series: any, events: any[], runId?: string, opt: { dry?: boolean; entryYear?: number } = {}) {
+async function processSeries(series: any, events: any[], runId?: string, opt: { dry?: boolean; entryYear?: number; names?: string[] } = {}) {
   const src = series.results_source || {};
-  if (src.provider !== "alkamel" || !src.client || !src.folder) return { skipped: "no results source" };
   const years = [...new Set(events.map(e => e.year || +e.start_date.slice(0, 4)))];
-  const files = await akFiles(src.client, years);
-  const sessions = akSessions(files, src.folder);
-  const ath = await athletes(series.id, opt.entryYear ? [opt.entryYear] : years);
+  let sessions: any[];
+  if (src.provider === "alkamel" && src.client && src.folder) {
+    const files = await akFiles(src.client, years);
+    sessions = akSessions(files, src.folder).map(s => ({ ...s, load: async () => { const p = akPick(s); if (!p) return null; const r = await fetch(p.url); if (!r.ok) return null; return { rows: readClassification(await r.text()), official: p.official, url: p.url }; } }));
+  } else if (src.provider === "f1web") sessions = await f1Sessions(events, years);
+  else return { skipped: "no results source" };
+  const ath = await athletes(series.id, opt.entryYear ? [opt.entryYear] : years, opt.names);
   const out = { sessions: 0, published: 0, unchanged: 0, missing: [] as string[], found: [] as any[] };
   if (!ath.length) return { ...out, note: "no subscribed athlete in this championship" };
   const nowIso = new Date().toISOString().slice(0, 16);
   for (const ev of events) {
-    const evSess = sessions.filter(s => s.date >= addDays(ev.start_date, -1) && s.date <= addDays(ev.end_date || ev.start_date, 1) && s.when <= nowIso);
+    const evSess = sessions.filter(s => (s.event_id ? s.event_id === ev.id : s.date >= addDays(ev.start_date, -1) && s.date <= addDays(ev.end_date || ev.start_date, 1)) && s.when <= nowIso);
     const ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(qualifying,race)&select=id,type,label,local_start`);
     const existing: any[] = await db(`results?event_id=eq.${ev.id}&select=id,profile_id,session_key,official,pos_class,pos_overall,status`);
     for (const s of evSess) {
-      const pick = akPick(s); if (!pick) { out.missing.push(`${ev.name}: ${s.label}`); continue; }
-      let rows: any[] = [];
-      try { const r = await fetch(pick.url); if (!r.ok) continue; rows = readClassification(await r.text()); } catch (_) { continue; }
-      if (!rows.length) continue;
+      let got: any = null;
+      try { got = await s.load(); } catch (_) { got = null; }
+      if (!got || !got.rows.length) { out.missing.push(`${ev.name}: ${s.label}`); continue; }
+      const rows = got.rows, pick = { url: got.url, official: got.official };
       out.sessions++;
       const t = Date.parse(s.when + ":00Z");
       const mine = ours.filter(o => o.type === s.type).sort((a, b) => Math.abs(Date.parse(a.local_start + "Z") - t) - Math.abs(Date.parse(b.local_start + "Z") - t))[0];
       const sessionId = mine && Math.abs(Date.parse(mine.local_start + "Z") - t) <= 3 * 36e5 ? mine.id : null;
-      for (const a of ath.filter(x => opt.entryYear ? true : x.year === (ev.year || +ev.start_date.slice(0, 4)))) {
+      for (const a of ath.filter(x => opt.entryYear || opt.names ? true : x.year === (ev.year || +ev.start_date.slice(0, 4)))) {
         const ln = lastName(a.profiles), num = carNo(a.car_number);
         const byNum = num ? rows.find(r => r.num === num) : null;
         const byName = ln ? rows.filter(r => (" " + r.drivers + " ").includes(" " + ln + " ")) : [];
@@ -207,7 +255,7 @@ Deno.serve(async (req: Request) => {
     if (b.action === "test") {   // dry run: shows what would be published, writes nothing
       const [series] = await db(`series?id=eq.${b.series_id}&select=id,name,results_source`);
       const events: any[] = await db(`events?series_id=eq.${b.series_id}&owner_profile_id=is.null&year=eq.${+b.year}&start_date=lte.${today()}&select=id,name,year,start_date,end_date&order=start_date`);
-      return json({ series: series?.name, ...(await processSeries(series, events, undefined, { dry: true, entryYear: +b.entry_year || undefined })) });
+      return json({ series: series?.name, ...(await processSeries(series, events, undefined, { dry: true, entryYear: +b.entry_year || undefined, names: Array.isArray(b.names) ? b.names : undefined })) });
     }
     if (b.action === "event") { const [ev] = await db(`events?id=eq.${b.event_id}&select=id,series_id`); if (!ev) return json({ error: "race not found" }, 404); return json(await run(ev.series_id, `id=eq.${ev.id}`)); }
     return json({ error: "unknown action" }, 400);

@@ -590,3 +590,12 @@
   .tt-pos.p1{border-color:rgba(233,194,90,.55);background:rgba(233,194,90,.10)}
   .tt-pos.p2{border-color:rgba(201,206,214,.5);background:rgba(201,206,214,.08)}
   .tt-pos.p3{border-color:rgba(208,139,82,.55);background:rgba(208,139,82,.10)}
+
+  .ev.ev2 .ev-res-lbl{display:none}
+  @media (max-width:560px){
+    .ev.ev2 .ev-res{align-items:baseline;gap:14px}
+    .ev.ev2 .ev-res-lbl{display:inline;font:700 11px/1 'Barlow',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-right:-4px}
+    .ev.ev2 .ev-res.one small{display:none}
+    .ev.ev2 .ev-res-i small{font-size:11px}
+  }
+  .tt-btn.is-res svg{width:15px;height:15px}

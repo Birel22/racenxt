@@ -403,13 +403,30 @@ async function timingOk(url: string, series: any) {
   const official = TIMING_HOSTS.test(h) || (!!site && baseDomain(h) === baseDomain(site) && /timing/i.test(url));
   if (TIMING_HOSTS.test(h) && /getraceresults|speedhive|mylaps|raceresult/i.test(h) && site && !url.toLowerCase().includes(baseDomain(site).split(".")[0].slice(0, 5)) && !/(f4|gt|kart|wsk|series|cup|champ)/i.test(new URL(url).pathname)) return false;   // a shared timing site: the page must be this championship's
   if (!official) return false;
+  // results sites are often called "timing": Al Kamel's <championship>.alkamelsystems.com only publishes results (live timing is livetiming*.alkamelsystems.com)
+  if (/alkamel(systems|cloud)\.com$/i.test(h) && !/^livetiming/i.test(h)) return false;
+  if (/(^|\.)results?\.|results/i.test(h)) return false;
+  return await pageAlive(url);
+}
+// opens the page for real, like a fan would: an error page, a redirect to the home page or a back-office address is never a link
+async function pageAlive(url: string) {
   try {
-    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 10000);
-    const r = await fetch(url, { redirect: "follow", signal: ctl.signal, headers: { "user-agent": "Mozilla/5.0 (whatsthelink link check)" } }); clearTimeout(t);
-    return r.status < 400 || r.status === 403;   // some timing sites block bots but open fine in a browser
+    const u = new URL(url);
+    if (/^(admin|cms|backoffice|staging|dev|preview)\./i.test(u.hostname)) return false;
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 12000);
+    const r = await fetch(url, { redirect: "follow", signal: ctl.signal, headers: { "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36", "accept-language": "en" } }); clearTimeout(t);
+    if (r.status === 403 || r.status === 429) return true;   // some sites block bots but open fine in a browser
+    if (r.status >= 400) return false;
+    const end = new URL(r.url || url);
+    if (u.pathname.replace(/\/+$/, "") && !end.pathname.replace(/\/+$/, "") && !u.search) return false;   // sent back to the home page
+    if (/(^|\/)(404|not-?found|error)(\/|$|\.)/i.test(end.pathname)) return false;
+    const head = (await r.text()).slice(0, 60000);
+    const title = (head.match(/<title[^>]*>([^<]*)/i) || [])[1] || "", h1 = ((head.match(/<h1[^>]*>([\s\S]{0,200}?)<\/h1>/i) || [])[1] || "").replace(/<[^>]+>/g, " ");
+    return !/\b(page not found|not found|404|error|page introuvable|seite nicht gefunden|pagina non trovata)\b/i.test(title + " " + h1);
   } catch { return false; }
 }
 async function linkCheck(url: string, what: string) {
+  if (!(await pageAlive(url))) return { ok: false, quote: null, usage: null };
   const c: any = await checkSource(url, [what], [STRONG]);
   return { ok: !!(c && c.readable && c.found), quote: c?.items?.[0]?.quote || null, usage: c?.usage || null };
 }
@@ -507,6 +524,7 @@ const WATCH_TASK = `Where to watch, for the whole championship (official sources
 const TIMING_TASK = `The championship's official LIVE TIMING page, for the whole championship: the page fans open during sessions to follow positions and lap times.
    - Find it the way a fan would: search the web for "<championship name> live timing" (also try the short name). The official result is usually at the top.
    - It is on the championship's own site, or on its official timing provider's site (Al Kamel Systems for IMSA, WEC, ELMS, Asian Le Mans, Le Mans Cup and Formula E; TSL Timing for SRO and British series; the championship's own site for F1, F2, F3, F1 Academy and MotoGP).
+   - Careful: many RESULTS sites are called "timing" (e.g. <championship>.alkamelsystems.com only publishes results after the sessions). Live timing shows the running order DURING sessions. For WEC, ELMS, Le Mans Cup and the Le Mans 24 Hours, live timing is inside FIAWEC+ (plus.fiawec.com, a page per championship).
    - Prefer the dedicated live timing page (often on the timing provider's site, e.g. an Al Kamel "livetiming" page) to a general "race centre", results or news page.
    - Usually the same address all season. A live timing page often looks empty between sessions: that is fine.
    - Never a page made for one race or one circuit, never an unofficial or fan-made timing site, never a results archive, never the home page.

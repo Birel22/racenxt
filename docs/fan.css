@@ -564,7 +564,14 @@
   .ev.ev2 .ev-res-i+.ev-res-i{border-left:1px solid var(--line);margin-left:4px;padding-left:10px}
   .ev.ev2 .ev-res .pos{font:700 30px/0.9 'Barlow Condensed';letter-spacing:.01em;color:var(--text)}
   .ev.ev2 .ev-res small{font:700 10px/1 'Barlow',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
-  @media (max-width:420px){ .ev.ev2 .ev-res{margin-right:12px;padding-left:10px} .ev.ev2 .ev-res .pos{font-size:25px} .ev.ev2 .ev-res-i{min-width:34px;padding:0 3px} }
+  /* phones: the results become a thin strip along the bottom of the card */
+  @media (max-width:560px){
+    .ev.ev2.has-res{grid-template-columns:76px minmax(0,1fr);height:auto;padding-top:14px;padding-bottom:12px}
+    .ev.ev2 .ev-res{grid-column:1/-1;margin:12px 0 0;padding:10px 0 0;border-left:0;border-top:1px solid var(--line);justify-content:flex-start;gap:18px}
+    .ev.ev2 .ev-res-i{flex-direction:row-reverse;align-items:baseline;gap:8px;min-width:0;padding:0}
+    .ev.ev2 .ev-res-i+.ev-res-i{border-left:0;margin-left:0;padding-left:0}
+    .ev.ev2 .ev-res .pos{font-size:22px}
+  }
   .tt-res{margin:2px 0 16px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.025)}
   .tt-res>b{display:block;font:700 15px 'Barlow Condensed';letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
   .tt-res-row{display:flex;justify-content:space-between;gap:12px;padding:5px 0;font-size:15px;border-top:1px solid var(--line)}

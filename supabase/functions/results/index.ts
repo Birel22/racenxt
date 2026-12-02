@@ -238,7 +238,8 @@ async function wskSessions(series: any, url: string, events: any[]) {
       const mine = links.filter(l => l.cat === catKey(c));
       const stages = [
         { type: "qualifying", label: "Qualifying", at: `${addDays(ev.end_date, -1)}T12:00`, files: mine.filter(l => /^qualifying practice$/i.test(l.label)) },
-        { type: "race", label: "Prefinal", at: `${ev.end_date}T10:00`, files: mine.filter(l => /pre-?final/i.test(l.label)) },
+        { type: "race", label: "Heats", at: `${addDays(ev.end_date, -1)}T17:00`, files: mine.filter(l => /^ranking after heats/i.test(l.label)) },
+        { type: "race", label: "Prefinal", at: `${ev.end_date}T10:00`, files: mine.filter(l => /^pre-?final\b/i.test(l.label)) },   // Prefinal A and B, not their warm-ups
         { type: "race", label: "Final", at: `${ev.end_date}T14:00`, files: mine.filter(l => /^final\b/i.test(l.label)) },
       ];
       for (const st of stages) if (st.files.length) out.push({ event_id: ev.id, folder: `wsk-${ev.round}-${catKey(c)}-${st.label.toLowerCase()}`, label: st.label, type: st.type, date: st.at.slice(0, 10), when: st.at, load: async () => {

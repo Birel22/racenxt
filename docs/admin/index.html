@@ -7,9 +7,9 @@
 <title>whatsthelink Admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
-<script src="../config.js?v=20261202-131836"></script>
-<script src="../rnx-auth.js?v=20261202-131836"></script>
-<script src="../rnx-ui.js?v=20261202-131836"></script>
+<script src="../config.js?v=20261202-132335"></script>
+<script src="../rnx-auth.js?v=20261202-132335"></script>
+<script src="../rnx-ui.js?v=20261202-132335"></script>
 <style>
   :root{--bg:#0b0c0f;--side:#101115;--panel:#15161b;--panel2:#1b1c22;--line:#26282e;--line2:#33363d;--text:#f4f4f2;--dim:#a9abb2;--mute:#7d808a;--acc:#FF5A1F;--good:#5fcf6e;--warn:#f2b20f;--bad:#e8352f;--side-w:232px}
   *{box-sizing:border-box}
@@ -123,6 +123,7 @@
   .btn.icon{width:32px;padding:0;justify-content:center}
   input,select,textarea{background:#202128;border:1px solid var(--line2);border-radius:10px;padding:9px 12px;min-height:42px;width:100%;font-size:15px}
   input::placeholder,textarea::placeholder{color:#5d6069}
+  input[type=checkbox],input[type=radio]{width:16px;height:16px;min-height:0;padding:0;margin:0;flex:none;border-radius:4px;accent-color:var(--acc);cursor:pointer}
   textarea{min-height:110px;resize:vertical;font-family:ui-monospace,Menlo,monospace;font-size:13px}
   input:focus,select:focus,textarea:focus,.btn:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
   label.f{display:block;font-size:13px;font-weight:600;color:var(--dim);margin:0 0 6px}
@@ -312,10 +313,10 @@
   .rv-what{font-size:15.5px;font-weight:600;color:var(--text);line-height:1.25}
   .due-soon{color:#FFB08C;font-weight:600} .due-late{color:#ff8a7a;font-weight:700}
   /* whatsthelink logo: whats[the]link, brackets in orange */
-.lk-pick{display:flex;gap:10px;align-items:flex-start;margin:4px 0;cursor:pointer}.lk-pick input{margin-top:3px;accent-color:currentColor}
+.lk-pick{display:flex;gap:10px;align-items:flex-start;margin:6px 0;cursor:pointer}.lk-pick input{margin-top:3px}.lk-pick>span{min-width:0;overflow-wrap:anywhere}
 .c-tbl .c-n{text-align:center;white-space:nowrap;width:1%;padding-left:14px;padding-right:14px}.c-nm{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}.c-sp{display:inline-flex;opacity:.7}.c-sp .sp{width:auto;height:20px}
 </style>
-<link rel="stylesheet" href="../brand.css?v=20261202-131836">
+<link rel="stylesheet" href="../brand.css?v=20261202-132335">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 </head>
 <body>

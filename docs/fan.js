@@ -427,7 +427,7 @@ const DEMO_BASE = (() => {
   if (!DEMO) return null;
   const ses = J("jerez") || (EVENTS.map(e => TIMETABLES[e.id]).find(t => t && new Date(t.sessions[t.sessions.length - 1].utc).getTime() > Date.now()) || {}).sessions;   // the next race weekend with a schedule
   if (!ses) return null;
-  const at = (i, plusMin) => new Date(new Date(ses[i].utc).getTime() + plusMin*60000);
+  const at = (i, plusMin) => new Date(new Date(ses[Math.min(i, ses.length - 1)].utc).getTime() + plusMin*60000);
   return {pre: at(0, -2*24*60 - 5*60), next: at(0, -95), live: at(0, 20), between: at(0, 100), race: at(6, 75), done: at(ses.length - 1, 6*60)}[DEMO] || null;
 })();
 const LOAD_T = Date.now();

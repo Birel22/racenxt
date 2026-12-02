@@ -466,6 +466,7 @@
 
   .rx-tour{position:fixed;inset:0;z-index:1200}
   .rx-tour-hole{position:fixed;border-radius:18px;box-shadow:0 0 0 9999px rgba(5,6,8,.78);outline:2px solid #FF5A1F;outline-offset:3px;pointer-events:none;transition:top .25s ease,left .25s ease,width .25s ease,height .25s ease}
+  .rx-tour.fan{pointer-events:none}.rx-tour.fan .rx-tour-card{pointer-events:auto;top:auto!important;bottom:calc(16px + env(safe-area-inset-bottom))}
   .rx-tour-card{position:fixed;left:50%;width:min(360px,calc(100vw - 32px));transform:translateX(-50%);box-sizing:border-box;padding:18px;border-radius:20px;background:#16181d;border:1px solid #2c2f37;box-shadow:0 24px 50px rgba(0,0,0,.6);font-family:Barlow,system-ui,sans-serif;color:#f4f4f2;animation:rxTourIn .2s ease}
   @keyframes rxTourIn{from{opacity:0;transform:translate(-50%,6px)}to{opacity:1;transform:translate(-50%,0)}}
   .rx-tour-top{display:flex;align-items:center;justify-content:space-between}
@@ -610,6 +611,7 @@
   }
   // ---------- subscription (Stripe Checkout and Customer Portal, through the billing function) ----------
   let BILL_ON = false;
+  const JUST_PAID = new URLSearchParams(location.search).get("billing") === "done";   // read before the address is cleaned up
   const BILL_P = api("rpc/billing_on", { method: "POST", body: "{}" }).then(v => { BILL_ON = v === true; return BILL_ON; }).catch(() => false);
   async function billingCall(body) {
     const t = await token();
@@ -634,39 +636,88 @@
       <div class="rx-help">Your page, with calendars, timetables and where to watch updated automatically all season. You pay on Stripe's secure page; your invoices are emailed to you.</div>`, { ok: "Subscribe" });
     if (go) billingCall({ action: "checkout" });
   }
-  // after the tutorial (and on every later visit until it's done): the page needs a subscription
-  async function billingGate() {
-    if (!(await BILL_P)) return true;
-    if (new URLSearchParams(location.search).get("billing") === "done") return true;   // just paid: Stripe's notice may still be on its way
-    const b = await billingRow();
-    if (b && LIVE_SUB.includes(b.status)) return true;
-    if (await api("rpc/page_active", { method: "POST", body: JSON.stringify({ p: R.profile.id }) }).catch(() => false) === true && R.profile.billing_exempt) return true;   // exempt page
-    if (document.querySelector(".rxe.on")) { gateSoon(15000); return false; }   // never on top of something they're doing
+  // is the page live for fans? (subscribed, exempt, or billing switched off)
+  let LIVE_P = null;
+  function pageLive() {
+    return LIVE_P || (LIVE_P = (async () => {
+      if (!(await BILL_P)) return true;
+      if (JUST_PAID) return true;   // just paid: Stripe's notice may still be on its way
+      const b = await billingRow();
+      if (b && LIVE_SUB.includes(b.status)) return true;
+      if (R.profile.billing_exempt && await api("rpc/page_active", { method: "POST", body: JSON.stringify({ p: R.profile.id }) }).catch(() => false) === true) return true;
+      return false;
+    })());
+  }
+  const GATE_K = () => "rnx_gate_" + R.profile.id;
+  const gateSeen = () => { try { localStorage.setItem(GATE_K(), String(Date.now())); } catch (e) {} };
+  const gateToday = () => { try { return Date.now() - (+localStorage.getItem(GATE_K()) || 0) < 864e5; } catch (e) { return false; } };
+  // a small picture of their own page, as fans see it: photo, title, next race
+  function pagePreview() {
+    const p = R.profile, photo = p.hero_url || p.photo_url, fp = p.photo_pos || {};
+    const D = window.RNX || {}, today = new Date().toISOString().slice(0, 10);
+    const next = (D.events || []).filter(e => (e.e || e.s) >= today).sort((a, b) => a.s.localeCompare(b.s))[0];
+    const when = next ? new Date(next.s + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "";
+    const lgUrl = next && D.logo ? D.logo[next.series] : "";
+    const ser = next && (D.series || []).find(x => x.slug === next.series);
+    return `<div class="rx-pv" aria-hidden="true">
+      <div class="rx-pv-ph"${photo ? ` style="background-image:url('${esc(photo)}');background-position:${isFinite(fp.x) ? fp.x : 50}% ${isFinite(fp.y) ? fp.y : 35}%"` : ""}></div>
+      <div class="rx-pv-t"><b>${esc((p.first_name || p.display_name || "").toUpperCase())} <em>RACE HUB</em></b><small>${esc(R.pageUrl.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</small></div>
+      ${next ? `<div class="rx-pv-n">${lgUrl ? `<img src="${esc(lgUrl)}" alt="">` : ""}<span><small>Next race${ser ? " · " + esc(ser.name) : ""}</small><b>${esc(next.name)}</b></span><i>${esc(when)}</i></div>` : ""}
+    </div>`;
+  }
+  // the subscribe screen. It opens from "Make your page live", when they share their link before it's live,
+  // and on its own at most once a day; otherwise the small bar is enough.
+  async function billingGate(o = {}) {
+    if (await pageLive()) { gateBar(false); return true; }
+    if (!o.force && (gateToday() || document.querySelector(".rxe.on"))) { gateBar(true); return false; }
+    if (document.getElementById("rx-gate")) return false;
+    gateSeen(); gateBar(false);
     const pend = (await api(`championship_requests?profile_id=eq.${R.profile.id}&status=in.(pending,adding)&select=name&order=created_at.asc&limit=1`).catch(() => []))[0];
     window.rnxThumbBtn && window.rnxThumbBtn("", "rx-gate-css", "");   // shared sheet styles
+    pvCss();
     const TICK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#FF5A1F" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-    const ov = document.createElement("div"); ov.className = "rxe"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "Subscribe");
+    const ov = document.createElement("div"); ov.className = "rxe"; ov.id = "rx-gate"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "Make your page live");
     ov.innerHTML = `<div class="rxe-back"></div><div class="rxe-box">
-      <div class="rxe-h"><div><small>Your page is ready</small><b>Subscribe to keep it running</b></div></div>
+      <div class="rxe-h"><div><small>${o.reason === "share" ? "Before you share it" : "Your page is ready"}</small><b>Make your page live</b></div></div>
       <div class="rxe-b">
+        ${pagePreview()}
+        ${o.reason === "share" ? `<div class="rx-help" style="font-size:15px;color:#d5d6d9">Until it's live, fans who open your link see "This page isn't active yet".</div>` : ""}
         <div style="display:grid;gap:10px;font-size:15.5px;color:#d5d6d9">${["Calendars and interactive timetables, updated automatically all season", "Broadcast and live timing for every race", "Your car, team and races: one link to share with partners, fans, family and friends"].map(t => `<div style="display:flex;gap:10px;align-items:flex-start">${TICK}<span>${t}</span></div>`).join("")}</div>
         <div style="padding:14px 16px;border-radius:14px;background:#17191e;border:1px solid #2a2d34"><div style="font:700 26px 'Barlow Condensed',sans-serif;color:#f2f2ef">9.90 USD <span style="font:500 15px Barlow,sans-serif;color:#9a9ca3">a month · 12 months</span></div><div style="color:#9a9ca3;font-size:13.5px;margin-top:4px">${pend ? `Nothing is charged until ${esc(pend.name)} is live on your page.` : "Pay on Stripe's secure page. Invoices are emailed to you."}</div></div>
       </div>
-      <div class="rxe-f"><button type="button" id="rx-gate-later">Give me a minute</button><button type="button" class="pri" id="rx-gate-go">Subscribe</button></div>
+      <div class="rxe-f"><button type="button" id="rx-gate-later">Not now</button><button type="button" class="pri" id="rx-gate-go">Make it live</button></div>
       <button type="button" class="rx-gate-out" id="rx-gate-out">Log out</button></div>`;
     document.body.appendChild(ov); requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add("on")));
     ov.querySelector("#rx-gate-out").onclick = () => { S.set(null); localStorage.removeItem("rnx_profile"); location.replace(R.pageUrl); };
-    // explore first: the page is theirs to try for a minute, with a reminder bar; then the screen comes back
-    ov.querySelector("#rx-gate-later").onclick = () => {
-      ov.classList.remove("on"); setTimeout(() => ov.remove(), 300);
-      gateBar(true);
-      gateSoon(60000);
-    };
-    ov.querySelector("#rx-gate-go").onclick = async e => { e.target.disabled = true; e.target.textContent = "Opening…"; if (!(await billingCall({ action: "checkout" }))) { e.target.disabled = false; e.target.textContent = "Subscribe"; } };
+    const close = () => { ov.classList.remove("on"); setTimeout(() => ov.remove(), 300); document.removeEventListener("keydown", onKey, true); gateBar(true); };
+    const onKey = e => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+    document.addEventListener("keydown", onKey, true);
+    // not now: they keep editing, with the small bar; the screen comes back when they share, or tomorrow
+    ov.querySelector("#rx-gate-later").onclick = close;
+    ov.querySelector("#rx-gate-go").onclick = async e => { e.target.disabled = true; e.target.textContent = "Opening…"; if (!(await billingCall({ action: "checkout" }))) { e.target.disabled = false; e.target.textContent = "Make it live"; } };
     ov.querySelector("#rx-gate-go").focus();
     return false;
   }
-  function gateSoon(ms) { clearTimeout(window.__rxGateT); window.__rxGateT = setTimeout(billingGate, ms); }
+  // after copying or sharing their link: if fans can't see the page yet, say so
+  const afterShare = () => pageLive().then(l => { if (!l) billingGate({ force: true, reason: "share" }); });
+  function pvCss() {
+    if (document.getElementById("rx-pv-css")) return;
+    const st = document.createElement("style"); st.id = "rx-pv-css"; st.textContent = `
+      .rx-pv{position:relative;border-radius:16px;overflow:hidden;background:#111317;border:1px solid #2a2d34;aspect-ratio:16/10;display:flex;flex-direction:column;justify-content:flex-end}
+      .rx-pv-ph{position:absolute;inset:0;background:#1a1c21 center/cover no-repeat}
+      .rx-pv-ph::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,9,11,0) 35%,rgba(8,9,11,.92) 100%)}
+      .rx-pv-t{position:relative;padding:0 14px 10px}
+      .rx-pv-t b{display:block;font:800 26px/1 'Barlow Condensed',sans-serif;letter-spacing:.01em;color:#f4f4f2}
+      .rx-pv-t b em{font-style:normal;color:#FF5A1F}
+      .rx-pv-t small{display:block;margin-top:4px;font:500 12px Barlow,sans-serif;color:#9a9ca3}
+      .rx-pv-n{position:relative;display:flex;align-items:center;gap:10px;margin:0 10px 10px;padding:8px 10px;border-radius:12px;background:rgba(20,21,26,.82);border:1px solid rgba(255,255,255,.08);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+      .rx-pv-n img{width:30px;height:30px;object-fit:contain;flex:none}
+      .rx-pv-n span{flex:1;min-width:0;display:grid}
+      .rx-pv-n small{font:600 10.5px Barlow,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#9a9ca3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .rx-pv-n b{font:700 15px Barlow,sans-serif;color:#f2f2ef;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .rx-pv-n i{font:700 14px 'Barlow Condensed',sans-serif;font-style:normal;color:#f2f2ef;white-space:nowrap}`;
+    document.head.appendChild(st);
+  }
   // the reminder bar while they explore before subscribing
   function gateBar(on) {
     document.getElementById("rx-gatebar")?.remove();
@@ -679,8 +730,8 @@
       @media (prefers-reduced-motion:reduce){#rx-gatebar{transition:opacity .15s}}
       .rx-gate-out{display:block;margin:0 auto calc(10px + env(safe-area-inset-bottom));padding:6px 12px;border:0;background:none;color:#7d808a;font:500 13px Barlow,system-ui,sans-serif;cursor:pointer}`; document.head.appendChild(st); }
     const bar = document.createElement("div"); bar.id = "rx-gatebar"; bar.setAttribute("role", "status");
-    bar.innerHTML = `<i></i><span>Your page isn’t live for fans yet</span><button type="button">Subscribe</button>`;
-    bar.querySelector("button").onclick = () => { clearTimeout(window.__rxGateT); billingCall({ action: "checkout" }); };
+    bar.innerHTML = `<i></i><span>Your page isn’t live yet</span><button type="button">Make it live</button>`;
+    bar.querySelector("button").onclick = () => billingGate({ force: true });
     document.body.appendChild(bar); requestAnimationFrame(() => requestAnimationFrame(() => bar.classList.add("on")));
   }
   // back from Stripe
@@ -1702,7 +1753,7 @@
       const a = b.dataset.a;
       if (a === "profile") editProfile();
       if (a === "billing") billingSheet();
-      if (a === "copy") { const s = b.querySelector("small"), t0 = s.textContent; try { await navigator.clipboard.writeText(url); s.textContent = "Copied"; s.style.color = "#7fe0a0"; setTimeout(() => { s.textContent = t0; s.style.color = ""; }, 1800); } catch (er) { prompt("Your page link:", url); } }
+      if (a === "copy") { const s = b.querySelector("small"), t0 = s.textContent; try { await navigator.clipboard.writeText(url); s.textContent = "Copied"; s.style.color = "#7fe0a0"; setTimeout(() => { s.textContent = t0; s.style.color = ""; }, 1800); } catch (er) { prompt("Your page link:", url); } afterShare(); }
       if (a === "open") window.open(url, "_blank", "noopener");
       if (a === "new") location.href = (window.RNX_BASE || "/") + "app.html?new=1";
       if (a === "pw") { if (!window.rnxSecurity) await new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = (window.RNX_BASE || "/") + "rnx-auth.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }); window.rnxSecurity({ getToken: token, onSession: s2 => S.set(s2), email: ME.email }); }
@@ -1944,6 +1995,7 @@
       try { await navigator.clipboard.writeText(R.pageUrl); } catch (e) { prompt("Your page link:", R.pageUrl); return; }
       b.classList.add("done"); b.innerHTML = `${CHECK}<span>Link copied</span>`; clearTimeout(b._t);
       b._t = setTimeout(() => { b.classList.remove("done"); b.innerHTML = `${COPY}<span>Copy my link</span>`; }, 2400);
+      afterShare();
     };
     // Save to camera roll: iPhone saves pictures through its share menu ("Save Image"); other phones and computers download it
     const fileOf = () => { const blob = S2.blobs[S2.kind]; if (!blob) return null; return new File([blob], `${p.slug}-${S2.kind === "week" ? "race-week" : S2.kind === "weekend" ? "this-weekend" : "race-day"}.jpg`, { type: "image/jpeg" }); };
@@ -2043,8 +2095,9 @@
       const b = $("#rx-copy");
       try { await navigator.clipboard.writeText(pub); } catch (e) { const t = document.createElement("textarea"); t.value = pub; t.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); } catch (e2) { prompt("Your page link:", pub); } t.remove(); }
       b.classList.add("done"); b.innerHTML = `${CHECK}<span>Copied</span>`; clearTimeout(b._t); b._t = setTimeout(() => { b.classList.remove("done"); b.innerHTML = `${COPY}<span>Copy link</span>`; }, 2200);
+      afterShare();
     };
-    if ($("#rx-shr")) $("#rx-shr").onclick = () => navigator.share({ title: `${p.display_name} · Race Hub`, url: pub }).catch(() => {});
+    if ($("#rx-shr")) $("#rx-shr").onclick = () => { navigator.share({ title: `${p.display_name} · Race Hub`, url: pub }).catch(() => {}); afterShare(); };
     $("#rx-add").onclick = addChampionship;
 
     // your own events
@@ -2175,24 +2228,24 @@
     window.__rxCloseMenu = closeMenu;
     mountTabs({ preview });
     let tourDue = false; try { tourDue = localStorage.getItem("rnx_tour") === p.id; } catch (e) {}
-    // right after the tutorial: 10 seconds on their new page first, then the subscribe screen
-    if (tourDue) setTimeout(() => tour(async () => { if (!R.entries.length) addChampionship(); if (await BILL_P) gateSoon(10000); }), 700);
-    else setTimeout(async () => { if ((await billingGate()) && !R.entries.length) addChampionship(); }, 500);
+    // right after sign-up: the tutorial, which ends on their page as fans see it, with "Make your page live".
+    // Later visits: no championship yet → add one first; otherwise the subscribe screen at most once a day, else the small bar
+    if (tourDue) setTimeout(async () => { const live = !R.entries.length || await pageLive(); tour(() => { if (!R.entries.length) { addChampionship(); pageLive().then(l => { if (!l) gateBar(true); }); } }, { preview, live }); }, 700);
+    else setTimeout(async () => { if (!R.entries.length) { addChampionship(); pageLive().then(l => { if (!l) gateBar(true); }); } else billingGate(); }, 500);
   }
 
   // ---------- first visit after creating the page: a short guided tour ----------
-  function tour(done) {
+  function tour(done, fin = {}) {
     try { localStorage.removeItem("rnx_tour"); } catch (e) {}
     const steps = [
       { el: ".rx-edit-b", t: "Your profile", d: "Your photo, name, logo and social links. Tap Edit profile any time to change them." },
       { el: "#rx-share", t: "Share your page", d: "Your page link. Copy it in one tap for your bio, or to share." },
       { el: "#rx-season", t: "Your season", d: "The championships you race in, with your car and race number. Races, schedules, broadcast and live timing are automated." },
-      { el: "#rx-events", t: "Custom events", d: "Add your fully personalized events: dates, schedules, links and more." },
       { el: "#rx-partners", t: "Your partners", d: "Add your partners' logos." },
-      { el: ".rx-mode", t: "See it as a fan", d: "Switch to Fan view to check your page exactly as fans see it, then come back to editing." },
       { el: "#rx-tab-share", t: "Share", d: "Ready-made Instagram Stories for every race weekend. One tap, then post." },
-      { el: "#rx-tab-acct", t: "Your account", d: "Subscription, language, security and log out." },
     ].filter(x => document.querySelector(x.el));
+    // the last step: their page exactly as fans will see it (Fan view switches back with "Edit" at the top)
+    if (fin.preview && R.entries.length) steps.push({ fan: true, t: "This is your page", d: fin.live ? "Exactly what fans see. Switch back with Edit at the top whenever you want." : "Exactly what fans will see. Make it live to share it with your fans, partners, family and friends." });
     if (!steps.length) return done && done();
     const ov = document.createElement("div"); ov.className = "rx-tour"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-labelledby", "rx-tour-t");
     ov.innerHTML = `<div class="rx-tour-hole"></div><div class="rx-tour-card"></div>`;
@@ -2200,6 +2253,7 @@
     const hole = ov.firstChild, card = ov.lastChild, prevFocus = document.activeElement;
     let i = 0;
     const place = () => {
+      if (steps[i].fan) return;
       const el = document.querySelector(steps[i].el); if (!el) return;
       const r = el.getBoundingClientRect(), pad = 6, vh = window.innerHeight;
       Object.assign(hole.style, { top: r.top - pad + "px", left: r.left - pad + "px", width: r.width + pad * 2 + "px", height: r.height + pad * 2 + "px", borderRadius: (parseFloat(getComputedStyle(el).borderRadius) || 12) + pad + "px" });
@@ -2207,12 +2261,27 @@
       card.style.top = (below >= ch + 8 ? r.bottom + pad + 14 : Math.max(12, r.top - pad - 14 - ch)) + "px";
     };
     const show = () => {
-      const st = steps[i], el = document.querySelector(st.el), last = i === steps.length - 1;
-      card.innerHTML = `<div class="rx-tour-top"><span class="rx-tour-n">${i + 1} of ${steps.length}</span><span class="rx-tour-dots" aria-hidden="true">${steps.map((_, k) => `<i class="${k < i ? "done" : k === i ? "on" : ""}"></i>`).join("")}</span></div>
+      const st = steps[i], last = i === steps.length - 1;
+      const dots = `<div class="rx-tour-top"><span class="rx-tour-n">${i + 1} of ${steps.length}</span><span class="rx-tour-dots" aria-hidden="true">${steps.map((_, k) => `<i class="${k < i ? "done" : k === i ? "on" : ""}"></i>`).join("")}</span></div>`;
+      if (st.fan) {
+        // their real page, scrollable, with the card at the bottom
+        fin.preview(true); ov.classList.add("fan"); hole.style.display = "none";
+        card.innerHTML = `${dots}<h2 id="rx-tour-t">${st.t}</h2><p>${st.d}</p>
+          <div class="rx-tour-btns">${fin.live ? `<button type="button" class="rx-tour-next">Start editing</button>` : `<button type="button" class="rx-tour-skip">Not now</button><button type="button" class="rx-tour-next">Make my page live</button>`}</div>`;
+        card.style.animation = "none"; void card.offsetWidth; card.style.animation = "";
+        card.querySelector(".rx-tour-skip")?.addEventListener("click", () => { gateSeen(); end(); gateBar(true); });
+        card.querySelector(".rx-tour-next").onclick = () => { end(); if (!fin.live) billingGate({ force: true }); };
+        card.querySelector(".rx-tour-next").focus({ preventScroll: true, focusVisible: false });
+        return;
+      }
+      const el = document.querySelector(st.el);
+      const hasFan = steps[steps.length - 1].fan;
+      card.innerHTML = `${dots}
         <h2 id="rx-tour-t">${st.t}</h2><p>${st.d}</p>
-        <div class="rx-tour-btns">${last ? "" : `<button type="button" class="rx-tour-skip">Skip tour</button>`}<button type="button" class="rx-tour-next">${last ? "Start editing" : "Next"}</button></div>`;
+        <div class="rx-tour-btns">${last ? "" : `<button type="button" class="rx-tour-skip">Skip tour</button>`}<button type="button" class="rx-tour-next">${last ? "Start editing" : steps[i + 1].fan ? "See my page" : "Next"}</button></div>`;
       card.style.animation = "none"; void card.offsetWidth; card.style.animation = "";
-      card.querySelector(".rx-tour-skip")?.addEventListener("click", end);
+      // skipping still ends on their page, so they see what fans will see
+      card.querySelector(".rx-tour-skip")?.addEventListener("click", () => { if (hasFan) { i = steps.length - 1; show(); } else end(); });
       card.querySelector(".rx-tour-next").onclick = () => { if (last) end(); else { i++; show(); } };
       const r = el.getBoundingClientRect();
       if (r.top < 70 || r.bottom > window.innerHeight - 260) el.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
@@ -2225,7 +2294,7 @@
     };
     function end() {
       window.removeEventListener("resize", place); window.removeEventListener("scroll", place); document.removeEventListener("keydown", onKey, true);
-      ov.remove(); window.scrollTo({ top: 0, behavior: "smooth" }); prevFocus?.focus?.({ preventScroll: true }); done && done();
+      ov.remove(); if (ov.classList.contains("fan")) fin.preview(false); window.scrollTo({ top: 0, behavior: "smooth" }); prevFocus?.focus?.({ preventScroll: true }); done && done();
     }
     window.addEventListener("resize", place); window.addEventListener("scroll", place, { passive: true }); document.addEventListener("keydown", onKey, true);
     show();

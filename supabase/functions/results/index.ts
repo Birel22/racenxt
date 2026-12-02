@@ -205,6 +205,32 @@ async function f2Sessions(site: string, events: any[], years: number[], fia?: st
   return out;
 }
 
+// ---------- any other championship: its results page, read by AI (the agent function) ----------
+async function webSessions(series: any, events: any[]) {
+  const [sec] = await db(`agent_secrets?key=eq.cron&select=value`);
+  const out: any[] = [];
+  for (const ev of events) {
+    const ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(qualifying,race)&select=id,type,label,local_start&order=local_start`);
+    const have: any[] = await db(`results?event_id=eq.${ev.id}&official=eq.true&select=session_key`);
+    for (const o of ours) {
+      const key = `web-${o.id}`;
+      if (have.some(h => h.session_key === key)) continue;   // final result already in: no more AI reading
+      out.push({ event_id: ev.id, folder: key, label: o.label, type: o.type, date: o.local_start.slice(0, 10), when: o.local_start.slice(0, 16), load: async () => {
+        const r = await fetch(`${SB}/functions/v1/agent`, { method: "POST", headers: { "x-cron-secret": sec.value, "Content-Type": "application/json" }, body: JSON.stringify({ action: "read_results", series_id: series.id, event_name: ev.name, date: o.local_start.slice(0, 10), label: o.label, type: o.type }) });
+        const j = await r.json().catch(() => null);
+        if (!j?.found || !j.rows?.length) return null;
+        const seen = new Map<string, number>();
+        return { url: j.url, official: !!j.final, rows: j.rows.map((x: any) => {
+          const st = ["classified", "dnf", "dns", "dsq", "nc"].includes(x.status) ? x.status : "classified", cls = x.cls || "";
+          let pic: number | null = null; if (st === "classified" && x.pos) { const k = norm(cls); pic = (seen.get(k) || 0) + 1; seen.set(k, pic); }
+          return { pos: x.pos ?? null, pic, num: carNo(x.num), cls, status: st, drivers: norm(x.drivers) };
+        }) };
+      } });
+    }
+  }
+  return out;
+}
+
 // ---------- matching ----------
 async function athletes(seriesId: string, years: number[], names?: string[]) {
   if (names?.length) return names.map((n, i) => ({ id: "t" + i, year: years[0], car_number: "", category: "", profile_id: "test-" + i, profiles: { display_name: n, last_name: n.split(/\s+/).slice(-1)[0] } }));   // dry runs only
@@ -223,6 +249,7 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
     sessions = akSessions(files, src.folder).map(s => ({ ...s, load: async () => { const p = akPick(s); if (!p) return null; const r = await fetch(p.url); if (!r.ok) return null; return { rows: readClassification(await r.text()), official: p.official, url: p.url }; } }));
   } else if (src.provider === "f1web") sessions = await f1Sessions(events, years);
   else if (src.provider === "f2web" && src.site) sessions = await f2Sessions(src.site, events, years, src.fia);
+  else if (src.provider === "web" && src.url) sessions = await webSessions(series, events);
   else return { skipped: "no results source" };
   const ath = await athletes(series.id, opt.entryYear ? [opt.entryYear] : years, opt.names);
   const out = { sessions: 0, published: 0, unchanged: 0, missing: [] as string[], found: [] as any[] };
@@ -280,15 +307,17 @@ async function run(seriesId: string, filter: string, kind = "results") {
 
 // When to look again for a session's result (counted from the session's end):
 // from 5 min, every 15 min for the first hour; then once an hour until 24 h; then once a day until 3 days. Then never.
-function dueNow(endUtc: number, last: number | null, now = Date.now()) {
+function dueNow(endUtc: number, last: number | null, now = Date.now(), ai = false) {
   const age = now - endUtc, since = last ? now - last : Infinity;
   if (age < 5 * 60000 || age > 72 * 36e5) return false;
+  // results read by AI cost a little each time: 30 min, 2 h, 6 h, then once a day
+  if (ai) { const steps = [30 * 60000, 2 * 36e5, 6 * 36e5, 24 * 36e5, 48 * 36e5, 72 * 36e5]; const due = steps.filter(t => age >= t).pop(); return due !== undefined && (!last || last - endUtc < due); }
   if (age <= 65 * 60000) return since >= 14 * 60000;
   if (age <= 24 * 36e5) return since >= 59 * 60000;
   return since >= 23.5 * 36e5;
 }
 async function due() {
-  const list: any[] = await db(`series?results_source=not.is.null&select=id,name`);
+  const list: any[] = await db(`series?results_source=not.is.null&select=id,name,results_source`);
   if (!list.length) return { checked: [] };
   const from = new Date(Date.now() - 72 * 36e5).toISOString(), to = new Date(Date.now() - 5 * 60000).toISOString();
   const evs: any[] = await db(`events?series_id=in.(${list.map(s => s.id).join(",")})&owner_profile_id=is.null&start_date=lte.${today()}&end_date=gte.${addDays(today(), -4)}&select=id,series_id,end_date`);
@@ -297,7 +326,8 @@ async function due() {
   const seen: any[] = await db(`results_checks?event_id=in.(${evs.map(e => e.id).join(",")})&select=key,checked_at`);
   const last = new Map(seen.map(x => [x.key, Date.parse(x.checked_at)]));
   const todo = new Map<string, Set<string>>();   // championship → races to read now
-  for (const s of ses) if (dueNow(Date.parse(s.end_utc), last.get(s.id) ?? null)) { const ev = evs.find(e => e.id === s.event_id); (todo.get(ev.series_id) || todo.set(ev.series_id, new Set()).get(ev.series_id)!).add(ev.id); }
+  const isAi = (sid: string) => list.find(x => x.id === sid)?.results_source?.provider === "web";
+  for (const s of ses) { const ev0 = evs.find(e => e.id === s.event_id); if (!dueNow(Date.parse(s.end_utc), last.get(s.id) ?? null, Date.now(), isAi(ev0.series_id))) continue; const ev = ev0; (todo.get(ev.series_id) || todo.set(ev.series_id, new Set()).get(ev.series_id)!).add(ev.id); }
   // a race without a schedule in the app: once a day for 3 days after its last day
   for (const ev of evs) if (!ses.some(s => s.event_id === ev.id) && dueNow(Date.parse(ev.end_date + "T22:00:00Z"), last.get(ev.id) ?? null)) (todo.get(ev.series_id) || todo.set(ev.series_id, new Set()).get(ev.series_id)!).add(ev.id);
   const done: any[] = [];

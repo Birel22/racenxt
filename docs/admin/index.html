@@ -7,9 +7,9 @@
 <title>whatsthelink Admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
-<script src="../config.js?v=20261202-152328"></script>
-<script src="../rnx-auth.js?v=20261202-152328"></script>
-<script src="../rnx-ui.js?v=20261202-152328"></script>
+<script src="../config.js?v=20261202-152941"></script>
+<script src="../rnx-auth.js?v=20261202-152941"></script>
+<script src="../rnx-ui.js?v=20261202-152941"></script>
 <style>
   :root{--bg:#0b0c0f;--side:#101115;--panel:#15161b;--panel2:#1b1c22;--line:#26282e;--line2:#33363d;--text:#f4f4f2;--dim:#a9abb2;--mute:#7d808a;--acc:#FF5A1F;--good:#5fcf6e;--warn:#f2b20f;--bad:#e8352f;--side-w:232px}
   *{box-sizing:border-box}
@@ -316,7 +316,7 @@
 .lk-pick{display:flex;gap:10px;align-items:flex-start;margin:6px 0;cursor:pointer}.lk-pick input{margin-top:3px}.lk-pick>span{min-width:0;overflow-wrap:anywhere}
 .c-tbl .c-n{text-align:center;white-space:nowrap;width:1%;padding-left:14px;padding-right:14px}.c-nm{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}.c-sp{display:inline-flex;opacity:.7}.c-sp .sp{width:auto;height:20px}
 </style>
-<link rel="stylesheet" href="../brand.css?v=20261202-152328">
+<link rel="stylesheet" href="../brand.css?v=20261202-152941">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -1275,7 +1275,7 @@ async function editSeries(s, src){
 }
 
 // ---------- review cards: one clear, compact layout for every kind ----------
-const KIND_TONE = { logo:"id", new_event:"cal", event_change:"cal", event_cancelled:"bad", timetable:"tt", watch_link:"tv", new_season:"cal", series_links:"tv", classes:"id", cars:"id", class_format:"id", series_status:"bad" };
+const KIND_TONE = { logo:"id", new_event:"cal", event_change:"cal", event_cancelled:"bad", timetable:"tt", watch_link:"tv", new_season:"cal", series_links:"tv", results_source:"tt", classes:"id", cars:"id", class_format:"id", series_status:"bad" };
 const rvLogo = s => s?.logo_url ? `<img src="${esc(s.logo_url)}" alt="">` : `<span>${esc((s?.short_name || s?.name || "?").slice(0, 5))}</span>`;
 const dLong = d => d ? new Date(String(d).slice(0, 10) + "T12:00:00Z").toLocaleDateString("en-GB", { weekday:"short", day:"numeric", month:"short", year:"numeric", timeZone:"UTC" }) : "";
 function rvHead(p, kind, title, sub){
@@ -1404,7 +1404,7 @@ async function review(slug){
   const reqs = only ? [] : await api("championship_requests?status=eq.pending&select=*,profiles(display_name,slug)&order=created_at").catch(() => []);
   const treps = only ? [] : await api("time_reports?status=eq.open&select=*,profiles(display_name,slug),events(name,start_date,series_id)&order=created_at").catch(() => []);
   const ser = Object.fromEntries(D.series.map(s => [s.id, s]));
-  const KIND = { logo:"Logo", new_event:"New race", event_change:"Race change", event_cancelled:"Race cancelled", timetable:"Timetable", watch_link:"Race links", new_season:"New season", series_links:"Where to watch (championship)", classes:"Classes", cars:"Cars", class_format:"Class format", series_status:"Championship status" };
+  const KIND = { logo:"Logo", new_event:"New race", event_change:"Race change", event_cancelled:"Race cancelled", timetable:"Timetable", watch_link:"Race links", new_season:"New season", series_links:"Where to watch (championship)", results_source:"Where results are published", classes:"Classes", cars:"Cars", class_format:"Class format", series_status:"Championship status" };
   // the same where-to-watch link for several races of a championship: one card, approved or rejected together
   const groups = {};
   for (const p of ps) if (p.kind === "watch_link" && p.payload?.watch_url) (groups[p.series_id + " " + p.payload.watch_url] = groups[p.series_id + " " + p.payload.watch_url] || []).push(p);
@@ -1426,6 +1426,7 @@ async function review(slug){
         : p.kind === "cars" ? carsView(p) + `<div class="now" hidden></div>`
         : p.kind === "class_format" ? classFormatView(p) + `<div class="now" hidden></div>`
         : p.kind === "series_status" ? seriesStatusView(p)
+        : p.kind === "results_source" ? `<div class="rv-col prop"><div class="rv-ch">Where the agent will read the results</div><div class="pv"><div style="margin:2px 0"><span class="muted">Results page:</span> ${linkHtml(pl.url)}</div>${pl.example_url ? `<div style="margin:2px 0"><span class="muted">Example it opened:</span> ${linkHtml(pl.example_url)}</div>` : ""}<div style="margin:6px 0 0"><span class="muted">How:</span> ${esc(pl.how || pl.provider)}</div></div></div>`
         : p.kind === "series_links" ? rvDiff("Loading…", linkPick(pl, SERIES_LK))
         : p.kind === "watch_link" ? rvDiff("Loading…", linkPick(pl, RACE_LK))
         : p.kind === "timetable" ? `<div class="tz-note">${tzLine(p.events?.venues?.timezone, p.events?.start_date)}</div>${rvDiff("Loading…", ttTable(pl.sessions || []))}<div class="rv-legend"><i></i>New or changed</div>`

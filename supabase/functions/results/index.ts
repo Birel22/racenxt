@@ -119,24 +119,6 @@ async function f1Sessions(events: any[], years: number[]) {
         const sprint = /sprint/i.test(o.label), page = o.type === "race" ? (sprint ? "sprint-results" : "race-result") : (sprint ? "sprint-qualifying" : "qualifying");
         const url = `${F1}${race.base}/${page}`;
         out.push({ event_id: ev.id, folder: `f1-${race.id}-${page}`, label: o.label, type: o.type, date: o.local_start.slice(0, 10), when: o.local_start.slice(0, 16), load: async () => {
-          // first the FIA's own results page for this session (every session, any time, with car numbers)
-        if (fia) {
-          const kind = o.type === "qualifying" ? "qualifying-classification" : /sprint/i.test(o.label) ? "sprint-race-classification" : "feature-race-classification";
-          const fu = `https://www.fia.com/events/${fia}/season-${y}/${rd.path.split("/").pop()}/${kind}`;
-          try {
-            const fp = await fetch(fu, { headers: { "user-agent": "Mozilla/5.0" } });
-            if (fp.ok) {
-              const { head, rows } = htmlTable(await fp.text());
-              const iPos = head.findIndex(h => /^POS/.test(h)), iNo = head.findIndex(h => /^NR|^NO/.test(h)), iDrv = head.findIndex(h => /DRIVER/.test(h)), iTime = head.findIndex(h => /^TIME$/.test(h));
-              if (iDrv >= 0 && rows.length) return { url: fu, official: true, rows: rows.map(c => {
-                const pos = parseInt(c[iPos], 10), t = (iTime >= 0 ? c[iTime] : "") + " " + (c[iPos] || "");
-                const status = /\bDQ|DSQ/i.test(t) ? "dsq" : /\bDNS/i.test(t) ? "dns" : /\bDNF/i.test(t) ? "dnf" : isNaN(pos) ? "nc" : "classified";
-                return { pos: isNaN(pos) ? null : pos, pic: isNaN(pos) ? null : pos, num: iNo >= 0 ? carNo(c[iNo]) : "", cls: "", status, drivers: norm(c[iDrv]) };
-              }) };
-            }
-          } catch (_) { /* the F2 page below */ }
-        }
-        // otherwise the Results box of the round page, when it shows this session
         const p = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" } }); if (!p.ok) return null;
           const { head, rows } = htmlTable(await p.text());
           const iPos = head.findIndex(h => /^POS/.test(h)), iNo = head.findIndex(h => /^NO/.test(h)), iDrv = head.findIndex(h => /DRIVER/.test(h)), iTime = head.findIndex(h => /TIME|RETIRED/.test(h));

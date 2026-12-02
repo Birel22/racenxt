@@ -9,7 +9,7 @@ SEO work tied to the address until then.
 - docs/index.html: canonical, og:url, og:image, twitter:image, the app structured data (url)
 - docs/sitemap.xml: every URL
 - docs/robots.txt: the Sitemap line
-- docs/404.html and docs/fan.html: the "by whatsthelink" link in the page header
+- docs/fan.js: the "by whatsthelink" link in the page header
 - docs/rnx-data.js: comments and the "Open an athlete's page" example
 - docs/admin/index.html: the help text "louisdeletraz.app/…" for the page address
 - tools/previews.py: the SITE default (or set RNX_SITE in the workflow)

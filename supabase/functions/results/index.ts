@@ -5,7 +5,7 @@
 // POST { action: "due" }                      + x-cron-secret -> called by the agent's tick: races of the last 3 days
 // POST { action: "series", series_id, year }  + x-cron-secret -> a whole season (first fill, or a manual check)
 // POST { action: "event", event_id }          + x-cron-secret or admin -> one race weekend
-// A result where car number, class and the athlete's name all match goes live. Anything unclear goes to the Review queue.
+// The athlete's name in the official file decides (car number and class only help choose). Results go live without review.
 const SB = Deno.env.get("SUPABASE_URL")!, SRK = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const H = { apikey: SRK, Authorization: `Bearer ${SRK}`, "Content-Type": "application/json" };
 const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json", "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type, x-cron-secret, apikey" } });
@@ -105,7 +105,7 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
   const files = await akFiles(src.client, years);
   const sessions = akSessions(files, src.folder);
   const ath = await athletes(series.id, opt.entryYear ? [opt.entryYear] : years);
-  const out = { sessions: 0, published: 0, review: 0, unchanged: 0, missing: [] as string[], found: [] as any[] };
+  const out = { sessions: 0, published: 0, unchanged: 0, missing: [] as string[], found: [] as any[] };
   if (!ath.length) return { ...out, note: "no subscribed athlete in this championship" };
   const nowIso = new Date().toISOString().slice(0, 16);
   for (const ev of events) {
@@ -125,27 +125,17 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
         const ln = lastName(a.profiles), num = carNo(a.car_number);
         const byNum = num ? rows.find(r => r.num === num) : null;
         const byName = ln ? rows.filter(r => (" " + r.drivers + " ").includes(" " + ln + " ")) : [];
-        let row: any = null, sure = false;
-        if (byNum && ln && byNum.drivers.includes(ln) && sameCls(a.category, byNum.cls)) { row = byNum; sure = true; }
-        else if (byNum && ln && byNum.drivers.includes(ln)) row = byNum;                  // class differs: check it
-        else if (byName.length === 1) row = byName[0];                                      // other car number (car change?)
-        else if (byNum && !byNum.drivers) { row = byNum; }                                  // no driver names in this file
+        // the athlete's name decides (car number and class only help when the name is in several cars);
+        // a file without driver names: the car number
+        const row = byName.find(r => r.num === num) || (byName.length === 1 ? byName[0] : null) || byName.find(r => sameCls(a.category, r.cls)) || (byNum && !byNum.drivers ? byNum : null);
         if (!row) continue;
         const rec = { event_id: ev.id, profile_id: a.profile_id, session_id: sessionId, session_key: s.folder, session_type: s.type, session_label: s.label, local_start: s.when, car_number: row.num, class_name: row.cls || null, pos_class: row.pic, pos_overall: row.pos, status: row.status, official: pick.official, source_url: pick.url };
-        if (opt.dry) { out.found.push({ athlete: a.profiles.display_name, race: ev.name, session: s.label, sure, car: row.num, cls: row.cls, pos_class: row.pic, pos_overall: row.pos, status: row.status, official: pick.official, file: pick.url.split('/').slice(-2).join('/') }); continue; }
+        if (opt.dry) { out.found.push({ athlete: a.profiles.display_name, race: ev.name, session: s.label, car: row.num, cls: row.cls, pos_class: row.pic, pos_overall: row.pos, status: row.status, official: pick.official, file: pick.url.split('/').slice(-2).join('/') }); continue; }
         const old = existing.find(x => x.profile_id === a.profile_id && x.session_key === s.folder);
-        if (old && old.official && !pick.official) { out.unchanged++; continue; }   // never replace a final result with an earlier one
-        if (sure || old) {
-          if (old && old.official === rec.official && old.pos_class === rec.pos_class && old.pos_overall === rec.pos_overall && old.status === rec.status) { out.unchanged++; continue; }
-          await db("results?on_conflict=event_id,profile_id,session_key", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ ...rec, checked_at: new Date().toISOString() }) });
-          out.published++;
-        } else {
-          const seen: any[] = await db(`proposals?event_id=eq.${ev.id}&kind=eq.result&status=in.(pending,rejected)&payload->>profile_id=eq.${a.profile_id}&payload->>session_key=eq.${encodeURIComponent(s.folder)}&select=id`);
-          if (seen.length) continue;
-          const why = byNum && byNum.drivers.includes(ln) ? `Class in the results (${row.cls}) differs from the profile (${a.category || "none"})` : row.num !== num ? `Found under car #${row.num}, the profile says #${a.car_number || "none"}` : "Driver names not in the results file";
-          await ins("proposals", { run_id: runId || null, series_id: series.id, event_id: ev.id, kind: "result", payload: rec, evidence: { url: pick.url, excerpt: `${a.profiles.display_name} · ${s.label}: ${why}` } });
-          out.review++;
-        }
+        if (old && old.official && !pick.official) { out.unchanged++; continue; }   // a provisional result never replaces the official one
+        if (old && old.official === rec.official && old.pos_class === rec.pos_class && old.pos_overall === rec.pos_overall && old.status === rec.status) { out.unchanged++; continue; }
+        await db("results?on_conflict=event_id,profile_id,session_key", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ ...rec, checked_at: new Date().toISOString() }) });
+        out.published++;
       }
     }
   }
@@ -160,7 +150,7 @@ async function run(seriesId: string, filter: string, kind = "results") {
   const [cr] = await ins("check_runs", { series_id: seriesId, kind, result: "running", pages: [] }).catch(() => [null]);
   try {
     const r: any = await processSeries(series, events, cr?.id);
-    if (cr) await db(`check_runs?id=eq.${cr.id}`, { method: "PATCH", body: JSON.stringify({ result: r.published || r.review ? "proposal" : "no_change", summary: r.skipped || r.note || `Results: ${r.published} published, ${r.review} to review, ${r.unchanged} unchanged (${r.sessions} sessions read).`, finished_at: new Date().toISOString(), trace: r }) });
+    if (cr) await db(`check_runs?id=eq.${cr.id}`, { method: "PATCH", body: JSON.stringify({ result: r.published ? "proposal" : "no_change", summary: r.skipped || r.note || `Results: ${r.published} new or updated, ${r.unchanged} unchanged (${r.sessions} sessions read).`, finished_at: new Date().toISOString(), trace: r }) });
     return { series: series.name, ...r };
   } catch (e) {
     if (cr) await db(`check_runs?id=eq.${cr.id}`, { method: "PATCH", body: JSON.stringify({ result: "error", error: String((e as Error).message || e).slice(0, 300), finished_at: new Date().toISOString() }) }).catch(() => {});
@@ -168,16 +158,34 @@ async function run(seriesId: string, filter: string, kind = "results") {
   }
 }
 
-// races of the last 3 days, at most once an hour each championship
+// When to look again for a session's result (counted from the session's end):
+// from 5 min, every 15 min for the first hour; then once an hour until 24 h; then once a day until 3 days. Then never.
+function dueNow(endUtc: number, last: number | null, now = Date.now()) {
+  const age = now - endUtc, since = last ? now - last : Infinity;
+  if (age < 5 * 60000 || age > 72 * 36e5) return false;
+  if (age <= 65 * 60000) return since >= 14 * 60000;
+  if (age <= 24 * 36e5) return since >= 59 * 60000;
+  return since >= 23.5 * 36e5;
+}
 async function due() {
   const list: any[] = await db(`series?results_source=not.is.null&select=id,name`);
+  if (!list.length) return { checked: [] };
+  const from = new Date(Date.now() - 72 * 36e5).toISOString(), to = new Date(Date.now() - 5 * 60000).toISOString();
+  const evs: any[] = await db(`events?series_id=in.(${list.map(s => s.id).join(",")})&owner_profile_id=is.null&start_date=lte.${today()}&end_date=gte.${addDays(today(), -4)}&select=id,series_id,end_date`);
+  if (!evs.length) return { checked: [] };
+  const ses: any[] = await db(`session_times?event_id=in.(${evs.map(e => e.id).join(",")})&type=in.(qualifying,race)&end_utc=gte.${from}&end_utc=lte.${to}&select=id,event_id,end_utc`);
+  const seen: any[] = await db(`results_checks?event_id=in.(${evs.map(e => e.id).join(",")})&select=key,checked_at`);
+  const last = new Map(seen.map(x => [x.key, Date.parse(x.checked_at)]));
+  const todo = new Map<string, Set<string>>();   // championship → races to read now
+  for (const s of ses) if (dueNow(Date.parse(s.end_utc), last.get(s.id) ?? null)) { const ev = evs.find(e => e.id === s.event_id); (todo.get(ev.series_id) || todo.set(ev.series_id, new Set()).get(ev.series_id)!).add(ev.id); }
+  // a race without a schedule in the app: once a day for 3 days after its last day
+  for (const ev of evs) if (!ses.some(s => s.event_id === ev.id) && dueNow(Date.parse(ev.end_date + "T22:00:00Z"), last.get(ev.id) ?? null)) (todo.get(ev.series_id) || todo.set(ev.series_id, new Set()).get(ev.series_id)!).add(ev.id);
   const done: any[] = [];
-  for (const s of list) {
-    const evs: any[] = await db(`events?series_id=eq.${s.id}&owner_profile_id=is.null&start_date=lte.${today()}&end_date=gte.${addDays(today(), -3)}&select=id&limit=1`);
-    if (!evs.length) continue;
-    const [last] = await db(`check_runs?series_id=eq.${s.id}&kind=eq.results&ran_at=gte.${new Date(Date.now() - 55 * 60000).toISOString()}&select=id&limit=1`);
-    if (last) continue;
-    done.push(await run(s.id, `start_date=lte.${today()}&end_date=gte.${addDays(today(), -3)}`));
+  for (const [sid, ids] of todo) {
+    done.push(await run(sid, `id=in.(${[...ids].join(",")})`));
+    const now = new Date().toISOString();
+    const keys = [...ses.filter(s => ids.has(s.event_id)).map(s => ({ key: s.id, event_id: s.event_id })), ...[...ids].filter(id => !ses.some(s => s.event_id === id)).map(id => ({ key: id, event_id: id }))];
+    if (keys.length) await db("results_checks?on_conflict=key", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(keys.map(k => ({ ...k, checked_at: now }))) });
   }
   return { checked: done };
 }

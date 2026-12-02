@@ -101,7 +101,7 @@ function render(){
 }
 // results: "P3 GTP · P7 overall"; DNF etc. when not classified
 const resPos = r => r.status && r.status !== "classified" ? T("st_" + r.status) : r.pic ? `P${r.pic}` : r.pos ? `P${r.pos}` : "";
-const resLine = r => { const p = resPos(r); if (!p) return ""; const cls = r.cls && r.status === "classified" && r.pic ? ` ${esc(r.cls)}` : ""; const ov = r.status === "classified" && r.pos && r.pic && r.pos !== r.pic ? ` <i>· P${r.pos} ${T("overall")}</i>` : ""; return `<b>${p}</b>${cls}${ov}`; };
+const resLine = r => { const p = resPos(r); if (!p) return ""; const cls = r.cls && r.status === "classified" && r.pic ? ` ${esc(r.cls)}` : ""; return `<b>${p}</b>${cls}`; };   // class result only
 function resChip(ev){
   const races = (ev.results || []).filter(r => r.type === "race" && resPos(r)); if (!races.length) return "";
   const many = races.length > 1;
@@ -158,7 +158,6 @@ function fillTT(i){
   let hd = `<div class="tt-head ${ev.series}"><h3 id="tt-title">${esc(L(ev.name))}<button class="share-btn tt-share" data-i="${i}" aria-label="${T("share")} – ${esc(L(ev.name))}" title="${T("share")}">${SHAREICON}</button></h3><small>${LABEL[ev.series]} · ${dateLabel(ev).big} ${dateLabel(ev).small} · ${ev.flag} ${esc(L(ev.country))}</small></div>`;
   let html = "", ft = "";
   const res = (ev.results || []).filter(r => resPos(r));
-  if (res.length) html += `<div class="tt-res"><b>${T("results")}</b>${res.map(r => `<div class="tt-res-row"><span>${esc(r.label || (r.type === "race" ? T("raceWord") : "Qualifying"))}</span><span>${resLine(r)}${r.official ? "" : ` <em>${T("provisional")}</em>`}</span></div>`).join("")}</div>`;
   if (t){
     const viewerTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const zone = ttMode === "track" ? t.tz : viewerTz;
@@ -172,7 +171,7 @@ function fillTT(i){
       let g = days[days.length-1]; if (!g || g.label !== dl) { g = {label:dl, rows:[]}; days.push(g); }
       const nowT = NOW(), isLive = sesStart(s) <= nowT && nowT < sesEnd(s), isDone = nowT >= sesEnd(s);
       const rr = res.find(r => r.session ? r.session === s.id : r.type === s.type && r.start && Math.abs(Date.parse(r.start + "Z") - Date.parse(s.date + "T" + s.time + ":00Z")) <= 3 * 36e5);
-      g.rows.push(`<label class="tt-row pick${isDone ? " done" : ""}${isLive ? " is-live" : ""}${rr ? " has-res" : ""}"><span>${tm}</span><span>${isLive ? '<span class="live-badge sm"><i></i>LIVE</span>' : ""}${esc(L(s.label))}${rr ? ` <span class="tt-pos">${resPos(rr)}</span>` : ""}</span><input type="checkbox" class="tt-pick" data-k="${k}" aria-label="${esc(L(s.label))}"><i class="box" aria-hidden="true"></i><button type="button" class="cal-ico" data-k="${k}" aria-label="${T("addOne")} – ${esc(L(s.label))}" title="${T("addOne")}">${CALICON}</button></label>`);
+      g.rows.push(`<label class="tt-row pick${isDone ? " done" : ""}${isLive ? " is-live" : ""}${rr ? " has-res" : ""}"><span>${tm}</span><span>${isLive ? '<span class="live-badge sm"><i></i>LIVE</span>' : ""}${esc(L(s.label))}</span><input type="checkbox" class="tt-pick" data-k="${k}" aria-label="${esc(L(s.label))}"><i class="box" aria-hidden="true"></i>${rr ? `<span class="tt-pos" title="${T("results")}">${resPos(rr)}</span>` : `<button type="button" class="cal-ico" data-k="${k}" aria-label="${T("addOne")} – ${esc(L(s.label))}" title="${T("addOne")}">${CALICON}</button>`}</label>`);
     });
     html += days.map(g => `<div class="tt-day"><b>${esc(g.label)}</b>${g.rows.join("")}</div>`).join("");
     ft = `<div class="pick-area"><div class="pick-bar"><button type="button" class="pick-cancel">${T("cancel")}</button><button type="button" class="pick-toggle">${T("selectAll")}</button></div><button type="button" class="cal-all" disabled>${CALICON}<span class="cal-all-txt">${T("pickNone")}</span></button></div>`;

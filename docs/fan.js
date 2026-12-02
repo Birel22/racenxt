@@ -420,13 +420,15 @@ document.addEventListener("click", e => { const b = e.target.closest(".wbtn"); i
 const watchBtn = ev => `<button class="share-btn cd-share" data-i="${EVENTS.indexOf(ev)}" aria-label="${T("share")} – ${esc(L(ev.name))}" title="${T("share")}">${SHAREICON}</button><div class="cd-btns"><button class="watch ghost cd-tt" data-i="${EVENTS.indexOf(ev)}">${TTICON}${T("schedule")}</button>${CARS[CAR_OF[ev.carKey || ev.series]] ? `<button class="watch ghost cd-car" data-series="${ev.carKey || ev.series}" aria-label="${T("carSpecs")} – ${esc(CARS[CAR_OF[ev.carKey || ev.series]].name)}">${carIc(ev.carKey || ev.series)}${T("carShort")}</button>` : ""}${watchLinks(ev)}</div>`;
 
 // Countdown
-// ===== Horloge (avec mode démo : ?demo=pre | next | live | between | race) =====
+// ===== Horloge (avec mode démo : ?demo=pre | next | live | between | race | done) =====
 const DEMO = (() => { try { return new URLSearchParams(location.search).get("demo"); } catch(e){ return null; } })();
 const DEMO_BASE = (() => {
   const J = id => TIMETABLES[id] && TIMETABLES[id].sessions;
-  const ses = J("jerez"); if (!DEMO || !ses) return null;
+  if (!DEMO) return null;
+  const ses = J("jerez") || (EVENTS.map(e => TIMETABLES[e.id]).find(t => t && new Date(t.sessions[t.sessions.length - 1].utc).getTime() > Date.now()) || {}).sessions;   // the next race weekend with a schedule
+  if (!ses) return null;
   const at = (i, plusMin) => new Date(new Date(ses[i].utc).getTime() + plusMin*60000);
-  return {pre: at(0, -2*24*60 - 5*60), next: at(0, -95), live: at(0, 20), between: at(0, 100), race: at(6, 75)}[DEMO] || null;
+  return {pre: at(0, -2*24*60 - 5*60), next: at(0, -95), live: at(0, 20), between: at(0, 100), race: at(6, 75), done: at(ses.length - 1, 6*60)}[DEMO] || null;
 })();
 const LOAD_T = Date.now();
 const NOW = () => DEMO_BASE ? new Date(DEMO_BASE.getTime() + (Date.now() - LOAD_T)) : new Date();

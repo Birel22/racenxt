@@ -134,6 +134,40 @@ async function f1Sessions(events: any[], years: number[]) {
   return out;
 }
 
+// ---------- F2 / F3: the round page on the official site ----------
+// The page's Results box shows one session at a time, normally the last one finished; it's read after every session.
+async function f2Sessions(site: string, events: any[], years: number[]) {
+  const out: any[] = [];
+  for (const y of years) {
+    const r = await fetch(`${site}/en/racing/${y}`, { headers: { "user-agent": "Mozilla/5.0" } }); if (!r.ok) continue;
+    const html = await r.text(), rounds: any[] = [];
+    for (const m of html.matchAll(new RegExp(`href="(/en/racing/${y}/[a-z0-9-]+)"[^>]*>[^<]*</a>\\s*<span[^>]*>([^<]+)</span>`, "gi"))) {
+      const d = m[2].match(/(\d{1,2})\s*([A-Z]{3})\s*$/i) || m[2].match(/-\s*(\d{1,2})\s*([A-Z]{3})/i);
+      if (d && MON[d[2].toLowerCase()]) rounds.push({ path: m[1], end: `${y}-${MON[d[2].toLowerCase()]}-${d[1].padStart(2, "0")}` });
+    }
+    for (const ev of events.filter(e => +e.start_date.slice(0, 4) === y)) {
+      const rd = rounds.find(x => x.end >= ev.start_date && x.end <= addDays(ev.end_date || ev.start_date, 1)); if (!rd) continue;
+      const url = site + rd.path;
+      const ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(qualifying,race)&select=id,type,label,local_start&order=local_start`);
+      for (const o of ours) out.push({ event_id: ev.id, folder: `f2-${rd.path.split("/").pop()}-${norm(o.label).replace(/\s/g, "-")}`, label: o.label, type: o.type, date: o.local_start.slice(0, 10), when: o.local_start.slice(0, 16), load: async () => {
+        const p = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" } }); if (!p.ok) return null;
+        const page = await p.text(), i = page.indexOf(">Results</h2>"); if (i < 0) return null;
+        const part = page.slice(i), shown = strip(part.match(/class="[^"]*_label"[^>]*>([^<]+)</)?.[1] || "");
+        if (norm(shown) !== norm(o.label)) return null;   // the box shows another session right now
+        const { head, rows } = htmlTable(part);
+        const iPos = head.findIndex(h => /^POS/.test(h)), iDrv = head.findIndex(h => /DRIVER/.test(h)), iTime = head.findIndex(h => /TIME/.test(h));
+        if (iDrv < 0) return null;
+        return { url, official: true, rows: rows.map(c => {
+          const pos = parseInt(c[iPos], 10), t = (c[iTime] || "") + " " + (c[iPos] || "");
+          const status = /\bDQ|DSQ/i.test(t) ? "dsq" : /\bDNS/i.test(t) ? "dns" : /\bDNF/i.test(t) ? "dnf" : isNaN(pos) ? "nc" : "classified";
+          return { pos: isNaN(pos) ? null : pos, pic: isNaN(pos) ? null : pos, num: "", cls: "", status, drivers: norm(c[iDrv]) };
+        }) };
+      } });
+    }
+  }
+  return out;
+}
+
 // ---------- matching ----------
 async function athletes(seriesId: string, years: number[], names?: string[]) {
   if (names?.length) return names.map((n, i) => ({ id: "t" + i, year: years[0], car_number: "", category: "", profile_id: "test-" + i, profiles: { display_name: n, last_name: n.split(/\s+/).slice(-1)[0] } }));   // dry runs only
@@ -151,6 +185,7 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
     const files = await akFiles(src.client, years);
     sessions = akSessions(files, src.folder).map(s => ({ ...s, load: async () => { const p = akPick(s); if (!p) return null; const r = await fetch(p.url); if (!r.ok) return null; return { rows: readClassification(await r.text()), official: p.official, url: p.url }; } }));
   } else if (src.provider === "f1web") sessions = await f1Sessions(events, years);
+  else if (src.provider === "f2web" && src.site) sessions = await f2Sessions(src.site, events, years);
   else return { skipped: "no results source" };
   const ath = await athletes(series.id, opt.entryYear ? [opt.entryYear] : years, opt.names);
   const out = { sessions: 0, published: 0, unchanged: 0, missing: [] as string[], found: [] as any[] };

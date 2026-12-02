@@ -1660,7 +1660,9 @@ Today: ${new Date().toISOString().slice(0, 10)}
 ${notes}Task: find WHERE this championship publishes its official RESULTS: the classification of each qualifying and race session (position, car number, drivers), published after the session.
 - Look the way a fan would: the "Results" section of the official website, then search "<championship> results" and "<championship> classification" (also try the organiser's name). It can be on the championship's own site, its organiser's site or its official timing provider's results site (e.g. <championship>.alkamelsystems.com, tsl-timing.com results, a results page of the timing company).
 - The live timing site is NOT automatically where the results are: only give it if it really shows past sessions' classifications.
-- Prove it with a real example: one finished qualifying or race session of the most recent season whose full classification you opened.
+- Prove it with a real example from the MOST RECENT finished round${series._last ? ` (the last one was on ${series._last})` : ""}: one qualifying or race session whose full classification you opened.
+- "results_url": the site's main results address, the one that opens on the current season, never a link to an older season.
+- If the results site is an app that shows nothing when you open it (tables only appear inside a browser), still give it, with "example_url": null and say so in "notes".
 - Never a news article, Wikipedia, a fan or stats site (motorsport.com, autosport…), or a results PDF of one single event as the "results_url".
 JSON schema: {"found": boolean, "results_url": string|null (the page or site where the results of every round are listed), "example_url": string|null (the classification of one real past session), "example_session": string|null (e.g. "2026 Round 3 Barcelona – Race 1"), "format": "files"|"web_page"|"pdf"|null, "notes": string|null (one short sentence: how the results are organised)}`;
 async function resultsSourceRun(series: any, src: any, runId: string) {
@@ -1688,8 +1690,12 @@ async function resultsSourceRun(series: any, src: any, runId: string) {
   }
   if (!pl) {
     if (!(await pageAlive(out.results_url)) || (out.example_url && !(await pageAlive(out.example_url)))) return { result: "no_change", summary: "Results: the page found doesn't open.", usage, pages: [], trace: { ...trace, answer: out } };
-    pl = { provider: "web", url: out.results_url, example_url: out.example_url || null, how: `${out.format === "pdf" ? "PDF classifications" : "Web page"} read by AI after each session (about 1–3 US cents a session)` };
+    pl = out.example_url
+      ? { provider: "web", url: out.results_url, example_url: out.example_url, how: `${out.format === "pdf" ? "PDF classifications" : "Web page"} read by AI after each session (about 1–3 US cents a session)` }
+      : { provider: "browser", url: out.results_url, example_url: null, how: "This results site is an app: it only shows the tables inside a browser, so it can't be read until we add the server browser" };
   }
+  const [dup] = await db(`proposals?series_id=eq.${series.id}&kind=eq.results_source&status=eq.pending&select=id&limit=1`).catch(() => [null]);
+  if (dup) return { result: "no_change", summary: "Results: a proposal is already waiting for review.", usage, pages: [], trace: { ...trace, answer: out } };
   await ins("proposals", { run_id: runId, series_id: series.id, kind: "results_source", payload: pl, evidence: { url: out.results_url, excerpt: [out.notes, out.example_session && `Example: ${out.example_session}`].filter(Boolean).join(" · ") || `Results of ${series.name}` } });
   return { result: "proposal", summary: "Found: where the results are published.", usage, pages: [], trace: { ...trace, answer: out } };
 }
@@ -1709,6 +1715,12 @@ async function resultsSourceDue() {
 }
 async function resultsSourceStart(seriesId: string) {
   const [series] = await db(`series?id=eq.${seriesId}&select=*`); if (!series) return json({ error: "not found" }, 404);
+  // one search at a time per championship (a scheduled one and a manual one could otherwise both propose the same page)
+  const [busy] = await db(`check_runs?series_id=eq.${seriesId}&kind=eq.results&result=eq.running&ran_at=gte.${new Date(Date.now() - 10 * 60000).toISOString()}&select=id&limit=1`).catch(() => [null]);
+  const [waiting] = await db(`proposals?series_id=eq.${seriesId}&kind=eq.results_source&status=eq.pending&select=id&limit=1`).catch(() => [null]);
+  if (busy || waiting) return json({ skipped: busy ? "already searching" : "a proposal is waiting for review" });
+  const [lastEv] = await db(`events?series_id=eq.${seriesId}&owner_profile_id=is.null&end_date=lt.${new Date().toISOString().slice(0, 10)}&select=end_date&order=end_date.desc&limit=1`).catch(() => [null]);
+  series._last = lastEv?.end_date || null;
   const [src] = await db(`series_sources?series_id=eq.${seriesId}&select=*`).catch(() => [null]);
   const [run] = await ins("check_runs", { series_id: seriesId, kind: "results", result: "running", pages: [] });
   try {

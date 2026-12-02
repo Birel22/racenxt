@@ -540,6 +540,11 @@ function pageCue(){
 }
 // Ajuste la hauteur de la photo pour que la prochaine course tienne pile au-dessus de l'indice « More races »
 var fitW = 0;
+function stableVh(){
+  const d = document.createElement("div"); d.style.cssText = "position:fixed;top:0;left:0;width:1px;height:100vh;height:100svh;visibility:hidden;pointer-events:none";
+  document.body.appendChild(d); const v = d.getBoundingClientRect().height; d.remove();
+  return v || window.innerHeight;
+}
 function fitHero(force){
   const hero = document.querySelector(".hero"), cd = document.getElementById("cd"), cue = document.getElementById("page-cue");
   if (!hero || !cd) return;
@@ -550,8 +555,10 @@ function fitHero(force){
   const top = hero.getBoundingClientRect().top + window.scrollY;
   const cueSpace = (cue.offsetHeight || 32) + 2 + 10 + 7; // + a little air under the Next event card
   // phones keep the tall photo: never less than about half the screen (on screens tall enough), whatever the language
-  const floor = window.innerHeight >= 700 ? window.innerHeight * 0.50 : 200;
-  const h = Math.round(Math.max(floor, Math.min(560, window.innerHeight - top - below - cueSpace)));
+  // the screen height with Safari's bars shown (stays the same when they hide, or when the page is pulled to refresh)
+  const vh = stableVh();
+  const floor = vh >= 700 ? vh * 0.50 : 200;
+  const h = Math.round(Math.max(floor, Math.min(560, vh - top - below - cueSpace)));
   hero.style.minHeight = h + "px";
   try { localStorage.setItem("rnx_hero:" + location.pathname.replace(/\/+$/, "") + ":" + window.innerWidth, String(h)); } catch (e) {}   // the same height straight away next time
   pageCue();

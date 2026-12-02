@@ -2055,6 +2055,7 @@
     const exit = document.createElement("button"); exit.className = "rx-exit"; exit.innerHTML = `${EYE} Fan view · <b>Back to editing</b>`;
     document.body.appendChild(exit);
     const preview = on => {
+      try { sessionStorage.setItem("rnx_view:" + p.id, on ? "fan" : ""); } catch (e) {}   // a refresh keeps Fan view
       document.body.classList.toggle("rx-view", on);
       document.querySelectorAll(".rx-mode [data-m]").forEach(b => b.setAttribute("aria-checked", String((b.dataset.m === "fan") === on)));
       window.scrollTo({ top: 0 });
@@ -2227,6 +2228,7 @@
     function closeMenu() { $(".rx-menu")?.remove(); $("#rx-me")?.setAttribute("aria-expanded", "false"); }
     window.__rxCloseMenu = closeMenu;
     mountTabs({ preview });
+    try { if (sessionStorage.getItem("rnx_view:" + p.id) === "fan") preview(true); } catch (e) {}
     let tourDue = false; try { tourDue = localStorage.getItem("rnx_tour") === p.id; } catch (e) {}
     // right after sign-up: the tutorial, which ends on their page as fans see it, with "Make your page live".
     // Later visits: no championship yet → add one first; otherwise the subscribe screen at most once a day, else the small bar

@@ -442,12 +442,12 @@ const SYS = () => RULES + (GUIDANCE.trim() ? `\nExtra rules from the whatsthelin
 async function loadGuidance() { try { const [g] = await db(`app_settings?key=eq.agent_guidance&select=value`); GUIDANCE = String(g?.value?.text || ""); } catch (_) { /* keep the last */ } }
 
 // ---------- the instructions for each task (also shown on the admin Agent page) ----------
-function linksPrompt(series: any) {
+function linksPrompt(series: any, src?: any, part: "watch" | "timing" = "watch") {
   return `Championship: ${series.name}${series.short_name && series.short_name !== series.name ? ` (${series.short_name})` : ""}
 Official website: ${series.website_url || "unknown"}
 Today: ${new Date().toISOString().slice(0, 10)}
-Task: ${WATCH_TASK}
-JSON schema: {"stream_url": string|null, "broadcasters_url": string|null, "timing_url": string|null}`;
+${src?.agent_instructions ? `Instructions from the whatsthelink team:\n${src.agent_instructions}\n` : ""}Task: ${part === "timing" ? TIMING_TASK : WATCH_TASK}
+JSON schema: ${part === "timing" ? '{"timing_url": string|null}' : '{"stream_url": string|null, "broadcasters_url": string|null}'}`;
 }
 // agent 1, calendar: dates and circuits only (no logo, no timetable, no where to watch)
 function discoverPrompt(series: any, src: any, year: number) {
@@ -503,8 +503,14 @@ const DEEP = "\nA first search didn't find the timetable. Look harder: search th
 const WATCH_TASK = `Where to watch, for the whole championship (official sources only):
    - "stream_url": the championship's official live stream, i.e. its own streaming service or official live channel (e.g. F1 TV, MotoGP VideoPass, FIA WEC+, the official YouTube live page). null if there is none.
    - "broadcasters_url": the official page that lists the TV broadcasters by country (often called "Where to watch", "Broadcasters", "TV schedule"). null if there is none.
-   - All three are for the WHOLE championship: never a page made for one race (e.g. "Where to watch the 4 Hours of Portimão", a live timing page for one circuit).
-   - "timing_url": the championship's official LIVE TIMING page, the one fans open during sessions to follow positions and lap times. Find it the way a fan would: search the web for "<championship name> live timing" (also try the short name); the official result is usually at the top. It is on the championship's own site, or on its official timing provider's site (Al Kamel Systems for IMSA, WEC, ELMS, Asian Le Mans and Le Mans Cup; TSL Timing for SRO and British series; Apex Timing or the championship's own site for karting; the championship's own site for F1, F2, F3, F1 Academy and MotoGP). Usually the same address all season. A live timing page often looks empty between sessions: that is fine. Prefer the dedicated live timing page (often on the timing provider's site, e.g. an Al Kamel "livetiming" page) to a general "race centre" or results page. Never an unofficial or fan-made timing site, never a results archive. null only if there really is none.`;
+   - Both are for the WHOLE championship: never a page made for one race (e.g. "Where to watch the 4 Hours of Portimão").`;
+const TIMING_TASK = `The championship's official LIVE TIMING page, for the whole championship: the page fans open during sessions to follow positions and lap times.
+   - Find it the way a fan would: search the web for "<championship name> live timing" (also try the short name). The official result is usually at the top.
+   - It is on the championship's own site, or on its official timing provider's site (Al Kamel Systems for IMSA, WEC, ELMS, Asian Le Mans, Le Mans Cup and Formula E; TSL Timing for SRO and British series; the championship's own site for F1, F2, F3, F1 Academy and MotoGP).
+   - Prefer the dedicated live timing page (often on the timing provider's site, e.g. an Al Kamel "livetiming" page) to a general "race centre", results or news page.
+   - Usually the same address all season. A live timing page often looks empty between sessions: that is fine.
+   - Never a page made for one race or one circuit, never an unofficial or fan-made timing site, never a results archive, never the home page.
+   - "timing_url": that page, or null only if there really is none.`;
 const sameUrl = (a: unknown, b: unknown) => {
   if (!a || !b) return false;
   const c = (u: unknown) => String(u).replace(/[/#?]+$/, "").replace(/^https?:\/\/(www\.)?/, "").toLowerCase();
@@ -598,11 +604,14 @@ async function proposeLinks(series: any, out: any, runId: string, url: string, u
   await ins("proposals", { run_id: runId, series_id: series.id, kind: "series_links", payload: pl, evidence: { url: pl.broadcasters_url || pl.stream_url || pl.timing_url || url, excerpt: quotes.join(" · ") || `Where to watch ${series.short_name || series.name}` } });
   return true;
 }
-async function links(series: any, runId: string) {
-  const user = linksPrompt(series);
-  const { out, usage, trace } = await ask(SYS(), user, 5);
-  const found = await proposeLinks(series, out, runId, series.website_url || "", usage);
-  return { result: found ? "proposal" : "no_change", summary: found ? "Found: where to watch for the championship." : "Nothing new: where-to-watch links unchanged.", usage, pages: [], trace: { ...trace, answer: out } };
+// two separate agents: where to watch (stream + TV broadcasters) and live timing. Each files its own proposal.
+async function links(series: any, runId: string, src?: any) {
+  const [w, t] = await Promise.all([ask(SYS(), linksPrompt(series, src, "watch"), 5), ask(SYS(), linksPrompt(series, src, "timing"), 5)]);
+  const usage = addUsage({ ...w.usage }, t.usage);
+  const fw = await proposeLinks(series, { stream_url: w.out.stream_url, broadcasters_url: w.out.broadcasters_url }, runId, series.website_url || "", usage);
+  const ft = await proposeLinks(series, { timing_url: t.out.timing_url }, runId, series.website_url || "", usage);
+  const found = [fw && "where to watch", ft && "live timing"].filter(Boolean);
+  return { result: found.length ? "proposal" : "no_change", summary: found.length ? `Found: ${found.join(" and ")} for the championship.` : "Nothing new: where-to-watch and live timing links unchanged.", usage, pages: [], trace: { watch: w.trace, timing: t.trace, answer: { ...w.out, ...t.out } } };
 }
 
 // ---------- discover: official site, logo, calendar ----------
@@ -726,9 +735,11 @@ async function discover(series: any, src: any, runId: string, kind = "discover")
   // agent 4, where to watch: when the championship is added or checked by hand, or when a link is missing
   if (kind !== "monthly" || !series.stream_url || !series.broadcasters_url || !series.timing_url) {
     try {
-      const w = await ask(SYS(), linksPrompt({ ...series, website_url: site }), 5);
-      addUsage(usage, w.usage); addTrace(trace, w.trace);
-      if (await proposeLinks(series, w.out, runId, site || "", usage)) props.push("where to watch");
+      const S2 = { ...series, website_url: site };
+      const [w, t] = await Promise.all([ask(SYS(), linksPrompt(S2, src, "watch"), 5), ask(SYS(), linksPrompt(S2, src, "timing"), 5)]);
+      addUsage(usage, w.usage); addTrace(trace, w.trace); addUsage(usage, t.usage); addTrace(trace, t.trace);
+      if (await proposeLinks(series, { stream_url: w.out.stream_url, broadcasters_url: w.out.broadcasters_url }, runId, site || "", usage)) props.push("where to watch");
+      if (await proposeLinks(series, { timing_url: t.out.timing_url }, runId, site || "", usage)) props.push("live timing");
     } catch (_) { /* where to watch next time */ }
   }
   // agent 5, checker: every date about to be proposed is looked up again on the calendar page, with the exact words
@@ -1682,6 +1693,7 @@ Deno.serve(async (req) => {
       { key: "race", title: "3 · Schedule agent", when: "Only races a published athlete takes part in. After a calendar is approved: races one by one in date order, until 2 have no timetable. Then nothing until D-30: once a week, twice a week from D-14, every day in race week, until the timetable is complete (every kind of session the championship usually has; with classes, every class must be complete); a final check at D-3/D-2. Skipped for free while the pages are unchanged. It looks first where the championship's timetable was found last time. If the checker can't confirm anything on the source, it searches once more with the stronger model.", text: checkPrompt(EV, S, SRC, V, false) },
       { key: "deeper", title: "3b · Schedule agent, deeper look", when: "Added when the race is less than 10 days away and the first search found no timetable. Uses the stronger model.", text: DEEP.trim() },
       { key: "links", title: "4 · Where-to-watch agent (championship)", when: "When a championship is added or checked by hand, or a link is missing.", text: linksPrompt(S) },
+      { key: "timing", title: "4b · Live timing agent (championship)", when: "Runs next to the where-to-watch agent, on its own.", text: linksPrompt(S, null, "timing") },
       { key: "raceweek", title: "4b · Where-to-watch agent (this race)", when: "Race week only: a page made for that race weekend, if there is one.", text: raceWatchPrompt(EV, S) },
       { key: "classes", title: "1b · Classes (shared calendars)", when: "Only for championships whose classes share one calendar without every class racing everywhere (e.g. IMSA). Right after the calendar check (or once the new races are approved), then with each later calendar check.", text: classesPrompt(S, ["<class A>", "<class B>"], "<official calendar>", [{ name: "<race>", start_date: "2027-01-01", end_date: "2027-01-03", venues: { name: "<circuit>" } }]) },
       { key: "class_format", title: "1c · Class structure", when: "When you add a championship (right after the calendar), or Check classes with AI in Edit championship. Reads the official results of recent races (the class / cup column, one event of each kind) for the classes, and a recent timetable for whether they share practice and races (WEC, ELMS, GT World Challenge cups) or each has its own (karting). Fewer than two classes found: one deeper look with the stronger model. The schedule agent also suggests a change when a timetable contradicts it.", text: classFormatPrompt(S, new Date().getUTCFullYear()) },
@@ -1739,7 +1751,7 @@ Deno.serve(async (req) => {
   const [run] = await ins("check_runs", { series_id: series.id, event_id: ev?.id || null, kind, result: "running", pages: [] });
   const job = (async () => {
     try {
-      const r = body.action === "discover" ? await discover(series, src, run.id, kind) : body.action === "links" ? await links(series, run.id) : body.action === "classes" ? await classesJob(series, src, run.id, body) : await checkEvent(ev, series, src, run.id, kind);
+      const r = body.action === "discover" ? await discover(series, src, run.id, kind) : body.action === "links" ? await links(series, run.id, src) : body.action === "classes" ? await classesJob(series, src, run.id, body) : await checkEvent(ev, series, src, run.id, kind);
       await patch("check_runs", `id=eq.${run.id}`, { result: r.result, summary: r.summary, usage: r.usage, pages: r.pages, trace: (r as any).trace || null, finished_at: new Date().toISOString() });
     } catch (e) {
       await patch("check_runs", `id=eq.${run.id}`, { result: "error", error: String((e as Error).message || e).slice(0, 500), finished_at: new Date().toISOString() });

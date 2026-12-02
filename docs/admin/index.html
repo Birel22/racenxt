@@ -7,9 +7,9 @@
 <title>whatsthelink Admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
-<script src="../config.js?v=20261202-231607"></script>
-<script src="../rnx-auth.js?v=20261202-231607"></script>
-<script src="../rnx-ui.js?v=20261202-231607"></script>
+<script src="../config.js?v=20261202-232901"></script>
+<script src="../rnx-auth.js?v=20261202-232901"></script>
+<script src="../rnx-ui.js?v=20261202-232901"></script>
 <style>
   :root{--bg:#0b0c0f;--side:#101115;--panel:#15161b;--panel2:#1b1c22;--line:#26282e;--line2:#33363d;--text:#f4f4f2;--dim:#a9abb2;--mute:#7d808a;--acc:#FF5A1F;--good:#5fcf6e;--warn:#f2b20f;--bad:#e8352f;--side-w:232px}
   *{box-sizing:border-box}
@@ -316,7 +316,7 @@
 .lk-pick{display:flex;gap:10px;align-items:flex-start;margin:6px 0;cursor:pointer}.lk-pick input{margin-top:3px}.lk-pick>span{min-width:0;overflow-wrap:anywhere}
 .c-tbl .c-n{text-align:center;white-space:nowrap;width:1%;padding-left:14px;padding-right:14px}.c-nm{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}.c-sp{display:inline-flex;opacity:.7}.c-sp .sp{width:auto;height:20px}
 </style>
-<link rel="stylesheet" href="../brand.css?v=20261202-231607">
+<link rel="stylesheet" href="../brand.css?v=20261202-232901">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -1809,7 +1809,7 @@ async function openProfile(id){
   const [[p], ens, sps] = await Promise.all([api(`profiles?id=eq.${id}&select=*`), api(`entries?profile_id=eq.${id}&select=*,series(short_name,name,slug),vehicles(name)&order=year.desc`), api(`sponsors?profile_id=eq.${id}&select=*&order=sort`)]);
   const page = new URL(`/${p.slug}`, location.origin).href;   // fan pages live at the site root, not under /admin/
   $("#main").innerHTML = `<a class="back" href="#/users">${I.back}All users</a>
-    <div class="ph"><h1>${esc(p.display_name)}</h1>${p.published ? '<span class="chip good">Live</span>' : '<span class="chip">Hidden</span>'}${p.verified ? '<span class="chip" style="color:#1D9BF0;border-color:rgba(29,155,240,.45)">Verified</span>' : ""}<a class="btn" href="${esc(page)}" target="_blank" rel="noopener">Open page ↗</a><button class="btn" id="p-edit">Edit</button></div>
+    <div class="ph"><h1>${esc(p.display_name)}</h1>${p.published ? '<span class="chip good">Live</span>' : '<span class="chip">Hidden</span>'}<button class="btn" id="p-ver" style="${p.verified ? "color:#1D9BF0;border-color:rgba(29,155,240,.55)" : ""}" title="Blue tick next to the name on the page">${p.verified ? "✓ Verified · remove" : "Give verified badge"}</button><a class="btn" href="${esc(page)}" target="_blank" rel="noopener">Open page ↗</a><button class="btn" id="p-edit">Edit</button></div>
     <h3>Championships</h3>
     ${ens.length ? `<div class="tbl"><table><tr><th>Championship</th><th>Team</th><th class="hide-m">Vehicle</th><th>#</th><th class="hide-m">Colour</th></tr>${ens.map((e, i) => `<tr class="click" data-e="${i}"><td>${e.series?.slug ? `<a href="#/championships/${esc(e.series.slug)}" onclick="event.stopPropagation()" title="Open the championship"><b>${esc(e.series?.short_name)}</b></a>` : `<b>${esc(e.series?.short_name)}</b>`} ${e.year}</td><td>${esc(e.team || "")}</td><td class="hide-m dim">${e.vehicles?.name ? `<a href="#/vehicles" onclick="event.stopPropagation()" title="Open the vehicles">${esc(e.vehicles.name)}</a>` : ""}</td><td>${esc(e.car_number || "")}</td><td class="hide-m">${e.color ? `<span class="light" style="background:${esc(e.color)}"></span>` : ""}</td></tr>`).join("")}</table></div>` : `<div class="card empty">No championships yet.</div>`}
     <div class="bar" style="margin-top:8px"><button class="btn pri" id="en-add">+ Add championship</button></div>
@@ -1822,6 +1822,7 @@ async function openProfile(id){
     $("#p-bill").innerHTML = !b || !b.status ? "No subscription." : `<b>${esc(ST[b.status] || b.status)}</b>${b.current_period_end ? ` · renews ${esc(fmtD(b.current_period_end.slice(0,10)))}` : ""}${b.cancel_at ? ` · ends ${esc(fmtD(b.cancel_at.slice(0,10)))}` : ""}${b.stripe_customer_id ? ` · <a href="https://dashboard.stripe.com/test/customers/${esc(b.stripe_customer_id)}" target="_blank" rel="noopener">Open in Stripe ↗</a>` : ""}`;
   }).catch(() => { $("#p-bill").textContent = "—"; });
   $("#p-edit").onclick = () => editProfile(p);
+  $("#p-ver").onclick = () => guard(async () => { await upd("profiles", p.id, { verified: !p.verified }); openProfile(p.id); }, p.verified ? "Verified badge removed" : "Verified badge on");
   $("#en-add").onclick = () => editEntry(p);
   $("#sp-add").onclick = () => editSponsor(p, null, sps.length);
   $$("[data-e]").forEach(r => r.onclick = () => editEntry(p, ens[+r.dataset.e]));

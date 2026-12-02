@@ -553,6 +553,7 @@ function fitHero(force){
   const floor = window.innerHeight >= 700 ? window.innerHeight * 0.50 : 200;
   const h = Math.round(Math.max(floor, Math.min(560, window.innerHeight - top - below - cueSpace)));
   hero.style.minHeight = h + "px";
+  try { localStorage.setItem("rnx_hero:" + location.pathname.replace(/\/+$/, "") + ":" + window.innerWidth, String(h)); } catch (e) {}   // the same height straight away next time
   pageCue();
 }
 window.addEventListener("resize", () => fitHero(false));

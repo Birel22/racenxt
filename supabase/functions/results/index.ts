@@ -98,14 +98,14 @@ async function athletes(seriesId: string, years: number[]) {
 const lastName = (p: any) => norm(p.last_name || String(p.display_name || "").split(/\s+/).slice(-1)[0]);
 const sameCls = (a: string, b: string) => { const x = norm(a).replace(/\s/g, ""), y = norm(b).replace(/\s/g, ""); return !x || !y || x === y || x.includes(y) || y.includes(x); };
 
-async function processSeries(series: any, events: any[], runId?: string) {
+async function processSeries(series: any, events: any[], runId?: string, opt: { dry?: boolean; entryYear?: number } = {}) {
   const src = series.results_source || {};
   if (src.provider !== "alkamel" || !src.client || !src.folder) return { skipped: "no results source" };
   const years = [...new Set(events.map(e => e.year || +e.start_date.slice(0, 4)))];
   const files = await akFiles(src.client, years);
   const sessions = akSessions(files, src.folder);
-  const ath = await athletes(series.id, years);
-  const out = { sessions: 0, published: 0, review: 0, unchanged: 0, missing: [] as string[] };
+  const ath = await athletes(series.id, opt.entryYear ? [opt.entryYear] : years);
+  const out = { sessions: 0, published: 0, review: 0, unchanged: 0, missing: [] as string[], found: [] as any[] };
   if (!ath.length) return { ...out, note: "no subscribed athlete in this championship" };
   const nowIso = new Date().toISOString().slice(0, 16);
   for (const ev of events) {
@@ -121,7 +121,7 @@ async function processSeries(series: any, events: any[], runId?: string) {
       const t = Date.parse(s.when + ":00Z");
       const mine = ours.filter(o => o.type === s.type).sort((a, b) => Math.abs(Date.parse(a.local_start + "Z") - t) - Math.abs(Date.parse(b.local_start + "Z") - t))[0];
       const sessionId = mine && Math.abs(Date.parse(mine.local_start + "Z") - t) <= 3 * 36e5 ? mine.id : null;
-      for (const a of ath.filter(x => x.year === (ev.year || +ev.start_date.slice(0, 4)))) {
+      for (const a of ath.filter(x => opt.entryYear ? true : x.year === (ev.year || +ev.start_date.slice(0, 4)))) {
         const ln = lastName(a.profiles), num = carNo(a.car_number);
         const byNum = num ? rows.find(r => r.num === num) : null;
         const byName = ln ? rows.filter(r => (" " + r.drivers + " ").includes(" " + ln + " ")) : [];
@@ -132,6 +132,7 @@ async function processSeries(series: any, events: any[], runId?: string) {
         else if (byNum && !byNum.drivers) { row = byNum; }                                  // no driver names in this file
         if (!row) continue;
         const rec = { event_id: ev.id, profile_id: a.profile_id, session_id: sessionId, session_key: s.folder, session_type: s.type, session_label: s.label, local_start: s.when, car_number: row.num, class_name: row.cls || null, pos_class: row.pic, pos_overall: row.pos, status: row.status, official: pick.official, source_url: pick.url };
+        if (opt.dry) { out.found.push({ athlete: a.profiles.display_name, race: ev.name, session: s.label, sure, car: row.num, cls: row.cls, pos_class: row.pic, pos_overall: row.pos, status: row.status, official: pick.official, file: pick.url.split('/').slice(-2).join('/') }); continue; }
         const old = existing.find(x => x.profile_id === a.profile_id && x.session_key === s.folder);
         if (old && old.official && !pick.official) { out.unchanged++; continue; }   // never replace a final result with an earlier one
         if (sure || old) {
@@ -195,6 +196,11 @@ Deno.serve(async (req: Request) => {
   try {
     if (b.action === "due") return json(await due());
     if (b.action === "series") { const y = +b.year || new Date().getUTCFullYear(); return json(await run(String(b.series_id), `year=eq.${y}&start_date=lte.${today()}`, "results")); }
+    if (b.action === "test") {   // dry run: shows what would be published, writes nothing
+      const [series] = await db(`series?id=eq.${b.series_id}&select=id,name,results_source`);
+      const events: any[] = await db(`events?series_id=eq.${b.series_id}&owner_profile_id=is.null&year=eq.${+b.year}&start_date=lte.${today()}&select=id,name,year,start_date,end_date&order=start_date`);
+      return json({ series: series?.name, ...(await processSeries(series, events, undefined, { dry: true, entryYear: +b.entry_year || undefined })) });
+    }
     if (b.action === "event") { const [ev] = await db(`events?id=eq.${b.event_id}&select=id,series_id`); if (!ev) return json({ error: "race not found" }, 404); return json(await run(ev.series_id, `id=eq.${ev.id}`)); }
     return json({ error: "unknown action" }, 400);
   } catch (e) { return json({ error: String((e as Error).message || e) }, 500); }

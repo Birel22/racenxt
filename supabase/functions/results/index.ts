@@ -216,6 +216,46 @@ async function webSessions(series: any, events: any[]) {
   return out;
 }
 
+// ---------- WSK karting: the round's results page lists one PDF per session and category ----------
+// We read the stages fans care about: the qualifying classification, the prefinal and the final (one short PDF each).
+const catKey = (c: string) => norm(c).replace(/\s/g, "");
+async function wskSessions(series: any, url: string, events: any[]) {
+  const [sec] = await db(`agent_secrets?key=eq.cron&select=value`);
+  const cl: any[] = await db(`entries?series_id=eq.${series.id}&show_results=eq.true&select=category`).catch(() => []) || [];
+  const cats = [...new Set(cl.map(c => c.category).filter(Boolean))];
+  const out: any[] = [];
+  for (const ev of events) {
+    if (!ev.round) continue;
+    const y = ev.year || +ev.start_date.slice(0, 4);
+    const page = url.replace(/([?&]yy=)\d+/, `$1${y}`).replace(/([?&]r=)\d+/, `$1${ev.round}`);
+    const r = await fetch(page, { headers: { "user-agent": "Mozilla/5.0" } }); if (!r.ok) continue;
+    const html = await r.text();
+    const dir = html.match(/(?:diary|results)\/([A-Za-z0-9]+)\/(\d{4})\/Round(\d+)/);
+    if (!dir) continue;
+    const base = `https://www.wskarting.it/results/${dir[1]}/${dir[2]}/Round${dir[3]}/`;
+    const links = [...html.matchAll(/openResult\('([a-z0-9]+)_([^'.]+)\.pdf[^']*'\);return false;">([^<]+)</gi)].map(m => ({ cat: m[1].toLowerCase(), file: `${m[1]}_${m[2]}.pdf`, label: m[3].trim() }));
+    for (const c of cats) {
+      const mine = links.filter(l => l.cat === catKey(c));
+      const stages = [
+        { type: "qualifying", label: "Qualifying", at: `${addDays(ev.end_date, -1)}T12:00`, files: mine.filter(l => /^qualifying practice$/i.test(l.label)) },
+        { type: "race", label: "Prefinal", at: `${ev.end_date}T10:00`, files: mine.filter(l => /pre-?final/i.test(l.label)) },
+        { type: "race", label: "Final", at: `${ev.end_date}T14:00`, files: mine.filter(l => /^final\b/i.test(l.label)) },
+      ];
+      for (const st of stages) if (st.files.length) out.push({ event_id: ev.id, folder: `wsk-${ev.round}-${catKey(c)}-${st.label.toLowerCase()}`, label: st.label, type: st.type, date: st.at.slice(0, 10), when: st.at, load: async () => {
+        const urls = st.files.map(f => base + f.file);
+        const res = await fetch(`${SB}/functions/v1/agent`, { method: "POST", headers: { "x-cron-secret": sec.value, "Content-Type": "application/json" }, body: JSON.stringify({ action: "read_pdfs", series_id: series.id, urls, what: `${series.name}, ${ev.name}, ${c}, ${st.files.map(f => f.label).join(" / ")}` }) });
+        const j = await res.json().catch(() => null);
+        if (!j?.found || !j.rows?.length) return { rows: [], why: j?.error || "nothing read" };
+        return { url: urls[0], official: !!j.final, rows: j.rows.map((x: any) => {
+          const st2 = ["classified", "dnf", "dns", "dsq", "nc"].includes(x.status) ? x.status : "classified";
+          return { pos: x.pos ?? null, pic: st2 === "classified" ? x.pos ?? null : null, num: carNo(x.num), cls: c, status: st2, drivers: norm(x.drivers) };
+        }) };
+      } });
+    }
+  }
+  return out;
+}
+
 // ---------- matching ----------
 async function athletes(seriesId: string, years: number[], names?: string[]) {
   if (names?.length) return names.map((n, i) => ({ id: "t" + i, year: years[0], car_number: "", category: "", profile_id: "test-" + i, profiles: { display_name: n, last_name: n.split(/\s+/).slice(-1)[0] } }));   // dry runs only
@@ -235,6 +275,7 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
   } else if (src.provider === "f1web") sessions = await f1Sessions(events, years);
   else if (src.provider === "f2web" && src.site) sessions = await f2Sessions(src.site, events, years, src.fia);
   else if (src.provider === "web" && src.url) sessions = await webSessions(series, events);
+  else if (src.provider === "wsk" && src.url) sessions = await wskSessions(series, src.url, events);
   else return { skipped: "no results source" };
   const ath = await athletes(series.id, opt.entryYear ? [opt.entryYear] : years, opt.names);
   const out = { sessions: 0, published: 0, unchanged: 0, missing: [] as string[], found: [] as any[] };
@@ -277,7 +318,7 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
 async function run(seriesId: string, filter: string, kind = "results") {
   const [series] = await db(`series?id=eq.${seriesId}&select=id,name,results_source`);
   if (!series) return { error: "championship not found" };
-  const events: any[] = await db(`events?series_id=eq.${seriesId}&owner_profile_id=is.null&${filter}&select=id,name,year,start_date,end_date&order=start_date`);
+  const events: any[] = await db(`events?series_id=eq.${seriesId}&owner_profile_id=is.null&${filter}&select=id,name,year,round,start_date,end_date&order=start_date`);
   if (!events.length) return { series: series.name, note: "no races" };
   const [cr] = await ins("check_runs", { series_id: seriesId, kind, result: "running", pages: [] }).catch(() => [null]);
   try {
@@ -348,7 +389,7 @@ Deno.serve(async (req: Request) => {
     if (b.action === "series") { const y = +b.year || new Date().getUTCFullYear(); return json(await run(String(b.series_id), `year=eq.${y}&start_date=lte.${today()}`, "results")); }
     if (b.action === "test") {   // dry run: shows what would be published, writes nothing
       const [series] = await db(`series?id=eq.${b.series_id}&select=id,name,results_source`);
-      const events: any[] = await db(`events?series_id=eq.${b.series_id}&owner_profile_id=is.null&year=eq.${+b.year}&start_date=lte.${today()}&select=id,name,year,start_date,end_date&order=start_date`);
+      const events: any[] = await db(`events?series_id=eq.${b.series_id}&owner_profile_id=is.null&year=eq.${+b.year}&start_date=lte.${today()}&select=id,name,year,round,start_date,end_date&order=start_date`);
       return json({ series: series?.name, ...(await processSeries(series, events, undefined, { dry: true, entryYear: +b.entry_year || undefined, names: Array.isArray(b.names) ? b.names : undefined })) });
     }
     if (b.action === "event") { const [ev] = await db(`events?id=eq.${b.event_id}&select=id,series_id`); if (!ev) return json({ error: "race not found" }, 404); return json(await run(ev.series_id, `id=eq.${ev.id}`)); }

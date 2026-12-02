@@ -1747,6 +1747,25 @@ JSON schema: {"found": boolean, "url": string|null, "final": boolean (true if ma
   return json({ found: !!out?.found, url: out?.url || src.url, final: out?.final !== false, rows: Array.isArray(out?.rows) ? out.rows : [] });
 }
 
+
+// reads the classification out of a few short official result PDFs (one session each): the PDFs go to the AI directly
+async function readResultPdfs(b: any) {
+  const urls: string[] = (Array.isArray(b.urls) ? b.urls : []).filter(okUrl).slice(0, 3);
+  if (!urls.length) return json({ found: false, rows: [] });
+  const content: any[] = urls.map(u => ({ type: "document", source: { type: "url", url: u } }));
+  content.push({ type: "text", text: `These are official results of ${b.what || "a race session"}. Copy every driver in the order of the final classification of this session (if there are several PDFs, they are separate groups: give each driver's position inside their own group).
+"num": the race number. "drivers": the driver's full name. "status": classified, dnf, dns, dsq or nc. "group": the group or heat name if the PDF is for one group (e.g. "Prefinal A"), else null.
+Answer with JSON only: {"found": boolean, "final": boolean (true unless the document says provisional/unofficial), "rows": [{"pos": number|null, "num": string, "drivers": string, "status": string, "group": string|null}]}` });
+  const usage = newUsage(); usage.model = FAST;
+  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": AKEY, "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify({ model: FAST, max_tokens: 8000, messages: [{ role: "user", content }] }) });
+  const j = await r.json();
+  if (!r.ok) return json({ found: false, rows: [], error: j?.error?.message || String(r.status) });
+  const inp = j.usage?.input_tokens || 0, outp = j.usage?.output_tokens || 0; usage.input += inp; usage.output += outp; usage.cost_usd += priceOf(FAST, inp, outp);
+  await ins("ai_usage", { kind: "results_pdf", series_id: b.series_id || null, usage }).catch(() => {});
+  const out = parseJson((j.content || []).filter((x: any) => x.type === "text").map((x: any) => x.text).join("\n"));
+  return json({ found: !!out?.found, final: out?.final !== false, rows: Array.isArray(out?.rows) ? out.rows : [], cost_usd: usage.cost_usd });
+}
+
 // Monthly check that the championship's links (stream, broadcasters, live timing) still open, without AI.
 // A link that fails is checked again the next day; failing twice, it goes to the Review queue to be removed,
 // and the where-to-watch and live timing agents look for a new one.
@@ -1836,7 +1855,7 @@ Deno.serve(async (req) => {
   if (cron) {
     // with the cron secret, the full test run can also be started from the database (no admin sign-in needed)
     const b = await req.json().catch(() => ({}));
-    if (!["test_all", "test_one", "classes", "links", "check_event", "cars", "cars_run", "class_format", "specs", "results_source", "read_results"].includes(b.action)) return tick(cron);
+    if (!["test_all", "test_one", "classes", "links", "check_event", "cars", "cars_run", "class_format", "specs", "results_source", "read_results", "read_pdfs"].includes(b.action)) return tick(cron);
     const [row] = await db(`agent_secrets?key=eq.cron&select=value`);
     if (!row || row.value !== cron) return json({ error: "bad secret" }, 403);
     if (!AKEY) return json({ error: "ANTHROPIC_API_KEY is not set" }, 500);
@@ -1846,6 +1865,7 @@ Deno.serve(async (req) => {
     if (b.action === "specs") return specsStart();
     if (b.action === "results_source") return resultsSourceStart(String(b.series_id || ""));
     if (b.action === "read_results") return readResultsWeb(b);
+    if (b.action === "read_pdfs") return readResultPdfs(b);
     if (b.action === "cars" || b.action === "class_format") return bgStart(b.action, b.series_id);
     if (b.action === "cars_run") return carsRun(String(b.run_id || ""));
     if (b.action === "test_one") {

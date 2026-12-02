@@ -163,6 +163,7 @@ function fillTT(i){
   let html = "", ft = "";
   const res = (ev.results || []).filter(r => resPos(r));
   const over = evDone(ev, NOW()) && res.length > 0;   // weekend over: the schedule becomes the results
+  if (!t && over) html += `<div class="tt-day"><b>${T("results")}</b>${res.map(r => `<div class="tt-row"><span></span><span>${esc(r.label || T("raceWord"))}</span><span class="tt-pos${podium(r)}">${resPos(r)}</span></div>`).join("")}</div>`;   // results without a schedule
   if (t){
     const viewerTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const zone = ttMode === "track" ? t.tz : viewerTz;
@@ -181,7 +182,7 @@ function fillTT(i){
     html += days.map(g => `<div class="tt-day"><b>${esc(g.label)}</b>${g.rows.join("")}</div>`).join("");
     if (!over) ft = `<div class="pick-area"><div class="pick-bar"><button type="button" class="pick-cancel">${T("cancel")}</button><button type="button" class="pick-toggle">${T("selectAll")}</button></div><button type="button" class="cal-all" disabled>${CALICON}<span class="cal-all-txt">${T("pickNone")}</span></button></div>`;
     if (!over) html += `<p class="tt-note">${T("calHint")}</p>`;
-  } else {
+  } else if (!over) {
     html += `<p class="tt-empty">${T("notYet")}</p>`;
   }
   html += `<a class="tt-link" href="${link}" target="_blank" rel="noopener">${T("official")}</a>`;

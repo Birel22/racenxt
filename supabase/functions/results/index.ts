@@ -208,15 +208,18 @@ async function f2Sessions(site: string, events: any[], years: number[], fia?: st
 // ---------- any other championship: its results page, read by AI (the agent function) ----------
 async function webSessions(series: any, events: any[]) {
   const [sec] = await db(`agent_secrets?key=eq.cron&select=value`);
+  const cl: any[] = await db(`entries?series_id=eq.${series.id}&show_results=eq.true&select=category`).catch(() => []) || [];
+  const classes = [...new Set(cl.map(c => c.category).filter(Boolean))];   // the categories our athletes race in (karting: one results PDF per category)
   const out: any[] = [];
   for (const ev of events) {
-    const ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(qualifying,race)&select=id,type,label,local_start&order=local_start`);
+    let ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(qualifying,race)&select=id,type,label,local_start&order=local_start`);
+    if (!ours.length) ours = [{ id: ev.id, type: "race", label: "Final", local_start: `${ev.end_date || ev.start_date}T18:00:00` }];   // no schedule in the app: the final classification
     const have: any[] = await db(`results?event_id=eq.${ev.id}&official=eq.true&select=session_key`);
     for (const o of ours) {
       const key = `web-${o.id}`;
       if (have.some(h => h.session_key === key)) continue;   // final result already in: no more AI reading
       out.push({ event_id: ev.id, folder: key, label: o.label, type: o.type, date: o.local_start.slice(0, 10), when: o.local_start.slice(0, 16), load: async () => {
-        const r = await fetch(`${SB}/functions/v1/agent`, { method: "POST", headers: { "x-cron-secret": sec.value, "Content-Type": "application/json" }, body: JSON.stringify({ action: "read_results", series_id: series.id, event_name: ev.name, date: o.local_start.slice(0, 10), label: o.label, type: o.type }) });
+        const r = await fetch(`${SB}/functions/v1/agent`, { method: "POST", headers: { "x-cron-secret": sec.value, "Content-Type": "application/json" }, body: JSON.stringify({ action: "read_results", series_id: series.id, event_name: ev.name, date: o.local_start.slice(0, 10), label: o.label, type: o.type, classes: classes }) });
         const j = await r.json().catch(() => null);
         if (!j?.found || !j.rows?.length) return null;
         const seen = new Map<string, number>();
@@ -235,7 +238,7 @@ async function webSessions(series: any, events: any[]) {
 async function athletes(seriesId: string, years: number[], names?: string[]) {
   if (names?.length) return names.map((n, i) => ({ id: "t" + i, year: years[0], car_number: "", category: "", profile_id: "test-" + i, profiles: { display_name: n, last_name: n.split(/\s+/).slice(-1)[0] } }));   // dry runs only
   const rows: any[] = await db(`entries?series_id=eq.${seriesId}&year=in.(${years.join(",")})&show_results=eq.true&select=id,year,car_number,category,profile_id,profiles!inner(id,display_name,last_name,published,is_test)`);
-  return rows.filter(r => r.profiles?.published && !r.profiles?.is_test);
+  return rows.filter(r => r.profiles?.published);
 }
 const lastName = (p: any) => norm(p.last_name || String(p.display_name || "").split(/\s+/).slice(-1)[0]);
 const sameCls = (a: string, b: string) => { const x = norm(a).replace(/\s/g, ""), y = norm(b).replace(/\s/g, ""); return !x || !y || x === y || x.includes(y) || y.includes(x); };
@@ -267,7 +270,7 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
       out.sessions++;
       const t = Date.parse(s.when + ":00Z");
       const mine = ours.filter(o => o.type === s.type).sort((a, b) => Math.abs(Date.parse(a.local_start + "Z") - t) - Math.abs(Date.parse(b.local_start + "Z") - t))[0];
-      const sessionId = mine && Math.abs(Date.parse(mine.local_start + "Z") - t) <= 3 * 36e5 ? mine.id : null;
+      const sessionId = s.folder.startsWith("web-") && s.folder === `web-${ev.id}` ? null : mine && Math.abs(Date.parse(mine.local_start + "Z") - t) <= 3 * 36e5 ? mine.id : null;
       for (const a of ath.filter(x => opt.entryYear || opt.names ? true : x.year === (ev.year || +ev.start_date.slice(0, 4)))) {
         const ln = lastName(a.profiles), num = carNo(a.car_number);
         const byNum = num ? rows.find(r => r.num === num) : null;

@@ -1644,6 +1644,8 @@ async function tick(secret: string) {
   if (need) { await specsStart(); started.push({ kind: "specs" }); }
   // links still open? a few championships per tick, each once a month (no AI)
   try { const n = await linkHealth(2); if (n) started.push({ kind: "link_health", checked: n }); } catch (_) { /* next tick */ }
+  // results of the last 3 days' races (the results agent decides what's due; it runs without AI)
+  fetch(`${SB}/functions/v1/results`, { method: "POST", headers: { "x-cron-secret": secret, "Content-Type": "application/json" }, body: JSON.stringify({ action: "due" }) }).catch(() => {});
   return json({ started });
 }
 

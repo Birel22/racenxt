@@ -555,3 +555,23 @@
   .u-sw button[aria-pressed="true"]{background:var(--text);color:var(--bg)}
   .u-sw button:focus-visible{outline:2px solid var(--lm);outline-offset:2px}
   /* whatsthelink logo: whats[the]link, brackets in orange */
+
+  /* results */
+  .ev.past.has-res{opacity:.78;filter:grayscale(.25)}
+  .ev.ev2 .ev-res{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;max-width:100%;height:24px;padding:0 10px;border-radius:6px;border:1px solid color-mix(in srgb,var(--c) 55%,transparent);background:color-mix(in srgb,var(--c) 12%,transparent);font:600 13px/1 'Barlow',sans-serif;color:var(--text);white-space:nowrap;overflow:hidden}
+  .ev.ev2 .ev-res b{font:700 15px/1 'Barlow Condensed';letter-spacing:.04em}
+  .ev.ev2 .ev-res i{font-style:normal;color:var(--muted);font-weight:500}
+  .ev.ev2 .ev-res small{font:700 10.5px/1 'Barlow',sans-serif;letter-spacing:.1em;color:var(--muted);margin-right:-3px}
+  .ev.ev2 .ev-res .sep{width:1px;height:12px;background:var(--line)}
+  .ev.ev2.has-res .ev-head{row-gap:2px}
+  .ev.ev2.has-res .ev-main{gap:4px}
+  .tt-res{margin:2px 0 16px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.025)}
+  .tt-res>b{display:block;font:700 15px 'Barlow Condensed';letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+  .tt-res-row{display:flex;justify-content:space-between;gap:12px;padding:5px 0;font-size:15px;border-top:1px solid var(--line)}
+  .tt-res-row:first-of-type{border-top:0}
+  .tt-res-row b{font:700 17px/1 'Barlow Condensed';letter-spacing:.03em}
+  .tt-res-row i{font-style:normal;color:var(--muted)}
+  .tt-res-row em{font-style:normal;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:1px 5px;margin-left:4px}
+  .tt-row.done.has-res{opacity:.7}
+  .tt-pos{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:4px;background:var(--text);color:var(--bg);font:700 12px/1.3 'Barlow',sans-serif}
+  .tt-row.done .tt-pos{text-decoration:none}

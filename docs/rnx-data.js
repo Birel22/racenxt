@@ -39,7 +39,8 @@
   const SES_FR = [[/^free practice\b/i, "Essais libres"], [/^practice\b/i, "Essais"], [/^qualifying\b/i, "Qualifications"], [/^warm[- ]?up\b/i, "Warm-up"], [/^race\b/i, "Course"], [/^collective tests?\b/i, "Essais collectifs"], [/^official tests?\b/i, "Essais officiels"], [/^tests?\b/i, "Essais"]];
   const sesLabel = l => { const en = String(l || ""); let fr = en; for (const [re, t] of SES_FR) if (re.test(en)) { fr = en.replace(re, t); break; } return { en, fr }; };
   function build(raw) {
-    const { prof, entries, overrides, sponsors, events, sessions, mine = [] } = raw;
+    const { prof, entries, overrides, sponsors, events, sessions, mine = [], results = [] } = raw;
+    const resBy = {}; for (const r of results) (resBy[r.event_id] = resBy[r.event_id] || []).push(r);
     const hidden = new Set(overrides.filter(o => o.hidden).map(o => o.event_id));
     // the athlete's own add-ons to a race: official sessions they hid, their own schedule items and links (this page only)
     const hidSess = new Set(overrides.flatMap(o => o.hidden_sessions || []));
@@ -91,6 +92,7 @@
       EVENTS.push({
         s: e.start_date, e: e.end_date, series: sl, id, uuid: e.id, name: e.name, dur: e.duration_label || "",
         where: v.name ? (v.city ? `${v.name} · ${v.city}` : v.name) : "", country: countryOf(v), flag: flagOf(v.country_code),
+        results: (resBy[e.id] || []).sort((a, b) => String(a.local_start).localeCompare(String(b.local_start))).map(r => ({ type: r.session_type, label: r.session_label || "", start: r.local_start, session: r.session_id, pic: r.pos_class, pos: r.pos_overall, cls: r.class_name || "", status: r.status, official: r.official })),
         note: notes[e.id] || e.note || undefined, watch: e.watch_url || "", timing: e.timing_url || "", carKey, links: [...(e.links || []), ...(ovLinks[e.id] || [])].filter(l => l && /^https?:\/\//.test(l.url || ""))
       });
       // sessions of the athlete's class + sessions for everyone (karting: each class has its own; WEC/ELMS: split qualifying)
@@ -149,12 +151,13 @@
       ors.push(`owner_profile_id.eq.${prof.id}`);
       const events = await get(`events?or=(${ors.join(",")})&select=*,venues(*),vehicles(*)&order=start_date`);
       const ids = events.map(e => e.id);
-      const [sessions, mine] = ids.length ? await Promise.all([
+      const [sessions, mine, results] = ids.length ? await Promise.all([
         get(`session_times?event_id=in.(${ids.join(",")})&select=*&order=local_start`),
-        get(`profile_session_times?profile_id=eq.${prof.id}&select=*`).catch(() => [])
-      ]) : [[], []];
+        get(`profile_session_times?profile_id=eq.${prof.id}&select=*`).catch(() => []),
+        get(`results?profile_id=eq.${prof.id}&select=*`).catch(() => [])
+      ]) : [[], [], []];
       fetch(C.url + "/rest/v1/rpc/track_view", { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ p_slug: slug }) }).catch(() => {});
-      const R = build({ prof, entries, overrides, sponsors, events, sessions, mine });
+      const R = build({ prof, entries, overrides, sponsors, events, sessions, mine, results });
       if (window.rnxEditInit) window.rnxEditInit(R, EDIT);   // editor address: edit controls; fan address: just an "Edit my page" shortcut for the owner
       return R;
     } catch (err) {

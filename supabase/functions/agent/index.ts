@@ -503,7 +503,8 @@ const DEEP = "\nA first search didn't find the timetable. Look harder: search th
 const WATCH_TASK = `Where to watch, for the whole championship (official sources only):
    - "stream_url": the championship's official live stream, i.e. its own streaming service or official live channel (e.g. F1 TV, MotoGP VideoPass, FIA WEC+, the official YouTube live page). null if there is none.
    - "broadcasters_url": the official page that lists the TV broadcasters by country (often called "Where to watch", "Broadcasters", "TV schedule"). null if there is none.
-   - "timing_url": the championship's official LIVE TIMING page, the one fans open during sessions to follow positions and lap times. Find it the way a fan would: search the web for "<championship name> live timing" (also try the short name); the official result is usually at the top. It is on the championship's own site, or on its official timing provider's site (Al Kamel Systems for IMSA, WEC, ELMS, Asian Le Mans and Le Mans Cup; TSL Timing for SRO and British series; Apex Timing or the championship's own site for karting; the championship's own site for F1, F2, F3, F1 Academy and MotoGP). Usually the same address all season. A live timing page often looks empty between sessions: that is fine. Never an unofficial or fan-made timing site, never a results archive. null only if there really is none.`;
+   - All three are for the WHOLE championship: never a page made for one race (e.g. "Where to watch the 4 Hours of Portimão", a live timing page for one circuit).
+   - "timing_url": the championship's official LIVE TIMING page, the one fans open during sessions to follow positions and lap times. Find it the way a fan would: search the web for "<championship name> live timing" (also try the short name); the official result is usually at the top. It is on the championship's own site, or on its official timing provider's site (Al Kamel Systems for IMSA, WEC, ELMS, Asian Le Mans and Le Mans Cup; TSL Timing for SRO and British series; Apex Timing or the championship's own site for karting; the championship's own site for F1, F2, F3, F1 Academy and MotoGP). Usually the same address all season. A live timing page often looks empty between sessions: that is fine. Prefer the dedicated live timing page (often on the timing provider's site, e.g. an Al Kamel "livetiming" page) to a general "race centre" or results page. Never an unofficial or fan-made timing site, never a results archive. null only if there really is none.`;
 const sameUrl = (a: unknown, b: unknown) => {
   if (!a || !b) return false;
   const c = (u: unknown) => String(u).replace(/[/#?]+$/, "").replace(/^https?:\/\/(www\.)?/, "").toLowerCase();
@@ -545,6 +546,36 @@ const LINK_WHAT: Record<string, string> = {
   broadcasters_url: "The page lists the TV channels or broadcasters (by country) that show this championship",
   timing_url: "The page is a live timing service showing positions and lap times live during sessions",
   watch_url: "The page explains how to watch this race on TV or streaming (channels, streaming services or broadcast times)" };
+const lfold = (t: unknown) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const LINK_GENERIC = new Set("grand prix hours heures round races racing circuit circuito autodromo raceway speedway motor motorsport international internazionale weekend festival championship series final finals trophy where watch live timing stream streaming broadcast broadcasters event events season official".split(" "));
+const rwords = (t: unknown) => lfold(t).split(/[^a-z0-9]+/).filter(w => w.length >= 5 && !LINK_GENERIC.has(w) && !/^\d+$/.test(w));
+async function routeRaceLinks(series: any, pl: any, runId: string, usage?: any) {
+  if (!Object.keys(pl).length) return;
+  const evs: any[] = await db(`events?series_id=eq.${series.id}&owner_profile_id=is.null&select=id,name,start_date,end_date,watch_url,timing_url,venues(name,city)`).catch(() => []) || [];
+  if (!evs.length) return;
+  const own = new Set([...rwords(series.name), ...rwords(series.short_name), ...rwords(series.website_url && host(series.website_url))]);
+  const today = new Date().toISOString().slice(0, 10);
+  const move: Record<string, any> = {};
+  for (const k of Object.keys(pl)) {
+    let u: URL; try { u = new URL(pl[k]); } catch { continue; }
+    const tok = new Set(rwords(u.pathname + " " + u.search));
+    // the race whose distinctive words (name, circuit, city) are in the address
+    const hit = evs.find(e => [...rwords(e.name), ...rwords(e.venues?.name), ...rwords(e.venues?.city)].some(w => !own.has(w) && tok.has(w)));
+    if (!hit) continue;
+    delete pl[k];
+    const rk = k === "timing_url" ? "timing_url" : "watch_url";
+    if (hit.end_date >= today && !hit[rk] && !move[hit.id]?.[rk]) (move[hit.id] ||= {})[rk] = u.toString();
+  }
+  for (const [evId, wl] of Object.entries(move)) {
+    const ev = evs.find(e => e.id === evId), before = await earlier("watch_link", `event_id=eq.${evId}`);
+    for (const k of Object.keys(wl)) if (before.some((p: any) => sameUrl(p.payload?.[k], wl[k]))) delete wl[k];
+    for (const k of Object.keys(wl)) {
+      const c = await linkCheck(wl[k], k === "timing_url" ? LINK_WHAT.timing_url : LINK_WHAT.watch_url.replace("this race", ev.name)); if (usage && c.usage) addUsage(usage, c.usage);
+      if (!c.ok) delete wl[k];
+    }
+    if (Object.keys(wl).length) await ins("proposals", { run_id: runId, series_id: series.id, event_id: evId, kind: "watch_link", payload: wl, evidence: { url: wl.watch_url || wl.timing_url, excerpt: [wl.watch_url && `Broadcast page for ${ev.name}`, wl.timing_url && `Live timing for ${ev.name}`].filter(Boolean).join(" · ") } });
+  }
+}
 async function proposeLinks(series: any, out: any, runId: string, url: string, usage?: any) {
   const pl: any = {};
   if (okUrl(out.stream_url) && !sameUrl(out.stream_url, series.stream_url)) pl.stream_url = out.stream_url;
@@ -553,6 +584,9 @@ async function proposeLinks(series: any, out: any, runId: string, url: string, u
   // never the same link again once it's been rejected (or while it waits for review)
   const before = await earlier("series_links", `series_id=eq.${series.id}`);
   for (const k of Object.keys(pl)) if (before.some((p: any) => sameUrl(p.payload?.[k], pl[k]))) delete pl[k];
+  // a page made for one race (e.g. "where-to-watch-the-4-hours-of-portimao", ".../zandvoort") is never a championship link:
+  // it goes to that race instead, if the race is still to come and doesn't have it yet
+  await routeRaceLinks(series, pl, runId, usage);
   // each link checked on its own page: what it shows must match what we call it
   const quotes: string[] = [];
   for (const k of Object.keys(pl)) {

@@ -393,7 +393,7 @@ async function earlier(kind: string, filter: string) {
 // live timing pages are apps (little or no text, empty between sessions), so they can't be checked by quoting the page.
 // Accepted instead when the page opens and it is official: on the championship's own domain or a known timing provider,
 // or its address says it's live timing. Results archives are refused.
-const TIMING_HOSTS = /(^|\.)(alkamelsystems\.com|alkamelcloud\.com|tsl-timing\.com|apex-timing\.com|natsoft\.com\.au|speedhive\.mylaps\.com|mylaps\.com|raceresult\.com|getraceresults\.com|wige-livetiming\.de|plus\.fiawec\.com|livetiming\.[a-z.]+|timing\.[a-z0-9-]+\.[a-z.]+)$/i;
+const TIMING_HOSTS = /(^|\.)(alkamelsystems\.com|alkamelcloud\.com|tsl-timing\.com|apex-timing\.com|natsoft\.com\.au|speedhive\.mylaps\.com|mylaps\.com|raceresult\.com|getraceresults\.com|wige-livetiming\.de|plus\.fiawec\.com|its-live\.net|[a-z0-9-]*timing[a-z0-9-]*\.[a-z.]+|livetiming\.[a-z.]+|timing\.[a-z0-9-]+\.[a-z.]+)$/i;
 const baseDomain = (h: string) => h.split(".").slice(-2).join(".");
 // live timing links found in the championship's own menu (a "Live timing" button on the official site): official by origin
 const MENU_OK = new Set<string>();
@@ -555,7 +555,7 @@ const WATCH_TASK = `Where to watch, for the whole championship (official sources
    - "broadcasters_url": the official page that lists the TV broadcasters by country (often called "Where to watch", "Broadcasters", "TV schedule"). null if there is none.
    - Both are for the WHOLE championship: never a page made for one race (e.g. "Where to watch the 4 Hours of Portimão").`;
 const TIMING_TASK = `The championship's official LIVE TIMING page, for the whole championship: the page fans open during sessions to follow positions and lap times.
-   - Find it the way a fan would: search the web for "<championship name> live timing" (also try the short name). The official result is usually at the top.
+   - Find it the way a fan would: search the web for "<championship name> live timing" (also try the short name, and the ORGANISER'S or umbrella series name, e.g. "Ultimate Cup Series live timing" for a championship run by the Ultimate Cup Series: one timing site often serves all its championships). The official result is usually at the top. A timing site that shows past events of this championship or organiser is a good sign.
    - It is on the championship's own site, or on its official timing provider's site (Al Kamel Systems for IMSA, WEC, ELMS, Asian Le Mans, Le Mans Cup and Formula E; TSL Timing for SRO and British series; the championship's own site for F1, F2, F3, F1 Academy and MotoGP).
    - Careful: many RESULTS sites are called "timing" (e.g. <championship>.alkamelsystems.com only publishes results after the sessions). Live timing shows the running order DURING sessions. For WEC, ELMS, Le Mans Cup and the Le Mans 24 Hours, live timing is inside FIAWEC+ (plus.fiawec.com, a page per championship).
    - Prefer the dedicated live timing page (often on the timing provider's site, e.g. an Al Kamel "livetiming" page) to a general "race centre", results or news page.

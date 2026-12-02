@@ -234,7 +234,7 @@ async function webSessions(series: any, events: any[]) {
 // ---------- matching ----------
 async function athletes(seriesId: string, years: number[], names?: string[]) {
   if (names?.length) return names.map((n, i) => ({ id: "t" + i, year: years[0], car_number: "", category: "", profile_id: "test-" + i, profiles: { display_name: n, last_name: n.split(/\s+/).slice(-1)[0] } }));   // dry runs only
-  const rows: any[] = await db(`entries?series_id=eq.${seriesId}&year=in.(${years.join(",")})&select=id,year,car_number,category,profile_id,profiles!inner(id,display_name,last_name,published,is_test)`);
+  const rows: any[] = await db(`entries?series_id=eq.${seriesId}&year=in.(${years.join(",")})&show_results=eq.true&select=id,year,car_number,category,profile_id,profiles!inner(id,display_name,last_name,published,is_test)`);
   return rows.filter(r => r.profiles?.published && !r.profiles?.is_test);
 }
 const lastName = (p: any) => norm(p.last_name || String(p.display_name || "").split(/\s+/).slice(-1)[0]);
@@ -319,6 +319,13 @@ function dueNow(endUtc: number, last: number | null, now = Date.now(), ai = fals
 async function due() {
   const list: any[] = await db(`series?results_source=not.is.null&select=id,name,results_source`);
   if (!list.length) return { checked: [] };
+  // results switched back on for a championship: fill in this season's finished races once
+  const refill: any[] = await db(`results_refill?select=entry_id,entries(series_id,year)`).catch(() => []) || [];
+  const refilled: any[] = [];
+  for (const r of refill) {
+    if (r.entries && list.some(x => x.id === r.entries.series_id)) refilled.push(await run(r.entries.series_id, `year=eq.${r.entries.year}&start_date=lte.${today()}`));
+    await db(`results_refill?entry_id=eq.${r.entry_id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } }).catch(() => {});
+  }
   const from = new Date(Date.now() - 72 * 36e5).toISOString(), to = new Date(Date.now() - 5 * 60000).toISOString();
   const evs: any[] = await db(`events?series_id=in.(${list.map(s => s.id).join(",")})&owner_profile_id=is.null&start_date=lte.${today()}&end_date=gte.${addDays(today(), -4)}&select=id,series_id,end_date`);
   if (!evs.length) return { checked: [] };
@@ -337,7 +344,7 @@ async function due() {
     const keys = [...ses.filter(s => ids.has(s.event_id)).map(s => ({ key: s.id, event_id: s.event_id })), ...[...ids].filter(id => !ses.some(s => s.event_id === id)).map(id => ({ key: id, event_id: id }))];
     if (keys.length) await db("results_checks?on_conflict=key", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(keys.map(k => ({ ...k, checked_at: now }))) });
   }
-  return { checked: done };
+  return { checked: done, refilled };
 }
 
 Deno.serve(async (req: Request) => {

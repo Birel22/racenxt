@@ -41,6 +41,7 @@
   function build(raw) {
     const { prof, entries, overrides, sponsors, events, sessions, mine = [], results = [] } = raw;
     const resBy = {}; for (const r of results) (resBy[r.event_id] = resBy[r.event_id] || []).push(r);
+    const hideRes = new Set(entries.filter(en => en.show_results === false).map(en => en.series_id));   // the athlete switched results off for this championship
     const hidden = new Set(overrides.filter(o => o.hidden).map(o => o.event_id));
     // the athlete's own add-ons to a race: official sessions they hid, their own schedule items and links (this page only)
     const hidSess = new Set(overrides.flatMap(o => o.hidden_sessions || []));
@@ -92,7 +93,7 @@
       EVENTS.push({
         s: e.start_date, e: e.end_date, series: sl, id, uuid: e.id, name: e.name, dur: e.duration_label || "",
         where: v.name ? (v.city ? `${v.name} · ${v.city}` : v.name) : "", country: countryOf(v), flag: flagOf(v.country_code),
-        results: (resBy[e.id] || []).sort((a, b) => String(a.local_start).localeCompare(String(b.local_start))).map(r => ({ type: r.session_type, label: r.session_label || "", start: r.local_start, session: r.session_id, pic: r.pos_class, pos: r.pos_overall, cls: r.class_name || "", status: r.status, official: r.official })),
+        results: (hideRes.has(e.series_id) ? [] : resBy[e.id] || []).sort((a, b) => String(a.local_start).localeCompare(String(b.local_start))).map(r => ({ type: r.session_type, label: r.session_label || "", start: r.local_start, session: r.session_id, pic: r.pos_class, pos: r.pos_overall, cls: r.class_name || "", status: r.status, official: r.official })),
         note: notes[e.id] || e.note || undefined, watch: e.watch_url || "", timing: e.timing_url || "", carKey, links: [...(e.links || []), ...(ovLinks[e.id] || [])].filter(l => l && /^https?:\/\//.test(l.url || ""))
       });
       // sessions of the athlete's class + sessions for everyone (karting: each class has its own; WEC/ELMS: split qualifying)

@@ -77,6 +77,7 @@ function readClassification(txt: string) {
   const col = (re: RegExp) => head.findIndex(h => re.test(h));
   const iPos = col(/^(POSITION|POS)$/), iNum = col(/^(NUMBER|NO|CAR_?(NUMBER|NO)|NR)$/), iSt = col(/^STATUS$/), iCls = col(/^(CLASS|CATEGORY|CAT)$/), iPic = col(/^(POSITION_IN_CLASS|CLASS_POSITION|PIC|POS_IN_CLASS|CLASS_POS)$/);
   const iDrv = head.map((h, i) => (/DRIVER/.test(h) && (/NAME/.test(h) || /^DRIVERS?_?\d*$/.test(h))) ? i : -1).filter(i => i >= 0);
+  const iRk = head.map((h, i) => /ROOKIE/.test(h) ? i : -1).filter(i => i >= 0);
   if (iNum < 0) return [];
   const seen = new Map<string, number>();
   return rows.filter(r => r[iNum]).map(r => {
@@ -86,8 +87,26 @@ function readClassification(txt: string) {
     const pos = parseInt(iPos >= 0 ? r[iPos] : "", 10);
     let pic = iPic >= 0 ? parseInt(r[iPic], 10) : NaN;
     if (isNaN(pic) && status === "classified" && !isNaN(pos)) { const k = norm(cls); pic = (seen.get(k) || 0) + 1; seen.set(k, pic); }
-    return { pos: isNaN(pos) ? null : pos, pic: isNaN(pic) ? null : pic, num: carNo(r[iNum]), cls, status, drivers: norm(iDrv.map(i => r[i]).join(" ")) };
+    const rookie = iRk.some(i => /^(y|yes|x|r|1|true|rookie)$/i.test((r[i] || "").trim())) || iDrv.some(i => /\(r\)/i.test(r[i] || ""));
+    return { pos: isNaN(pos) ? null : pos, pic: isNaN(pic) ? null : pic, num: carNo(r[iNum]), cls, status, drivers: norm(iDrv.map(i => (r[i] || "").replace(/\(r\)/gi, "")).join(" ")), rookie };
   });
+}
+
+// ---------- rookies: not a class. A rookie races for the overall; the rookie position comes on top ----------
+const ROOKIE = /\brookies?\b|^(r|rk)$/i;
+function rookieFix(rows: any[]) {
+  const isR = (r: any) => !!r.rookie || ROOKIE.test(String(r.cls || "").trim());
+  if (!rows.some(isR)) return rows;
+  const real = new Set(rows.filter(r => !isR(r)).map(r => norm(r.cls)));
+  const oneClass = real.size <= 1, mainCls = oneClass ? (rows.find(r => !isR(r))?.cls || "") : "";
+  let rk = 0; const order = [...rows].sort((a, b) => (a.pos ?? 1e9) - (b.pos ?? 1e9));
+  for (const r of order) {
+    const rookie = isR(r);
+    if (rookie) { r.rookie = true; r.rookie_pos = r.status === "classified" && r.pos ? ++rk : null; r.cls = mainCls; }
+    // one real class (or none): everybody's main result is the overall position, rookies counted in
+    if ((oneClass || rookie) && r.status === "classified") r.pic = r.pos ?? r.pic;
+  }
+  return rows;
 }
 
 // ---------- Formula 1: the official results pages on formula1.com ----------
@@ -208,7 +227,7 @@ async function webSessions(series: any, events: any[]) {
         return { url: j.url, official: !!j.final, rows: j.rows.map((x: any) => {
           const st = ["classified", "dnf", "dns", "dsq", "nc"].includes(x.status) ? x.status : "classified", cls = x.cls || "";
           let pic: number | null = null; if (st === "classified" && x.pos) { const k = norm(cls); pic = (seen.get(k) || 0) + 1; seen.set(k, pic); }
-          return { pos: x.pos ?? null, pic, num: carNo(x.num), cls, status: st, drivers: norm(x.drivers) };
+          return { pos: x.pos ?? null, pic, num: carNo(x.num), cls, status: st, drivers: norm(x.drivers), rookie: x.rookie === true };
         }) };
       } });
     }
@@ -285,12 +304,12 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
   for (const ev of events) {
     const evSess = sessions.filter(s => (s.event_id ? s.event_id === ev.id : s.date >= addDays(ev.start_date, -1) && s.date <= addDays(ev.end_date || ev.start_date, 1)) && s.when <= nowIso);
     const ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(qualifying,race)&select=id,type,label,local_start`);
-    const existing: any[] = await db(`results?event_id=eq.${ev.id}&select=id,profile_id,session_key,official,pos_class,pos_overall,status`);
+    const existing: any[] = await db(`results?event_id=eq.${ev.id}&select=id,profile_id,session_key,official,pos_class,pos_overall,pos_rookie,status`);
     for (const s of evSess) {
       let got: any = null;
       try { got = await s.load(); } catch (_) { got = null; }
       if (!got || !got.rows.length) { out.missing.push(`${ev.name}: ${s.label}`); continue; }
-      const rows = got.rows, pick = { url: got.url, official: got.official };
+      const rows = rookieFix(got.rows), pick = { url: got.url, official: got.official };
       if (opt.dry) (out as any).read = [...((out as any).read || []), `${ev.name} · ${s.label}: ${rows.length} rows`];
       out.sessions++;
       const t = Date.parse(s.when + ":00Z");
@@ -304,11 +323,11 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
         // a file without driver names: the car number
         const row = byName.find(r => r.num === num) || (byName.length === 1 ? byName[0] : null) || byName.find(r => sameCls(a.category, r.cls)) || (byNum && !byNum.drivers ? byNum : null);
         if (!row) continue;
-        const rec = { event_id: ev.id, profile_id: a.profile_id, session_id: sessionId, session_key: s.folder, session_type: s.type, session_label: s.label, local_start: s.when, car_number: row.num, class_name: row.cls || null, pos_class: row.pic, pos_overall: row.pos, status: row.status, official: pick.official, source_url: pick.url };
-        if (opt.dry) { out.found.push({ athlete: a.profiles.display_name, race: ev.name, session: s.label, car: row.num, cls: row.cls, pos_class: row.pic, pos_overall: row.pos, status: row.status, official: pick.official, file: pick.url.split('/').slice(-2).join('/') }); continue; }
+        const rec = { event_id: ev.id, profile_id: a.profile_id, session_id: sessionId, session_key: s.folder, session_type: s.type, session_label: s.label, local_start: s.when, car_number: row.num, class_name: row.cls || null, pos_class: row.pic, pos_overall: row.pos, pos_rookie: row.rookie_pos ?? null, status: row.status, official: pick.official, source_url: pick.url };
+        if (opt.dry) { out.found.push({ athlete: a.profiles.display_name, race: ev.name, session: s.label, car: row.num, cls: row.cls, pos_class: row.pic, pos_overall: row.pos, pos_rookie: row.rookie_pos ?? null, status: row.status, official: pick.official, file: pick.url.split('/').slice(-2).join('/') }); continue; }
         const old = existing.find(x => x.profile_id === a.profile_id && x.session_key === s.folder);
         if (old && old.official && !pick.official) { out.unchanged++; continue; }   // a provisional result never replaces the official one
-        if (old && old.official === rec.official && old.pos_class === rec.pos_class && old.pos_overall === rec.pos_overall && old.status === rec.status) { out.unchanged++; continue; }
+        if (old && old.official === rec.official && old.pos_class === rec.pos_class && old.pos_overall === rec.pos_overall && old.pos_rookie === rec.pos_rookie && old.status === rec.status) { out.unchanged++; continue; }
         await db("results?on_conflict=event_id,profile_id,session_key", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ ...rec, checked_at: new Date().toISOString() }) });
         out.published++;
       }

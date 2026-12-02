@@ -199,6 +199,8 @@ function normLabel(label: string) {
   m = l.match(/^(first|second|third|1st|2nd|3rd)\s+qualifying$/i); if (m) return `Qualifying ${ORD[m[1].toLowerCase()]}`;
   return l.replace(/^\w/, c => c.toUpperCase());
 }
+// rookie / women's / overall labels: standings inside the same race, never a class
+const TROPHY = /\brookies?\b|\bwom[ae]n\b|\bladies\b|^(absolute|overall|general|r)$|\(overall\)/i;
 // ---------- classes: a session's class, in the championship's official names ----------
 const FORMAT_WORDS: Record<string, string> = {
   shared: "the classes share practice and races; some sessions may be for one class only (e.g. qualifying per class)",
@@ -515,7 +517,7 @@ Task: the race calendar, nothing else.
 6. If official sources disagree on a date, use the most recent one and say so in "doubts".
 7. Official announcements often show the calendar only as a picture, which you can't read: give the address of the official page announcing the ${year + 1} calendar in "announcement_url" (we read its pictures), even if its text has no dates.
 8. Fallback, only for rounds whose exact dates the official sites don't give in text: reliable motorsport press or the circuit's own official website (e.g. formula1.com, motorsport.com, autosport.com, the-race.com, racer.com, sportscar365.com, dailysportscar.com, endurance-info.com, speedweek.com). Use such a round only when at least 2 independent sources give the same race day (the last day of the weekend); the first day often differs between sources (some count practice or the Thursday): that is not a disagreement, use the earliest first day given. Then set "source": "press" and list the addresses in "sources". If the race days differ, keep the round in "tbc" with both versions in "when". Rounds read on official pages have "source": "official".
-9. Classes: only for a championship whose classes race TOGETHER, on track at the same time in the same race, when not every class races at every round (e.g. IMSA: GTP, LMP2, GTD PRO, GTD share each race; some rounds are GT only). Separate championships that only share race weekends, each with its own races and title, are NOT classes (e.g. MotoGP, Moto2 and Moto3, WorldSBK and WorldSSP, IMSA and Michelin Pilot Challenge, F1 and F2, WRC and Junior WRC): then "classes" is []. When it applies, list the classes in "classes" with their official short names${(series.classes || []).length ? " (use the known classes' names)" : ""}. Otherwise "classes" is []. (Which class races where is checked separately: don't research it.)
+9. Classes: only for a championship whose classes race TOGETHER, on track at the same time in the same race, when not every class races at every round (e.g. IMSA: GTP, LMP2, GTD PRO, GTD share each race; some rounds are GT only). Rookie, junior or women's trophies within the same race are NOT classes either. Separate championships that only share race weekends, each with its own races and title, are NOT classes (e.g. MotoGP, Moto2 and Moto3, WorldSBK and WorldSSP, IMSA and Michelin Pilot Challenge, F1 and F2, WRC and Junior WRC): then "classes" is []. When it applies, list the classes in "classes" with their official short names${(series.classes || []).length ? " (use the known classes' names)" : ""}. Otherwise "classes" is []. (Which class races where is checked separately: don't research it.)
 10. If you find NO race still to come (this year's season is over and next season's calendar has none for this championship), find out why from the organiser's official news: was it renamed, replaced by another series (give that series' exact official name), merged, cancelled, paused for a year, or simply not announced yet? Put the answer in "series_status" with the official page that says it. If races are coming, "series_status" is null.
 JSON schema:
 {"website_url": string|null, "calendar_url": string|null, "announcement_url": string|null, "classes": [string],
@@ -691,7 +693,7 @@ async function computeCalendar(series: any, src: any) {
         sessions: isTbc(e.timetable_note) ? [] : cleanSessions(conv ? toCircuitTime(e.sessions, zone, tz) : e.sessions, e.start_date, e.end_date || e.start_date) };
     });
   // classes on a shared calendar: the known names win; a round with every class is stored as null (= all)
-  const allCls: string[] = (series.classes || []).length ? series.classes : [...new Map((Array.isArray(out.classes) ? out.classes : []).map((c: any) => String(c || "").trim()).filter(Boolean).map((c: string) => [clsKey(c), c])).values()];
+  const allCls: string[] = (series.classes || []).length ? series.classes : [...new Map((Array.isArray(out.classes) ? out.classes : []).map((c: any) => String(c || "").trim()).filter(Boolean).filter((c: string) => !TROPHY.test(c)).map((c: string) => [clsKey(c), c])).values()];
   out.classes = allCls.length > 1 ? allCls : [];
   // the official announcement's calendar picture: read when some rounds are undated or only from the press
   if (out.announcement_url && ((out.tbc || []).length || found.some((e: any) => e.source === "press"))) {
@@ -1156,6 +1158,7 @@ Official sources only: the championship's or organiser's website, official docum
 2. List the classes (categories) of this championship, with the short names the championship uses (e.g. KZ2, OK, OKJ, MINI; or Hypercar, LMP2, LMP3, LMGT3; or Pro, Gold, Silver, Bronze).
    A class is any group with its own classification and podium under this championship's name: a different kind of car (e.g. Hypercar, LMP2, LMGT3; KZ2, OK karts), or a category by FIA driver rating in the same cars (e.g. GT World Challenge Pro / Gold / Silver / Bronze Cup, ELMS LMP2 Pro/Am, EEPC Bronze Cup). Driver-rating categories race in the same sessions, so they are "shared" (an extra session for one of them, e.g. a Bronze-driver practice, is fine).
    NOT classes: separate championships that only share the weekend, each with its own title (e.g. MotoGP, Moto2 and Moto3; WorldSBK and WorldSSP; F1 and F2).
+   NOT classes: rookie, junior, women's or other trophies and standings for drivers racing in the same cars and the same classification (e.g. a "Rookie Cup", "Rookie", "Woman" or "Absolute"/"Overall" label): those drivers still race for the overall. Leave them out of "classes".
 3. Decide the format from the official timetable of a recent event:
    - "none": one class only.
    - "shared": the classes race together in the same races (and mostly the same practice); a few sessions may be for one class only (e.g. qualifying per class).
@@ -1174,7 +1177,7 @@ async function classFormatJob(series: any, runId: string, src: any = null) {
     try { const d = await ask(SYS(), classFormatPrompt(series, new Date().getUTCFullYear(), src) + CLASS_DEEP, 14, [STRONG]); addUsage(usage, d.usage); addTrace(trace, d.trace); if (Array.isArray(d.out.classes) && d.out.classes.filter(Boolean).length >= 2) out = d.out; } catch (_) { /* keep the first answer */ }
   }
   const fmt = ["none", "shared", "separate"].includes(out.class_format) ? out.class_format : null;
-  const classes = [...new Set((Array.isArray(out.classes) ? out.classes : []).map((c: any) => String(c || "").trim()).filter(Boolean))].slice(0, 30) as string[];
+  const classes = [...new Set((Array.isArray(out.classes) ? out.classes : []).map((c: any) => String(c || "").trim()).filter(Boolean).filter((c: string) => !TROPHY.test(c)))].slice(0, 30) as string[];
   if (!fmt || (fmt !== "none" && classes.length < 2)) return { result: "no_change", summary: "Classes: no official timetable or results found to tell.", usage, pages: [], trace: { ...trace, answer: out } };
   const k = (x: string) => x.toUpperCase().replace(/[^A-Z0-9]/g, "");
   const same = fmt === (series.class_format || "none") && (fmt === "none" || (classes.length === (series.classes || []).length && classes.every(c => (series.classes || []).some((x: string) => k(x) === k(c)))));
@@ -1740,8 +1743,8 @@ async function readResultsWeb(b: any) {
 Where its official results are published: ${src.url}${src.example_url ? `\nExample of one session's classification (same site): ${src.example_url}` : ""}
 Find the official classification of this session: ${b.event_name} (${b.date}) – ${b.label} (${b.type}).${Array.isArray(b.classes) && b.classes.length ? `\nWe only need these classes/categories: ${b.classes.join(", ")} (if the results are split by category, open each of these and give their rows, with "cls" set to the category).` : ""}
 Open only official pages. Start from the results page above: if its address points to one round (e.g. r=5 or a round name), go back to the season's list of rounds or change the round in the address to reach THIS round. If it isn't published yet, say so.
-Copy every classified car, in order. "drivers": all driver names of that car. "status": classified, dnf, dns, dsq or nc. "cls": the car's class or category if the page shows one.
-JSON schema: {"found": boolean, "url": string|null, "final": boolean (true if marked final/official, false if provisional), "rows": [{"pos": number|null, "num": string, "drivers": string, "cls": string|null, "status": string}]}`;
+Copy every classified car, in order. "drivers": all driver names of that car. "status": classified, dnf, dns, dsq or nc. "cls": the car's class or category if the page shows one. A rookie mark (a "Rookie" category, an "R" or "(R)" next to the driver) is not a class: set "rookie": true on that row instead.
+JSON schema: {"found": boolean, "url": string|null, "final": boolean (true if marked final/official, false if provisional), "rows": [{"pos": number|null, "num": string, "drivers": string, "cls": string|null, "rookie": boolean, "status": string}]}`;
   const { out, usage } = await ask(SYS(), user, 6, [FAST, STRONG], 2);
   await ins("ai_usage", { feature: "results_read", model: usage.model || FAST, input_tokens: usage.input, output_tokens: usage.output, cost_usd: usage.cost_usd }).catch(() => {});
   return json({ found: !!out?.found, url: out?.url || src.url, final: out?.final !== false, rows: Array.isArray(out?.rows) ? out.rows : [] });

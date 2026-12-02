@@ -390,6 +390,23 @@ async function earlier(kind: string, filter: string) {
   return await db(`proposals?${filter}&kind=eq.${kind}&status=in.(rejected,pending)&select=status,payload&order=created_at.desc&limit=30`).catch(() => []) || [];
 }
 // a found link, checked on the page itself: it must really be what we say it is (quote kept as evidence)
+// live timing pages are apps (little or no text, empty between sessions), so they can't be checked by quoting the page.
+// Accepted instead when the page opens and it is official: on the championship's own domain or a known timing provider,
+// or its address says it's live timing. Results archives are refused.
+const TIMING_HOSTS = /(^|\.)(alkamelsystems\.com|alkamelcloud\.com|tsl-timing\.com|apex-timing\.com|natsoft\.com\.au|speedhive\.mylaps\.com|mylaps\.com|raceresult\.com|getraceresults\.com|wige-livetiming\.de|livetiming\.[a-z.]+|timing\.[a-z0-9-]+\.[a-z.]+)$/i;
+const baseDomain = (h: string) => h.split(".").slice(-2).join(".");
+async function timingOk(url: string, series: any) {
+  if (!okUrl(url)) return false;
+  const h = host(url), site = host(series.website_url || "");
+  if (/\/results?\b|archive|classification/i.test(new URL(url).pathname) && !/live/i.test(url)) return false;
+  const official = (site && baseDomain(h) === baseDomain(site)) || TIMING_HOSTS.test(h) || /live-?timing|timing/i.test(url);
+  if (!official) return false;
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 10000);
+    const r = await fetch(url, { redirect: "follow", signal: ctl.signal, headers: { "user-agent": "Mozilla/5.0 (whatsthelink link check)" } }); clearTimeout(t);
+    return r.status < 400 || r.status === 403;   // some timing sites block bots but open fine in a browser
+  } catch { return false; }
+}
 async function linkCheck(url: string, what: string) {
   const c: any = await checkSource(url, [what], [STRONG]);
   return { ok: !!(c && c.readable && c.found), quote: c?.items?.[0]?.quote || null, usage: c?.usage || null };
@@ -484,7 +501,7 @@ const DEEP = "\nA first search didn't find the timetable. Look harder: search th
 const WATCH_TASK = `Where to watch, for the whole championship (official sources only):
    - "stream_url": the championship's official live stream, i.e. its own streaming service or official live channel (e.g. F1 TV, MotoGP VideoPass, FIA WEC+, the official YouTube live page). null if there is none.
    - "broadcasters_url": the official page that lists the TV broadcasters by country (often called "Where to watch", "Broadcasters", "TV schedule"). null if there is none.
-   - "timing_url": the championship's official LIVE TIMING page, the one fans open during sessions to follow positions and lap times: on the championship's own site, or the official timing provider's page for this championship (e.g. Al Kamel Systems for the ELMS and Asian Le Mans Series). Usually the same address all season. Never an unofficial or fan-made timing site, never a results archive. null if there is none.`;
+   - "timing_url": the championship's official LIVE TIMING page, the one fans open during sessions to follow positions and lap times. Find it the way a fan would: search the web for "<championship name> live timing" (also try the short name); the official result is usually at the top. It is on the championship's own site, or on its official timing provider's site (Al Kamel Systems for IMSA, WEC, ELMS, Asian Le Mans and Le Mans Cup; TSL Timing for SRO and British series; Apex Timing or the championship's own site for karting; the championship's own site for F1, F2, F3, F1 Academy and MotoGP). Usually the same address all season. A live timing page often looks empty between sessions: that is fine. Never an unofficial or fan-made timing site, never a results archive. null only if there really is none.`;
 const sameUrl = (a: unknown, b: unknown) => {
   if (!a || !b) return false;
   const c = (u: unknown) => String(u).replace(/[/#?]+$/, "").replace(/^https?:\/\/(www\.)?/, "").toLowerCase();
@@ -537,6 +554,7 @@ async function proposeLinks(series: any, out: any, runId: string, url: string, u
   // each link checked on its own page: what it shows must match what we call it
   const quotes: string[] = [];
   for (const k of Object.keys(pl)) {
+    if (k === "timing_url") { if (!(await timingOk(pl[k], series))) delete pl[k]; continue; }
     const c = await linkCheck(pl[k], LINK_WHAT[k]); if (usage && c.usage) addUsage(usage, c.usage);
     if (!c.ok) delete pl[k]; else if (c.quote) quotes.push(`“${c.quote}”`);
   }

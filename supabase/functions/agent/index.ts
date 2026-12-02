@@ -1743,7 +1743,7 @@ Open only official pages. Start from the results page above: if its address poin
 Copy every classified car, in order. "drivers": all driver names of that car. "status": classified, dnf, dns, dsq or nc. "cls": the car's class or category if the page shows one.
 JSON schema: {"found": boolean, "url": string|null, "final": boolean (true if marked final/official, false if provisional), "rows": [{"pos": number|null, "num": string, "drivers": string, "cls": string|null, "status": string}]}`;
   const { out, usage } = await ask(SYS(), user, 6, [FAST, STRONG], 2);
-  await ins("ai_usage", { kind: "results_read", series_id: series.id, usage }).catch(() => {});
+  await ins("ai_usage", { feature: "results_read", model: usage.model || FAST, input_tokens: usage.input, output_tokens: usage.output, cost_usd: usage.cost_usd }).catch(() => {});
   return json({ found: !!out?.found, url: out?.url || src.url, final: out?.final !== false, rows: Array.isArray(out?.rows) ? out.rows : [] });
 }
 
@@ -1761,7 +1761,7 @@ Answer with JSON only: {"found": boolean, "final": boolean (true unless the docu
   const j = await r.json();
   if (!r.ok) return json({ found: false, rows: [], error: j?.error?.message || String(r.status) });
   const inp = j.usage?.input_tokens || 0, outp = j.usage?.output_tokens || 0; usage.input += inp; usage.output += outp; usage.cost_usd += priceOf(FAST, inp, outp);
-  await ins("ai_usage", { kind: "results_pdf", series_id: b.series_id || null, usage }).catch(() => {});
+  await ins("ai_usage", { feature: "results_pdf", model: FAST, input_tokens: usage.input, output_tokens: usage.output, cost_usd: usage.cost_usd }).catch(() => {});
   const out = parseJson((j.content || []).filter((x: any) => x.type === "text").map((x: any) => x.text).join("\n"));
   return json({ found: !!out?.found, final: out?.final !== false, rows: Array.isArray(out?.rows) ? out.rows : [], cost_usd: usage.cost_usd });
 }

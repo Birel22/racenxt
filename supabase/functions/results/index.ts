@@ -290,6 +290,7 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
       try { got = await s.load(); } catch (_) { got = null; }
       if (!got || !got.rows.length) { out.missing.push(`${ev.name}: ${s.label}`); continue; }
       const rows = got.rows, pick = { url: got.url, official: got.official };
+      if (opt.dry) (out as any).read = [...((out as any).read || []), `${ev.name} · ${s.label}: ${rows.length} rows`];
       out.sessions++;
       const t = Date.parse(s.when + ":00Z");
       const mine = ours.filter(o => o.type === s.type).sort((a, b) => Math.abs(Date.parse(a.local_start + "Z") - t) - Math.abs(Date.parse(b.local_start + "Z") - t))[0];

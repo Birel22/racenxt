@@ -129,7 +129,7 @@
   .live b{color:var(--ink)}
   .dot{width:8px;height:8px;border-radius:50%;background:#5fcf6e;box-shadow:0 0 0 4px rgba(95,207,110,.18);animation:pulse 2.4s ease-in-out infinite}
   @keyframes pulse{50%{box-shadow:0 0 0 7px rgba(95,207,110,.05)}}
-  .vp .cover{position:absolute;inset:54px 0 0;background:#0B0C0F;transition:opacity .6s;z-index:1;display:grid;place-items:center}
+  .vp .cover{position:absolute;inset:54px 0 0;background:#0B0C0F url(img/phone-poster.webp) top/100% auto no-repeat;transition:opacity .6s;z-index:1;display:grid;place-items:center}
   .vp .cover.off{opacity:0;pointer-events:none}
   .vp .cover i{width:28px;height:28px;border-radius:50%;border:3px solid #2a2c33;border-top-color:var(--acc);animation:spin .9s linear infinite}
   @keyframes spin{to{transform:rotate(360deg)}}
@@ -322,7 +322,7 @@
               <iframe id="demo" title="A live Race Hub" tabindex="-1" aria-hidden="true"></iframe>
               <div class="tap" id="tap"></div>
               <div class="call" id="call"></div><div class="ring" id="ring"></div>
-              <div class="cover" id="cover"><i></i></div>
+              <div class="cover" id="cover"></div>
               <div class="home"></div>
             </div>
             <div class="gloss"></div>

@@ -282,7 +282,7 @@ function fillCar(series){
   if (multiCar(series)) {
     // several cars: one block per car (photo, number, drivers, specs when the car is in the library)
     const L2 = tm.list;
-    document.getElementById("tt-hdc").innerHTML = `<div class="tt-head ${series}"><h3 id="tt-title">${esc(LABEL[series])}</h3><small>${L2.map(t => "#" + esc(t.num)).join(" · ")}</small></div>`;
+    document.getElementById("tt-hdc").innerHTML = `<div class="tt-head ${series}"><h3 id="tt-title">${esc((RNX.series.find(x => x.slug === series) || {}).name || LABEL[series])}</h3><small>${L2.map(t => "#" + esc(t.num)).join(" · ")}</small></div>`;
     document.getElementById("tt-body").innerHTML = L2.map(t => { const k = CARS[t.car]; return `<section class="car-one">${k ? `<h4 class="car-one-h">${esc(k.name)}</h4>` : ""}${k && k.img ? `<img class="car-img" src="${k.img}" alt="${esc(k.name)}">` : ""}${box(t)}${k ? `<div class="car-specs">${(k.veh && window.RNX_CARSPECS ? RNX_CARSPECS(k.veh) : k.specs).map(([a, v]) => `<div class="spec"><span>${esc(L(a))}</span><span>${esc(L(v))}</span></div>`).join("")}</div>` : ""}</section>`; }).join("");
     document.getElementById("tt-ft").innerHTML = "";
     return;

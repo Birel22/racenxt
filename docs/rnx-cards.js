@@ -345,19 +345,21 @@
   // ---------- C: race day ----------
   function day(ctx, d, o) {
     const races = want(o).sched === "all" || want(o).sched === "qr" ? (d.sessions || []).filter(isRace) : pick(d, o);
-    const s = races.find(x => x.date === d.today) || races.find(x => x.date >= (d.today || "")) || races[0];
+    const chosen = o.session && (d.sessions || []).find(x => skey(x) === o.session);
+    const s = chosen || races.find(x => x.date === d.today) || races.find(x => x.date >= (d.today || "")) || races[0];
     const TZ = 240;
     const blockH = 62 + 30 + 40 + (s ? TZ * .74 + 30 : 110) + 56 + (o.tz2 && s ? 46 : 0);
     const top = frame(ctx, d, o, "RACE DAY", true, blockH);
     let y = top;
     if (!drawLogo(ctx, o.seriesLogo, 72, y + 28, 240, 54)) txt(ctx, (d.series || "").toUpperCase(), 72, y + 40, hf(700, 28), SOFT, "left", 3);
     y += 62 + 30 + 10;
-    txt(ctx, s ? `LIGHTS OUT  ·  ${zab(d.tz, s.utc)}` : "LIGHTS OUT", 74, y, hf(700, 28), OR, "left", 4);
+    const head = s && !isRace(s) ? (s.label || "SESSION").toUpperCase() : "LIGHTS OUT";   // a practice or qualifying picked by hand gets its own name
+    txt(ctx, clip(ctx, s ? `${head}  ·  ${zab(d.tz, s.utc)}` : head, hf(700, 28), 900), 74, y, hf(700, 28), OR, "left", 4);
     y += 30;
     if (s) { y += TZ * .74; txt(ctx, s.time, 56, y, hf(800, TZ, true), TXT); y += 30; }
     else { y += 90; txt(ctx, dateRange(d.start, d.end), 64, y, hf(800, 110, true), TXT); y += 20; }
     y += 30;
-    const line = [races.length > 1 && s ? (s.label || "").toUpperCase() : "", (d.event || "").toUpperCase()].filter(Boolean).join("  ·  ");
+    const line = [races.length > 1 && s && isRace(s) ? (s.label || "").toUpperCase() : "", (d.event || "").toUpperCase()].filter(Boolean).join("  ·  ");
     txt(ctx, clip(ctx, line, hf(800, 42, true), 940), 72, y, hf(800, 42, true), TXT, "left", 1);
     if (o.tz2 && s) txt(ctx, `${t2(s, o.tz2.zone)}  ${zab(o.tz2.zone, s.utc)}`, 74, y + 46, hf(600, 28), SOFT, "left", 2.5);
     cta(ctx, "WATCH LIVE", o);

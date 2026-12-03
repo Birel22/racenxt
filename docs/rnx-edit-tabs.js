@@ -435,8 +435,9 @@
     saved.photos = saved.photos || {}; saved.frames = saved.frames || {};
     saved.show = Object.assign({ logo: true, sponsors: true, sched: "all" }, saved.show || {});
     // sessions shown: chosen per card; Race week starts with the race(s) only, the others with everything
-    saved.schedK = Object.assign({ week: "r" }, saved.schedK || {});
-    const schedOf = k => saved.schedK[k] || saved.show.sched || "all";
+    saved.schedK2 = Object.assign({ week: "r", weekend: "all", clear: "all", day: "r" }, saved.schedK2 || {});
+    saved.daySess = saved.daySess || {};   // Race day shows one session: picked per race
+    const schedOf = k => saved.schedK2[k] || "all";
     const nmOf = x => typeof x === "object" && x ? (x.en || "") : (x || "");
     const seriesName = sl => ((X.R.series || []).find(s => s.slug === sl) || {}).name || (X.R.label || {})[sl] || "";
     const upcoming = (X.R.events || []).filter(e => e.e >= X.TODAY).sort((a, b) => a.s.localeCompare(b.s)).slice(0, 12);
@@ -489,6 +490,7 @@
         <div class="wt-adj-chips" id="wt-sh-sp">${sps.map(x => `<button type="button" class="wt-chip" data-sp="${x.id}" aria-pressed="false" title="${X.esc(x.name)}"><img src="${X.esc(X.spLogo(x))}" alt="${X.esc(x.name)}"></button>`).join("")}</div>` : ""}
         <div class="wt-adj-row" id="wt-adj-ink" hidden><span>Text</span><div class="wt-seg2" role="radiogroup" aria-label="Text colour">${[["light", "White"], ["dark", "Black"]].map(([v, l]) => `<button type="button" role="radio" data-ink="${v}" aria-checked="false">${l}</button>`).join("")}</div></div>
         <div class="wt-adj-row" id="wt-adj-sched"><span>Schedule</span><div class="wt-seg2" role="radiogroup" aria-label="Schedule">${[["all", "All"], ["qr", "Q + Races"], ["r", "Races"], ["custom", "Custom"]].map(([v, l]) => `<button type="button" role="radio" data-sched="${v}">${l}</button>`).join("")}</div></div>
+        <div class="wt-adj-row" id="wt-adj-sess" hidden><span>Session</span><label class="wt-sel"><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Session</span><select id="wt-sess"></select></label></div>
         <div class="wt-adj-row wt-cus-row" id="wt-cus-row" hidden><span id="wt-cus-sum">All sessions</span><button type="button" class="wt-tz-b" id="wt-cus-b"><span>Choose</span></button></div>
         <div class="wt-adj-row"><span>Second time zone</span><button type="button" class="wt-tz-b" id="wt-sh-tz" aria-haspopup="dialog"><span>Off</span></button></div>
       </div>
@@ -521,7 +523,7 @@
         sessions: t ? t.sessions.map(s => ({ date: s.date, time: X.HM(s.time), utc: s.utc, label: nmOf(s.label), type: s.type })) : [] };
     };
     let logos = [], athLogo = null, serLogo = null;
-    const opts = (ghost, k = S2.kind) => ({ photo: S2.photo, logo: athLogo, seriesLogo: serLogo, focal: focal(), frame: frame(), tz2: saved.tz2 ? { zone: saved.tz2, city: saved.tz2city || (TZS.find(z => z[1] === saved.tz2) || [""])[0] || saved.tz2.split("/").pop().replace(/_/g, " ") } : null, logos, ghost, layout: S2.layout, show: Object.assign({}, saved.show, { sched: schedOf(k) }), custom: customOf() });
+    const opts = (ghost, k = S2.kind) => ({ photo: S2.photo, logo: athLogo, seriesLogo: serLogo, focal: focal(), frame: frame(), tz2: saved.tz2 ? { zone: saved.tz2, city: saved.tz2city || (TZS.find(z => z[1] === saved.tz2) || [""])[0] || saved.tz2.split("/").pop().replace(/_/g, " ") } : null, logos, ghost, layout: S2.layout, show: Object.assign({}, saved.show, { sched: schedOf(k) }), custom: customOf(), session: k === "day" ? saved.daySess[evKey()] || null : null });
 
     // draw: the card being looked at first (and its image, ready for sharing), the others right after
     let raf = 0;
@@ -573,8 +575,13 @@
       // "Race" when the weekend has a single race
       const nr = data().sessions.filter(rnxCards.isRace).length, rb = adj.querySelector('[data-sched="r"]'), qb = adj.querySelector('[data-sched="qr"]');
       if (rb) rb.textContent = nr === 1 ? "Race" : "Races"; if (qb) qb.textContent = nr === 1 ? "Q + Race" : "Q + Races";
-      const cus = schedOf(S2.kind) === "custom"; adj.querySelector("#wt-cus-row").hidden = !cus;
-      if (cus) { const n = customOf().length, t = data().sessions.length; adj.querySelector("#wt-cus-sum").textContent = n === t ? "All sessions" : `${n} session${n === 1 ? "" : "s"} of ${t}`; }
+      adj.querySelector("#wt-cus-row").hidden = true;   // Custom opens the picker straight away (tap Custom again to change it)
+      const ss = data().sessions, sk = rnxCards.skey, sel = adj.querySelector("#wt-sess");
+      const def = (ss.find(rnxCards.isRace) || ss[0]);
+      const cur = saved.daySess[evKey()] && ss.some(x => sk(x) === saved.daySess[evKey()]) ? saved.daySess[evKey()] : def ? sk(def) : "";
+      const wdy = x => new Date(x.date + "T12:00").toLocaleDateString("en-GB", { weekday: "short" });
+      sel.innerHTML = ss.length ? ss.map(x => `<option value="${X.esc(sk(x))}"${sk(x) === cur ? " selected" : ""}>${X.esc(x.label || "Session")} · ${wdy(x)} ${x.time}</option>`).join("") : `<option>Times coming soon</option>`;
+      sel.disabled = !ss.length;
       adj.querySelectorAll("[data-ink]").forEach(b => b.setAttribute("aria-checked", String((saved.ink || "light") === b.dataset.ink)));
       document.documentElement.classList.toggle("wt-ink-dark", saved.ink === "dark");   // black text: a light checkerboard behind it
       const chips = adj.querySelector("#wt-sh-sp"); if (chips) chips.hidden = saved.show.sponsors === false;
@@ -613,7 +620,8 @@
       opener = document.activeElement; S2.adj = true; syncControls();
       adj.querySelector("#wt-adj-k").textContent = NAMES[S2.kind];
       const CL = S2.kind === "clear";
-      adj.querySelector("#wt-adj-sched").hidden = false;   // every card can choose its sessions
+      adj.querySelector("#wt-adj-sched").hidden = S2.kind === "day";   // Race day is one session: a "Session" menu instead
+      adj.querySelector("#wt-adj-sess").hidden = S2.kind !== "day";
       adj.querySelector("#wt-adj-ink").hidden = !CL;
       adj.classList.toggle("clear", CL);   // no photo, logo or partners on Schedule only
       adj.querySelectorAll(".wt-adj-zoom, [data-sw], #wt-sh-sp").forEach(x => { const row = x.closest(".wt-adj-row") || x; row.style.display = CL || (x.id === "wt-sh-sp" && saved.show.sponsors === false) ? "none" : ""; });
@@ -657,7 +665,7 @@
       if (k === "sponsors" && saved.show.sponsors && !(saved.sp || []).length) { saved.sp = sps.slice(0, 4).map(x => x.id); await refreshLogos(); }
       syncControls(); keep(); render(true);
     });
-    adj.querySelectorAll("[data-sched]").forEach(b => b.onclick = () => { saved.schedK[S2.kind] = b.dataset.sched; syncControls(); keep(); render(true); if (b.dataset.sched === "custom") openCus(); });
+    adj.querySelectorAll("[data-sched]").forEach(b => b.onclick = () => { saved.schedK2[S2.kind] = b.dataset.sched; syncControls(); keep(); render(true); if (b.dataset.sched === "custom") openCus(); });
     // the Custom picker: every session of this race, grouped by day, tap to include / leave out
     function openCus() {
       const ss = data().sessions, on = new Set(customOf()), byDay = {};
@@ -674,6 +682,7 @@
       setTimeout(() => adj.querySelector("#wt-cus-done").focus({ preventScroll: true }), 50);
     }
     adj.querySelector("#wt-cus-b").onclick = openCus;
+    adj.querySelector("#wt-sess").onchange = e => { saved.daySess[evKey()] = e.target.value; keep(); render(true); };
     adj.querySelector("#wt-cus-done").onclick = () => { adj.querySelector("#wt-cus").hidden = true; adj.querySelector("#wt-cus-b").focus({ preventScroll: true }); };
     adj.querySelectorAll("[data-ink]").forEach(b => b.onclick = () => { saved.ink = b.dataset.ink; syncControls(); keep(); render(true); });
     adj.querySelectorAll("[data-sp]").forEach(b => b.onclick = async () => {

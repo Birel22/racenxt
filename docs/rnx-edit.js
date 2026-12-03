@@ -170,7 +170,9 @@
   .rx-row-t b{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .rx-row-t small{font-size:13.5px;color:#a9abb2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .rx-row-t small.warn{color:#f2b20f}
-  .rx-row-y{font:700 14px 'Barlow Condensed';color:#7d808a}
+  .rx-row-y{font:700 14px 'Barlow Condensed';color:#7d808a;display:inline-flex;align-items:center;gap:8px}
+  .rx-warn{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#ffb020;color:#16181d;font:800 15px/1 Barlow,sans-serif;cursor:pointer;box-shadow:0 0 0 4px rgba(255,176,32,.16)}
+  .rx-warn:focus-visible{outline:2px solid #fff;outline-offset:2px}
   .rx-chev{width:18px;height:18px;color:#5d6069}
   .rx-menu{position:absolute;z-index:960;width:min(300px,calc(100vw - 28px));background:#17181d;border:1px solid #33363d;border-radius:16px;padding:6px;font:15px Barlow,system-ui,sans-serif;color:#f4f4f2;box-shadow:0 20px 50px rgba(0,0,0,.55)}
   .rx-menu-h{display:flex;align-items:center;gap:12px;padding:10px 10px 12px}
@@ -914,7 +916,7 @@
     const lg = s => s?.logo_url ? `<img src="${esc(s.logo_url)}" alt="">` : `<span class="rx-lgt">${esc(s?.short_name || "")}</span>`;
     const strip = document.createElement("section"); strip.className = "rx-season rx-only"; strip.id = "rx-season";
     strip.innerHTML = `<div class="rx-season-h"><div><b>Your season</b><span>${(() => { const n = new Set(R.entries.map(e => e.series_id)).size, c = R.entries.length; return !c ? "Add the championships you race in" : `${n} championship${n > 1 ? "s" : ""}${c > n ? ` · ${c} cars` : ""}`; })()}</span></div><button class="rx-b pri" id="rx-add">${PLUS} Add</button></div>
-      ${R.entries.length ? `<div class="rx-rows">${R.entries.map(e => { const d = [(e.series?.classes || []).length > 1 && e.category ? esc(e.category) : "", e.car_number ? "#" + esc(e.car_number) : "", esc(e.team || ""), esc(e.vehicles?.name || "")].filter(Boolean); return `<button class="rx-row" data-e="${e.id}" style="--c:${esc(e.color || "#8a8d96")}"><span class="rx-row-lg">${lg(e.series)}</span><span class="rx-row-t"><b>${esc(e.series?.name || "")}</b><small class="${d.length ? "" : "warn"}">${d.length ? d.join(" · ") : "Add your number, team and car"}</small></span><span class="rx-row-y">${e.year}</span>${CHEV}</button>`; }).join("")}</div>` : ""}`;
+      ${R.entries.length ? `<div class="rx-rows">${R.entries.map(e => { const d = [(e.series?.classes || []).length > 1 && e.category ? esc(e.category) : "", e.car_number ? "#" + esc(e.car_number) : "", esc(e.team || ""), esc(e.vehicles?.name || "")].filter(Boolean); return `<button class="rx-row" data-e="${e.id}" style="--c:${esc(e.color || "#8a8d96")}"><span class="rx-row-lg">${lg(e.series)}</span><span class="rx-row-t"><b>${esc(e.series?.name || "")}</b><small class="${d.length ? "" : "warn"}">${d.length ? d.join(" · ") : "Add your number, team and car"}</small></span><span class="rx-row-y">${R.profile.kind === "team" && !e.car_number ? `<span class="rx-warn" role="button" tabindex="0" data-nonum="${e.id}" aria-label="This car has no number" title="This car has no number">!</span>` : ""}${e.year}</span>${CHEV}</button>`; }).join("")}</div>` : ""}`;
     const anchor = $("#cd") || $("#ffdd") || $("#list");
     anchor.parentNode.insertBefore(strip, anchor);
 
@@ -1046,6 +1048,12 @@
     spCard.querySelectorAll("[data-up]").forEach(b => b.onclick = () => movePartner(b.dataset.up, -1));
     spCard.querySelectorAll("[data-dn]").forEach(b => b.onclick = () => movePartner(b.dataset.dn, 1));
     strip.querySelectorAll("[data-e]").forEach(b => b.onclick = () => editEntry(R.entries.find(x => x.id === b.dataset.e)));
+    // a team car without a number: the alert explains, and opens the car to add it
+    strip.querySelectorAll("[data-nonum]").forEach(w => {
+      const open = async ev => { ev.stopPropagation(); ev.preventDefault(); const en = R.entries.find(x => x.id === w.dataset.nonum);
+        if (await rnxConfirm({ title: "Vehicle missing a number", text: "Results won't be updated for this car. It's currently displayed as “#?”.", yes: "Add the number", no: "Later" })) editEntry(en); };
+      w.onclick = open; w.onkeydown = ev => { if (ev.key === "Enter" || ev.key === " ") open(ev); };
+    });
 
     // car window: your car photo + entry
     document.addEventListener("click", e => {

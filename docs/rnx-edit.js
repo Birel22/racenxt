@@ -217,7 +217,7 @@
   .rx-ti svg{width:14px;height:14px}
   .rx-trow .rx-la{display:flex;align-items:center;gap:4px;flex:none}
   .rx-tskip{background:none;border:0;padding:0 8px;color:#8e919b;font:500 13px Barlow,system-ui,sans-serif;cursor:pointer} .rx-tskip:hover{color:#f4f4f2}
-  .rx-tfix{height:34px;padding:0 16px;font-weight:700;background:#f4f4f2;border-color:#f4f4f2;color:#111214} .rx-tfix:hover{background:#fff;border-color:#fff}
+  #rx-sheet .rx-tfix{height:34px;padding:0 16px;font-weight:700;background:#f4f4f2;border-color:#f4f4f2;color:#111214} #rx-sheet .rx-tfix:hover{background:#fff;border-color:#fff}
   .rx-tok{display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 12px;border-radius:999px;border:1px solid rgba(47,191,113,.55);background:rgba(47,191,113,.08);color:#5fd38d;font:600 14px Barlow,system-ui,sans-serif;cursor:pointer}
   .rx-tok svg{width:14px;height:14px} .rx-tok:hover{background:rgba(47,191,113,.16)}
   .rx-trow.done .rx-ti{background:#2fbf71;border-color:#2fbf71;color:#fff}

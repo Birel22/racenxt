@@ -193,7 +193,7 @@
   .rx-lt{flex:1;min-width:0;display:grid;gap:2px} .rx-lt b{font-size:15.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .rx-lt small{color:#8e919b;font-size:12.5px}
   .rx-lt em,.rx-lpick em{font-style:normal;font-size:12.5px;color:#8e919b} .rx-lt em.ok{color:#5fd38d} .rx-lt em.no{color:#ff8a7a} .rx-lt em.ask{color:#ff9d6b}
   .rx-la{display:flex;gap:6px;flex:none} .rx-la .rx-b{height:34px;padding:0 12px}
-  .rx-lrow.two{flex-wrap:wrap} .rx-lrow.two .rx-la{flex:1 0 100%;padding-left:52px} .rx-lrow.two .rx-la .rx-b{flex:1;height:40px}
+  .rx-lrow.two{flex-wrap:wrap} .rx-lrow.two .rx-la{flex:1 0 100%;padding-left:52px} .rx-lrow.two .rx-la .rx-b{flex:1;height:40px;justify-content:center}
   .rx-lres{display:grid}
   .rx-lsec{margin:0 -4px 14px;border:1px solid #2a2c33;border-radius:14px;overflow:hidden} .rx-lsh + .rx-lrow{border-top:0}
   .rx-lsh{padding:10px 16px 8px;font:700 12px Barlow,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#8e919b;border-bottom:1px solid #23252b}

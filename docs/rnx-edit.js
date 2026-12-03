@@ -201,6 +201,14 @@
   .rx-bell{position:relative;display:grid;place-items:center;width:44px;height:44px;margin:auto 2px;border:0;border-radius:50%;background:none;color:#f4f4f2;cursor:pointer}
   .rx-bell svg{width:23px;height:23px} .rx-bell:hover{background:rgba(255,255,255,.08)} .rx-bell:focus-visible{outline:2px solid #FF5A1F;outline-offset:2px}
   .rx-bell .rx-tdot{position:absolute;top:8px;right:9px}
+  .rx-bell .rx-tdot.todo{background:#f4f4f2}
+  .rx-trow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-top:1px solid #23252b} .rx-lsh + .rx-trow{border-top:0}
+  .rx-trow .rx-lt{flex:1 1 160px} .rx-trow .rx-lt small{line-height:1.35}
+  .rx-ti{flex:none;width:10px;height:10px;border-radius:50%;background:#f4f4f2;box-shadow:0 0 0 4px rgba(255,255,255,.08)} .rx-ti.opt{background:none;border:1.5px solid #6b6e78;box-shadow:none}
+  .rx-trow .rx-la{margin-left:auto} .rx-tskip{color:#a9abb2}
+  .rx-tcount{float:right;letter-spacing:.04em;text-transform:none;font-weight:600;color:#a9abb2}
+  .rx-tdone{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 -4px 14px;padding:14px 16px;border:1px solid #2a2c33;border-radius:14px;font-size:15px} .rx-tdone b{font-weight:600;color:#5fd38d}
+  .rx-flash{outline:2px solid #FF5A1F;outline-offset:4px;border-radius:12px;transition:outline-color .4s}
   .rx-lbar{display:flex;align-items:center;gap:12px;width:100%;margin:14px 0 4px;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,90,31,.5);background:rgba(255,90,31,.08);color:#f4f4f2;font:15px Barlow,system-ui,sans-serif;text-align:left;cursor:pointer}
   .rx-lbar i{flex:none;width:9px;height:9px;border-radius:50%;background:#ff5a1f;box-shadow:0 0 0 4px rgba(255,90,31,.2)} .rx-lbar span{flex:1;min-width:0} .rx-lbar u{flex:none;color:#ff9d6b;font-weight:600;text-decoration:none}
   .rx-row-d{font:700 15px 'Barlow Condensed';color:#f4f4f2;display:grid;line-height:1.1}
@@ -788,18 +796,47 @@
   let LINKS = [];
   const linkRpc = (fn, body) => api("rpc/" + fn, { method: "POST", body: JSON.stringify(body) });
   async function sendLinks(picks, entryId) { for (const p of picks || []) { try { await linkRpc("link_request_car", { p_from: R.profile.id, p_to: p.id, p_entry: entryId || null }); } catch (e) {} } }
+  // ---------- "Finish your page": what's still missing, each with a button to the exact place ----------
+  let LIVE = true;
+  function todos() {
+    const p = R.profile, so = p.socials || {}, TEAMP = p.kind === "team", hid = new Set(p.todo_hidden || []);
+    const sname = e => e.series?.name || "";
+    const L = [];
+    const add = (key, t, d, fix, opt) => L.push({ key, t, d, fix, opt: !!opt, done: false, hidden: !!opt && hid.has(key) });
+    if (!LIVE) add("live", "Make your page live", "Fans who open your link see \"This page isn't active yet\".", () => X.billingGate({ force: true }));
+    if (!R.entries.length) add("champ", "Add your first championship", "Calendars, schedules and where to watch fill in by themselves.", () => addChampionship());
+    if (!(p.photo_url || p.hero_url)) add("photo", TEAMP ? "Add a team photo" : "Add your photo", "The big picture at the top of your page.", () => openProfileAt("#rx-phw"));
+    if (!p.logo_url) add("logo", TEAMP ? "Add your team logo" : "Add your logo", "Shown at the top left of your photo.", () => openProfileAt("#rx-lgw"), true);
+    if (!Object.values(so).some(Boolean)) add("links", "Add your social links", "So fans can follow you.", () => openProfileAt("#rx-s-instagram"), true);
+    for (const e of R.entries) {
+      const where = `${sname(e)}${e.car_number ? " · #" + e.car_number : ""}`;
+      if (!e.car_number) add("num:" + e.id, "Add the car number", `${sname(e)}${TEAMP ? " · results can't be updated without it, shown as #?" : ""}`, () => editEntry(e));
+      if (!e.vehicle_id) add("car:" + e.id, "Choose the car", where, () => editEntry(e));
+      if (TEAMP && !(e.teammates || []).length) add("drv:" + e.id, "Add the drivers", where, () => editEntry(e));
+      if (e.vehicle_id && !e.car_photo_url) add("carphoto:" + e.id, "Add a photo of the car", `${where} · your livery, shown when fans tap Car`, () => editEntry(e), true);
+    }
+    if (!(R.sponsors || []).length) add("partners", "Add your partners' logos", "Shown on your page, for the brands that support you.", () => editPartner(), true);
+    return L;
+  }
+  // Edit profile, scrolled to the part to fill in
+  function openProfileAt(sel) {
+    editProfile();
+    setTimeout(() => { const el = $(sel); if (!el) return; el.scrollIntoView({ block: "center", behavior: "smooth" }); el.classList.add("rx-flash"); if (el.matches("input")) el.focus({ preventScroll: true }); setTimeout(() => el.classList.remove("rx-flash"), 1800); }, 450);
+  }
   async function linksBell() {
     const me = R.profile.id;
     try { LINKS = await api(`page_links?or=(team_id.eq.${me},driver_id.eq.${me})&select=*,team:team_id(id,slug,display_name,photo_url),driver:driver_id(id,slug,display_name,photo_url),entry:entry_id(car_number,year,series(name))&order=created_at.desc`); } catch (e) { return; }
     const other = l => R.profile.kind === "team" ? l.driver : l.team;
     LINKS = LINKS.filter(other);
-    if (!LINKS.length) return;
+    LIVE = await X.pageLive().catch(() => true);
     const waiting = LINKS.filter(l => l.status === "pending" && l.requested_by !== me).length;
+    const todo = todos().filter(t => !t.done && !t.hidden).length;
     const bar = $(".rx-tabs"); if (!bar) return;
     bar.querySelector("#rx-bell")?.remove();
     const b = document.createElement("button"); b.type = "button"; b.id = "rx-bell"; b.className = "rx-bell";
-    b.setAttribute("aria-label", waiting ? `Requests: ${waiting} waiting` : "Requests and linked pages");
-    b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5a6 6 0 0 1 12 0c0 4.6 1.6 6.3 2.3 7H3.7c.7-.7 2.3-2.4 2.3-7z"/><path d="M10 19.5a2 2 0 0 0 4 0"/></svg>${waiting ? `<i class="rx-tdot" aria-hidden="true"></i>` : ""}`;
+    // orange dot: a request is waiting (someone waits on you); white dot: things to finish on your page
+    b.setAttribute("aria-label", waiting ? `Notifications: ${waiting} request${waiting > 1 ? "s" : ""} waiting` : todo ? `Notifications: ${todo} thing${todo > 1 ? "s" : ""} to finish on your page` : "Notifications");
+    b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5a6 6 0 0 1 12 0c0 4.6 1.6 6.3 2.3 7H3.7c.7-.7 2.3-2.4 2.3-7z"/><path d="M10 19.5a2 2 0 0 0 4 0"/></svg>${waiting ? `<i class="rx-tdot" aria-hidden="true"></i>` : todo ? `<i class="rx-tdot todo" aria-hidden="true"></i>` : ""}`;
     b.onclick = requestsSheet;
     const sep = bar.querySelector(".rx-tsep"); bar.insertBefore(b, sep);
   }
@@ -813,11 +850,19 @@
     const car = l => l.entry ? `<small class="rx-lcar">${esc([l.entry.series?.name, l.entry.car_number ? "#" + l.entry.car_number : ""].filter(Boolean).join(" · "))}</small>` : "";
     const row = (l, line, acts) => `<div class="rx-lrow${acts.includes("data-lok") ? " two" : ""}"><span class="rx-lav">${av(other(l))}</span><span class="rx-lt"><b>${esc(other(l).display_name)}</b>${car(l)}${line}</span><span class="rx-la">${acts}</span></div>`;
     const sec = (h, rows) => rows.length ? `<div class="rx-lsec"><div class="rx-lsh">${h}</div>${rows.join("")}</div>` : "";
+    const T = todos(), open = T.filter(t => !t.done && !t.hidden), hiddenN = T.filter(t => t.hidden).length;
+    const todoRow = t => `<div class="rx-trow"><span class="rx-ti${t.opt ? " opt" : ""}" aria-hidden="true"></span><span class="rx-lt"><b>${esc(t.t)}</b><small>${esc(t.d)}</small></span><span class="rx-la">${t.opt ? `<button type="button" class="rx-b rx-tskip" data-thide="${esc(t.key)}">Not needed</button>` : ""}<button type="button" class="rx-b pri" data-tfix="${esc(t.key)}">Fix</button></span></div>`;
+    const finish = open.length ? `<div class="rx-lsec"><div class="rx-lsh">Finish your page <span class="rx-tcount">${open.length} left</span></div>${open.map(todoRow).join("")}</div>`
+      : `<div class="rx-tdone"><b>Your page is complete</b>${hiddenN ? `<button type="button" class="rx-link" id="rx-tshow">Show the ${hiddenN} hidden item${hiddenN > 1 ? "s" : ""}</button>` : ""}</div>`;
     const html = sec("Waiting for you", inc.map(l => row(l, `<em class="ask">${TEAMP ? "Added your team to their page" : "Added you as a driver on their page"}</em>`, `<button type="button" class="rx-b" data-lno="${l.id}">Decline</button><button type="button" class="rx-b pri" data-lok="${l.id}">Approve</button>`)))
+      + finish
       + sec("Linked", linked.map(l => row(l, `<em class="ok">Their name opens their page, and yours opens yours</em>`, `<button type="button" class="rx-b" data-lrm="${l.id}">Remove</button>`)))
       + sec("Sent", sent.map(l => row(l, l.status === "declined" ? `<em class="no">Declined</em>` : `<em>Waiting for their approval</em>`, l.status === "declined" ? "" : `<button type="button" class="rx-b" data-lrm="${l.id}">Cancel</button>`)))
       + `<div class="rx-help">${TEAMP ? "To link a driver, start typing their name in Drivers when you add or edit a car, and pick their page." : "To link your team, start typing its name in Team when you add or edit a championship, and pick its page."} Nothing shows on either page until the other side approves.</div>`;
-    await sheet("Requests", html, { footer: false, after() {
+    await sheet("Notifications", html, { footer: false, after() {
+      $$("#rx-sheet [data-tfix]").forEach(b => b.onclick = () => { const t = T.find(x => x.key === b.dataset.tfix); closeSheet(null); setTimeout(() => t && t.fix(), 260); });
+      $$("#rx-sheet [data-thide]").forEach(b => b.onclick = async () => { const k = b.dataset.thide, next = [...new Set([...(R.profile.todo_hidden || []), k])]; b.disabled = true; try { await upd("profiles", R.profile.id, { todo_hidden: next }); R.profile.todo_hidden = next; } catch (e) { b.disabled = false; return; } closeSheet(null); linksBell(); setTimeout(requestsSheet, 280); });
+      if ($("#rx-tshow")) $("#rx-tshow").onclick = async () => { try { await upd("profiles", R.profile.id, { todo_hidden: [] }); R.profile.todo_hidden = []; } catch (e) { return; } closeSheet(null); linksBell(); setTimeout(requestsSheet, 280); };
       $$("#rx-sheet [data-lok], .rx-sheet [data-lok]").forEach(b => b.onclick = () => { closeSheet(null); save(() => linkRpc("link_answer", { p_link: b.dataset.lok, p_ok: true }), "Approved"); });
       $$("#rx-sheet [data-lno], .rx-sheet [data-lno]").forEach(b => b.onclick = async () => { const l = LINKS.find(x => x.id === b.dataset.lno); if (await rnxConfirm({ title: "Decline this request?", text: `${other(l).display_name} won't be linked to your page.`, yes: "Decline", no: "Keep it", danger: true })) { closeSheet(null); save(() => linkRpc("link_answer", { p_link: l.id, p_ok: false }), "Declined"); } });
       $$("#rx-sheet [data-lrm], .rx-sheet [data-lrm]").forEach(b => b.onclick = async () => { const l = LINKS.find(x => x.id === b.dataset.lrm); const ap = l.status === "approved"; if (await rnxConfirm({ title: ap ? "Remove this link?" : "Cancel this request?", text: ap ? `${other(l).display_name}'s name won't open their page any more.` : `${other(l).display_name} won't see your request any more.`, yes: ap ? "Remove" : "Cancel request", no: "Keep it", danger: true })) { closeSheet(null); save(() => linkRpc("link_remove", { p_link: l.id }), "Removed"); } });

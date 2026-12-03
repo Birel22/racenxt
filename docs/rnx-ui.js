@@ -122,6 +122,7 @@
   .rxl-stage.desk .lg{top:2.9cqw;left:3.4cqw;width:calc(18.3cqw * var(--lgs,1));max-width:45%}
   html[data-mode="light"] .rxl-stage .lg[src*="-white."]{filter:brightness(0)}
   .rxl-stage .nm{position:absolute;z-index:1;left:4.4cqw;right:4.4cqw;bottom:3.8cqw;color:var(--text,#f2f2ef);text-transform:uppercase;pointer-events:none}
+  .rxl-stage .nm{text-align:left}
   .rxl-stage .nm-t{display:block}
   .rxl-stage .nm-k{display:block;font:600 3.9cqw/1 'Barlow Condensed',sans-serif;letter-spacing:.3em;color:var(--accent-ink,var(--accent,#ff9a1f));margin:0 0 1.7cqw}
   .rxl-stage .nm-f{display:block;font:500 7cqw/1 'Barlow Condensed',sans-serif;letter-spacing:.04em;white-space:nowrap;margin:0 0 .5cqw}

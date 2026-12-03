@@ -508,11 +508,12 @@ if (DEMO_BASE){ const b = document.createElement("div"); b.className = "demo-bad
 // team names: start big, shrink until the name fits on two lines at most (never cut, never three lines)
 function fitTitle(){
   if (!IS_TEAM) return;
-  const h = document.querySelector(".hero h1"); if (!h) return;
+  const h = document.querySelector(".hero h1"), box = document.querySelector(".hero"); if (!h || !box) return;
   h.classList.add("team-title"); h.style.fontSize = "";
-  let size = parseFloat(getComputedStyle(h).fontSize);
-  const fits = () => { const lh = parseFloat(getComputedStyle(h).lineHeight) || size * .95; return h.scrollWidth <= h.clientWidth + 1 && h.getBoundingClientRect().height <= lh * 2 + 2; };
-  while (!fits() && size > 18) { size -= 1; h.style.fontSize = size + "px"; }
+  // in cqw (a share of the photo block's width), so the editor's previews and every phone show the same lines
+  const W = box.clientWidth || 1; let cq = parseFloat(getComputedStyle(h).fontSize) / W * 100;
+  const fits = () => { const lh = parseFloat(getComputedStyle(h).lineHeight) || parseFloat(getComputedStyle(h).fontSize) * .95; return h.scrollWidth <= h.clientWidth + 1 && h.getBoundingClientRect().height <= lh * 2 + 1; };
+  let n = 0; while (!fits() && cq > 4 && n++ < 80) { cq -= .2; h.style.fontSize = cq.toFixed(2) + "cqw"; }
 }
 window.addEventListener("resize", () => { clearTimeout(window.__ftT); window.__ftT = setTimeout(fitTitle, 120); });
 document.fonts && document.fonts.ready.then(fitTitle);
@@ -551,27 +552,12 @@ function pageCue(){
 }
 // Ajuste la hauteur de la photo pour que la prochaine course tienne pile au-dessus de l'indice « More races »
 var fitW = 0;
-function stableVh(){
-  const d = document.createElement("div"); d.style.cssText = "position:fixed;top:0;left:0;width:1px;height:100vh;height:100svh;visibility:hidden;pointer-events:none";
-  document.body.appendChild(d); const v = d.getBoundingClientRect().height; d.remove();
-  return v || window.innerHeight;
-}
 function fitHero(force){
-  const hero = document.querySelector(".hero"), cd = document.getElementById("cd"), cue = document.getElementById("page-cue");
-  if (!hero || !cd) return;
-  if (!force && window.innerWidth === fitW) return; // pas de saut quand la barre Safari bouge
+  // the photo block has one fixed shape (the same as the editor's previews); only the scroll hint needs placing
+  const hero = document.querySelector(".hero"); if (!hero) return;
+  if (!force && window.innerWidth === fitW) return;
   fitW = window.innerWidth;
-  if (window.innerWidth > 620) { hero.style.minHeight = ""; return; }
-  const below = cd.getBoundingClientRect().bottom - hero.getBoundingClientRect().bottom;
-  const top = hero.getBoundingClientRect().top + window.scrollY;
-  const cueSpace = (cue.offsetHeight || 32) + 2 + 10 + 7; // + a little air under the Next event card
-  // phones keep the tall photo: never less than about half the screen (on screens tall enough), whatever the language
-  // the screen height with Safari's bars shown (stays the same when they hide, or when the page is pulled to refresh)
-  const vh = stableVh();
-  const floor = vh >= 700 ? vh * 0.50 : 200;
-  const h = Math.round(Math.max(floor, Math.min(560, vh - top - below - cueSpace)));
-  hero.style.minHeight = h + "px";
-  try { localStorage.setItem("rnx_hero:" + location.pathname.replace(/\/+$/, "") + ":" + window.innerWidth, String(h)); } catch (e) {}   // the same height straight away next time
+  hero.style.minHeight = "";
   pageCue();
 }
 window.addEventListener("resize", () => fitHero(false));

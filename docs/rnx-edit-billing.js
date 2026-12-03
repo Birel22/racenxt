@@ -49,7 +49,7 @@
     const ser = next && (D.series || []).find(x => x.slug === next.series);
     return `<div class="rx-pv" aria-hidden="true">
       <div class="rx-pv-ph"${photo ? ` style="background-image:url('${X.esc(photo)}');background-position:${isFinite(fp.x) ? fp.x : 50}% ${isFinite(fp.y) ? fp.y : 35}%"` : ""}></div>
-      <div class="rx-pv-t"><b>${X.esc((p.first_name || p.display_name || "").toUpperCase())} <em>RACE HUB</em></b><small>${X.esc(X.R.pageUrl.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</small></div>
+      <div class="rx-pv-t"><b>${p.kind === "team" ? (w => w.length > 1 ? `${X.esc(w.slice(0, -1).join(" "))} <em>${X.esc(w[w.length - 1])}</em>` : X.esc(w[0] || ""))(String(p.display_name || "").toUpperCase().split(/\s+/)) : `${X.esc((p.first_name || p.display_name || "").toUpperCase())} <em>RACE HUB</em>`}</b><small>${X.esc(X.R.pageUrl.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</small></div>
       ${next ? `<div class="rx-pv-n">${lgUrl ? `<img src="${X.esc(lgUrl)}" alt="">` : ""}<span><small>Next race${ser ? " · " + X.esc(ser.name) : ""}</small><b>${X.esc(next.name)}</b></span><i>${X.esc(when)}</i></div>` : ""}
     </div>`;
   }

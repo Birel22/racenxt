@@ -196,16 +196,8 @@
                panel: "#fbf9f4", panel2: "#f1ece2", hover: "#e9e3d6", cbg: "#f3efe7", ctext: "#17171a", cmuted: "#66625a", cdim: "#98928a", cline: "#e2dbcd", cline2: "#cbc2b0", ctint: "#1a1a1e", accent: "#c8431c" },
     ink:     { name: "Ink",           group: "Contrast", mode: "light", cmode: "dark",  bg: "#f2f1ed", text: "#121316", muted: "#5f5e5a", dim: "#8f8d87", line: "#dcdad3", line2: "#c4c1b8", tint: "#121316",
                panel: "#121316", panel2: "#1c1d21", hover: "#25262b", cbg: "#0b0b0d", ctext: "#f4f3ef", cmuted: "#9d9ca0", cdim: "#6f6e73", cline: "#2a2b30", cline2: "#3c3d43", ctint: "#ffffff", accent: "#ff5a1f" },
-    monaco:  { name: "Monaco",        group: "Contrast", mode: "dark",  cmode: "light", bg: "#0b1426", text: "#f2ede2", muted: "#9aa6bd", dim: "#6c7891", line: "#1e2a44", line2: "#2c3a5a", tint: "#f2ede2",
-               panel: "#f6f1e6", panel2: "#ece5d6", hover: "#e3dac8", cbg: "#ece5d6", ctext: "#0f1a30", cmuted: "#5f6577", cdim: "#8f93a0", cline: "#e0d7c4", cline2: "#cbbfa7", ctint: "#0f1a30", accent: "#d8b25a" },
-    riviera: { name: "Riviera",       group: "Colour",   mode: "light", cmode: "dark",  bg: "#f4ede1", text: "#13233f", muted: "#5b6478", dim: "#8d93a1", line: "#e3d9c8", line2: "#cfc3ae", tint: "#13233f",
-               panel: "#13233f", panel2: "#1a2d4f", hover: "#22375d", cbg: "#0e1b33", ctext: "#f6efe2", cmuted: "#aab4c8", cdim: "#7d89a0", cline: "#2a3e63", cline2: "#3a5079", ctint: "#f6efe2", accent: "#ff6b4a" },
-    british: { name: "British Green", group: "Colour",   mode: "light", cmode: "dark",  bg: "#efeadd", text: "#0f2a20", muted: "#5a645b", dim: "#8c948a", line: "#ddd6c5", line2: "#c7bfab", tint: "#0f2a20",
-               panel: "#10392b", panel2: "#164536", hover: "#1c5040", cbg: "#0b2e22", ctext: "#f3eedf", cmuted: "#b5c2b0", cdim: "#86978a", cline: "#235644", cline2: "#2f6a55", ctint: "#f3eedf", accent: "#c9a24a" },
-    gulf:    { name: "Gulf",          group: "Colour",   mode: "light", cmode: "light", bg: "#a8d5ec", text: "#0c2236", muted: "#2c516b", dim: "#4e7592", line: "#8cc2de", line2: "#6aa9ca", tint: "#0c2236",
-               panel: "#ffffff", panel2: "#eef6fb", hover: "#e2eff7", cbg: "#e8f3f9", ctext: "#0c2236", cmuted: "#4f6b80", cdim: "#7e95a6", cline: "#d3e6f1", cline2: "#b4d3e6", ctint: "#0c2236", accent: "#f26a1d" },
   };
-  window.rnxAccents = [["Orange", "#ff9a1f"], ["Racing red", "#e8352f"], ["Ice", "#7cc4ff"], ["Cobalt", "#2457d6"], ["Gold", "#d9b56c"], ["Volt", "#c8f031"], ["Mint", "#3fcf9f"], ["Violet", "#9b7bff"]];
+  window.rnxAccents = [["White", "#f4f4f2"], ["Black", "#111214"], ["Orange", "#ff7a1a"], ["Yellow", "#ffd21f"], ["Blue", "#1f5eff"], ["Light blue", "#5cc8ff"]];
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(",");
   // theme = { id, accent } saved on the profile; null = Carbon with orange (the original look)
   window.rnxThemeVars = function (theme) {

@@ -42,8 +42,8 @@
   .rxf-views{display:flex;justify-self:center;gap:4px;margin:0 auto;padding:4px;border-radius:999px;background:#0d0e11;border:1px solid #3b3e47}
   .rxf-views button{height:32px;padding:0 14px;border:0;border-radius:999px;background:none;color:#a9abb2;font:600 13.5px Barlow,system-ui,sans-serif;cursor:pointer}
   .rxf-views button[aria-checked="true"]{background:#f4f4f2;color:#0b0c0f}
-  .rxf-main.desk{aspect-ratio:16/8.6;max-width:100%}
-  .rxf-main{position:relative;width:100%;max-width:340px;margin:0 auto;aspect-ratio:9/10;border-radius:16px;overflow:hidden;background:#000;touch-action:none;cursor:grab;border:1px solid #3b3e47}
+  .rxf-main.desk{max-width:100%}
+  .rxf-main{position:relative;width:100%;max-width:340px;margin:0 auto;border-radius:16px;overflow:hidden;background:#000;touch-action:none;cursor:grab;border:1px solid #3b3e47}
   .rxf-main:active{cursor:grabbing}
   .rxf img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;user-select:none;-webkit-user-drag:none;pointer-events:none}
   .rxf-shade{position:absolute;left:0;right:0;bottom:0;height:38%;background:linear-gradient(to top,rgba(0,0,0,.75),transparent);pointer-events:none}
@@ -73,7 +73,7 @@
   .rxe-lbl{font:700 12px/1 'Barlow Condensed',sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#9a9ca3;margin-bottom:8px}
   .rxt{width:132px;aspect-ratio:16/10;border-radius:12px;overflow:hidden;position:relative;background:#15161b;border:1px solid #3b3e47;flex:none}
   .rxt img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-  .rxt.rxt-st{aspect-ratio:auto;border:1px solid #3b3e47} .rxt.rxt-st .rxl-stage img.lg{inset:auto;top:3.2%;left:4.4%;width:calc(25.1% * var(--lgs,1));max-width:38%;height:auto;object-fit:contain} .rxt.rxt-st .rxl-stage img.ph{inset:0}
+  .rxt.rxt-st{aspect-ratio:auto;border:1px solid #3b3e47} .rxt.rxt-st .rxl-stage img.lg{right:auto;bottom:auto;height:auto;object-fit:contain} .rxt.rxt-st .rxl-stage img.ph{inset:0}
   .rxt.rxt-lg{background:#0d0e11;background-image:linear-gradient(45deg,#17191e 25%,transparent 25%,transparent 75%,#17191e 75%),linear-gradient(45deg,#17191e 25%,transparent 25%,transparent 75%,#17191e 75%);background-size:14px 14px;background-position:0 0,7px 7px}
   .rxt .rxt-logo{position:absolute;inset:14% 12%;width:76%;height:72%;object-fit:contain}
   .rxt.rxt-pv .rxt-pvlg{position:absolute;inset:auto;top:6%;left:4.4%;width:25.1%;height:auto;object-fit:contain;object-position:left top;filter:drop-shadow(0 1px 4px rgba(0,0,0,.45))}
@@ -112,16 +112,26 @@
   .rxl-mini button[aria-checked="true"]{background:#f2f2ef;color:#0b0c0f}
   .rxl-mini button:focus-visible{outline:2px solid #FF5A1F;outline-offset:1px}
   /* the preview is the page at scale: same proportions, same logo size, same title size */
-  .rxl-stage{position:relative;width:100%;aspect-ratio:5/6;overflow:hidden;background:#1d2026;container-type:inline-size}
+  /* the photo block exactly like the fan page: same shape, everything sized from its width (cqw), same theme colours */
+  .rxl-stage{position:relative;width:100%;aspect-ratio:5/6;overflow:hidden;background:var(--panel,#1d2026);container-type:inline-size}
   .rxl-stage.desk{aspect-ratio:860/440;border-radius:6px}
   .rxl-stage > img.ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-  .rxl-stage::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(13,14,17,.7) 0%,rgba(13,14,17,0) 30%),linear-gradient(0deg,rgba(13,14,17,.95) 0%,rgba(13,14,17,.55) 45%,rgba(13,14,17,0) 75%)}
-  .rxl-stage.desk::after{background:linear-gradient(90deg,rgba(13,14,17,.92) 0%,rgba(13,14,17,.55) 45%,rgba(13,14,17,0) 75%),linear-gradient(0deg,rgba(13,14,17,.85) 0%,rgba(13,14,17,0) 45%)}
-  .rxl-stage .lg{position:absolute;z-index:1;top:3.2%;left:4.4%;width:calc(25.1% * var(--lgs,1));max-width:38%;height:auto;filter:drop-shadow(0 2px 8px rgba(0,0,0,.4))}
-  .rxl-stage.desk .lg{top:5.5%;left:3.3%;width:calc(17.4% * var(--lgs,1));max-width:45%}
-  .rxl-stage .nm{position:absolute;z-index:1;left:4.4%;right:4%;bottom:9%;font:800 10.4cqw/.95 'Barlow Condensed',sans-serif;color:#fff;text-transform:uppercase}
-  .rxl-stage.desk .nm{left:3.3%;bottom:13%;font-size:8.8cqw}
-  .rxl-stage .nm em{font-style:normal;color:#FF5A1F}
+  .rxl-stage::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(var(--bg-rgb,13,14,17),.7) 0%,rgba(var(--bg-rgb,13,14,17),0) 30%),linear-gradient(0deg,rgba(var(--bg-rgb,13,14,17),.95) 0%,rgba(var(--bg-rgb,13,14,17),.55) 45%,rgba(var(--bg-rgb,13,14,17),0) 75%)}
+  .rxl-stage.desk::after{background:linear-gradient(90deg,rgba(var(--bg-rgb,13,14,17),.92) 0%,rgba(var(--bg-rgb,13,14,17),.55) 45%,rgba(var(--bg-rgb,13,14,17),0) 75%),linear-gradient(0deg,rgba(var(--bg-rgb,13,14,17),.85) 0%,rgba(var(--bg-rgb,13,14,17),0) 45%)}
+  .rxl-stage .lg{position:absolute;z-index:1;top:3.8cqw;left:4.4cqw;width:calc(25.1cqw * var(--lgs,1));max-width:38%;height:auto;filter:drop-shadow(0 2px 8px rgba(0,0,0,.4))}
+  .rxl-stage.desk .lg{top:2.9cqw;left:3.4cqw;width:calc(18.3cqw * var(--lgs,1));max-width:45%}
+  html[data-mode="light"] .rxl-stage .lg[src*="-white."]{filter:brightness(0)}
+  .rxl-stage .nm{position:absolute;z-index:1;left:4.4cqw;right:4.4cqw;bottom:3.8cqw;color:var(--text,#f2f2ef);text-transform:uppercase;pointer-events:none}
+  .rxl-stage .nm-t{display:block;margin-top:.55cqw;font:800 10.4cqw/.95 'Barlow Condensed',sans-serif;letter-spacing:.01em}
+  .rxl-stage .nm-t.team{font-size:15.8cqw;text-wrap:balance}
+  .rxl-stage .nm-t em{font-style:normal;color:var(--accent-ink,var(--accent,#ff9a1f))}
+  .rxl-stage .nm-soc{display:flex;gap:1.64cqw;margin-top:2.2cqw}
+  .rxl-stage .nm-soc i{flex:none;width:7.65cqw;height:7.65cqw;border-radius:50%;box-sizing:border-box;background:rgba(var(--tint,255,255,255),.1);border:1px solid rgba(var(--tint,255,255,255),.18)}
+  .rxl-stage.desk .nm{left:3.4cqw;right:3.4cqw;bottom:3.4cqw}
+  .rxl-stage.desk .nm-t{margin-top:.7cqw;font-size:8.8cqw}
+  .rxl-stage.desk .nm-t.team{font-size:11cqw}
+  .rxl-stage.desk .nm-soc{gap:.98cqw;margin-top:1.95cqw}
+  .rxl-stage.desk .nm-soc i{width:4.15cqw;height:4.15cqw}
   .rxl-stage.pt{aspect-ratio:auto;height:100%;background:#0b0c0f;display:flex;align-items:center;justify-content:center;padding:0 6%}
   .rxl-stage.pt.desk{height:100%}
   .rxl-seg button{min-height:42px}
@@ -158,15 +168,33 @@
   const XSVG = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   const edHead = (label, title) => `<div class="rxe-h"><div><small>${label}</small><b>${title}</b></div><button type="button" class="rxe-x" aria-label="Close">${XSVG}</button></div>`;
 
+  // ---------- the photo block, drawn exactly like the fan page (used by every preview) ----------
+  // o: { photo, pos, logo, lgs, title (html from the editor: title + social circles), desk }
+  window.rnxStage = function (o) {
+    const p = o.pos || { x: 50, y: 35, z: 1 };
+    return `<div class="rxl-stage${o.desk ? " desk" : ""}" style="--lgs:${+o.lgs || +p.lg || 1}">${o.photo ? `<img class="ph" src="${esc(o.photo)}" alt="" style="object-position:${p.x}% ${p.y}%;transform:scale(${p.z || 1});transform-origin:${p.x}% ${p.y}%">` : ""}${o.logo ? `<img class="lg" src="${esc(o.logo)}" alt="">` : ""}<div class="nm">${o.title || ""}</div></div>`;
+  };
+  // long team names: as big as the page allows, at most two lines (the same rule as the fan page)
+  window.rnxFitTitle = function (el, box) {
+    if (!el || !box || !box.clientWidth) return;
+    el.style.fontSize = "";
+    const W = box.clientWidth; let cq = parseFloat(getComputedStyle(el).fontSize) / W * 100;
+    const ok = () => { const lh = parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * .95; return el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().height <= lh * 2 + 1; };
+    let n = 0; while (!ok() && cq > 4 && n++ < 80) { cq -= .2; el.style.fontSize = cq.toFixed(2) + "cqw"; }
+  };
+  const fitAll = root => (root || document).querySelectorAll(".rxl-stage .nm-t.team").forEach(t => rnxFitTitle(t, t.closest(".rxl-stage")));
+  let fitQ = 0;
+  if (window.MutationObserver) new MutationObserver(() => { if (fitQ) return; fitQ = requestAnimationFrame(() => { fitQ = 0; fitAll(); }); }).observe(document.documentElement, { childList: true, subtree: true });
+
   // ---------- photo framing: drag to place your face, zoom, see phone and computer ----------
-  window.rnxPhotoFramer = function (box, src, pos, title) {
+  window.rnxPhotoFramer = function (box, src, pos, title, extra) {
     style();
     const st = { x: pos?.x ?? 50, y: pos?.y ?? 35, z: pos?.z ?? 1 };
     box.innerHTML = `<div class="rxf"><div class="rxf-views" role="radiogroup" aria-label="Preview on"><button type="button" role="radio" data-v="phone" aria-checked="true">Phone</button><button type="button" role="radio" data-v="desk" aria-checked="false">Computer</button></div>
-      <div class="rxf-main" id="rxf-main"><img src="${esc(src)}" alt=""><div class="rxf-shade"></div><div class="rxf-name">${title || ""}</div><div class="rxf-hint">Drag to position</div></div>
+      <div class="rxf-main" id="rxf-main">${rnxStage({ photo: src, pos: st, logo: extra && extra.logo, lgs: extra && extra.lgs, title })}<div class="rxf-hint">Drag to position</div></div>
       <div class="rxf-row"><span>Zoom</span><input type="range" min="1" max="2.5" step="0.01" value="${st.z}" aria-label="Zoom"></div></div>`;
-    box.querySelectorAll(".rxf-views button").forEach(b => b.onclick = () => { box.querySelectorAll(".rxf-views button").forEach(x => x.setAttribute("aria-checked", x === b)); box.querySelector(".rxf-main").classList.toggle("desk", b.dataset.v === "desk"); });
-    const imgs = box.querySelectorAll("img"), main = box.querySelector(".rxf-main"), range = box.querySelector("input[type=range]");
+    box.querySelectorAll(".rxf-views button").forEach(b => b.onclick = () => { box.querySelectorAll(".rxf-views button").forEach(x => x.setAttribute("aria-checked", x === b)); box.querySelector(".rxf-main").classList.toggle("desk", b.dataset.v === "desk"); box.querySelector(".rxl-stage").classList.toggle("desk", b.dataset.v === "desk"); fitAll(box); });
+    const imgs = box.querySelectorAll("img.ph"), main = box.querySelector(".rxf-main"), range = box.querySelector("input[type=range]");
     const apply = () => imgs.forEach(im => { im.style.objectPosition = `${st.x}% ${st.y}%`; im.style.transform = `scale(${st.z})`; im.style.transformOrigin = `${st.x}% ${st.y}%`; });
     apply();
     let drag = null;
@@ -184,13 +212,13 @@
   };
 
   // full-screen photo editor on top of everything; resolves with the framing, or null if cancelled
-  window.rnxPhotoEditor = function (src, pos, title) {
+  window.rnxPhotoEditor = function (src, pos, title, extra) {
     style();
     return new Promise(res => {
       const ov = document.createElement("div"); ov.className = "rxe"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "Position your photo");
       ov.innerHTML = `<div class="rxe-back"></div><div class="rxe-box">${edHead("Your photo", "Position your photo")}<div class="rxe-b"><div id="rxe-fr"></div></div><div class="rxe-f"><button type="button" id="rxe-no">Cancel</button><button type="button" class="pri" id="rxe-ok">Done</button></div></div>`;
       document.body.appendChild(ov); requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add("on")));
-      const fr = window.rnxPhotoFramer(ov.querySelector("#rxe-fr"), src, pos, title);
+      const fr = window.rnxPhotoFramer(ov.querySelector("#rxe-fr"), src, pos, title, extra);
       ov.querySelector(".rxe-x").onclick = () => close(null);
       const close = v => { ov.classList.remove("on"); document.removeEventListener("keydown", key, true); setTimeout(() => ov.remove(), 300); res(v); };
       const key = e => { if (e.key === "Escape") { e.stopPropagation(); close(null); } };
@@ -208,10 +236,9 @@
   };
   // any of these boxes as a button: tapping it opens the picture picker (camera, photos, files)
   window.rnxThumbBtn = function (html, id, label) { style(); return `<button type="button" class="rxt-btn" id="${id}" aria-label="${esc(label)}">${html}</button>`; };
-  window.rnxPhotoThumb = function (src, pos) {
+  window.rnxPhotoThumb = function (src, pos, title, extra) {
     style();
-    const p = pos || { x: 50, y: 35, z: 1 };
-    return `<div class="rxt"><img src="${esc(src)}" alt="" style="object-position:${p.x}% ${p.y}%;transform:scale(${p.z || 1});transform-origin:${p.x}% ${p.y}%"></div>`;
+    return `<div class="rxt rxt-st">${rnxStage({ photo: src, pos, logo: extra && extra.logo, lgs: extra && extra.lgs, title })}</div>`;
   };
 
   // ---------- logo: AI finds it in a screenshot, you can adjust the box ----------
@@ -370,7 +397,7 @@
   window.rnxLogoThumb = function (logo, label, photo, pos, title) {
     style(); label = label || "Your logo";
     // with the photo: the same little page as the editor's Preview (same proportions, logo size and title), so both always match
-    if (logo && photo) { const p = pos || { x: 50, y: 35, z: 1 }, ls = +p.lg || 1; return `<div class="rxt rxt-st"><div class="rxl-stage" style="--lgs:${ls}"><img class="ph" src="${esc(photo)}" alt="" style="object-position:${p.x}% ${p.y}%;transform:scale(${p.z || 1});transform-origin:${p.x}% ${p.y}%"><img class="lg" src="${esc(logo)}" alt="${esc(label)}"><div class="nm">${title || ""}</div></div></div>`; }
+    if (logo && photo) return `<div class="rxt rxt-st">${rnxStage({ photo, pos, logo, title })}</div>`;
     return logo ? `<div class="rxt rxt-lg"><img class="rxt-logo" src="${esc(logo)}" alt="${esc(label)}"></div>`
       : `<div class="rxt"><span class="rxt-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .8-4.4 4.2 1.1 6L12 16.8 6.7 19.6l1.1-6L3.4 9.4l6-.8z"/></svg>${esc(label)}</span></div>`;
   };

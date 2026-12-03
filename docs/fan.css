@@ -312,7 +312,6 @@
   [hidden]{display:none!important}
 
   @media (max-width:360px){ .tt-btn{font-size:0;gap:0;padding:4px 8px} .tt-btn svg{width:14px;height:14px} }
-  @media (max-width:620px) and (max-height:620px){ .hero{min-height:210px !important} .hero h1{font-size:32px !important} .partners{padding:8px 12px !important} }
   @media (max-width:620px){
     .wrap{padding:12px 12px 48px}
 
@@ -602,5 +601,25 @@ html[data-mode="light"] :is(.ev,.countdown,.partners){box-shadow:0 1px 2px rgba(
 html.embed .page-cue,html.embed #rx-gotoedit{display:none!important}
 
 /* team names: balanced over two lines when long */
-.hero h1.team-title{text-wrap:balance;max-width:100%;overflow-wrap:normal;font-size:clamp(48px,10vw,92px)}
-@media (max-width:620px){.hero h1.team-title{font-size:58px}}
+.hero h1.team-title{text-wrap:balance;max-width:100%;overflow-wrap:normal}
+
+/* ---------- the photo block: one shape, everything sized from its width ----------
+   The editor's previews (Adjust, small previews, logo) draw exactly this block with the same numbers. */
+.hero{container-type:inline-size;aspect-ratio:860/440;min-height:0}
+.hero-text{padding:3.4cqw}
+.hero h1{font-size:8.8cqw;margin:.7cqw 0 0}
+.hero h1.team-title{font-size:11cqw}
+.logo{top:2.9cqw;left:3.4cqw;width:calc(18.3cqw * var(--lgs,1));max-width:45%}
+.hero .socials{margin-top:1.95cqw;gap:.98cqw}
+.hero .socials a{width:4.15cqw;height:4.15cqw}
+.hero .socials svg{width:2.2cqw;height:2.2cqw}
+@media (max-width:620px){
+  .hero{aspect-ratio:5/6;min-height:0 !important}
+  .hero-text{padding:0 4.4cqw 3.8cqw}
+  .hero h1{font-size:10.4cqw;margin:.55cqw 0 0}
+  .hero h1.team-title{font-size:15.8cqw}
+  .logo{top:3.8cqw;left:4.4cqw;width:calc(25.1cqw * var(--lgs,1));max-width:38%}
+  .hero .socials{margin-top:2.2cqw;gap:1.64cqw}
+  .hero .socials a{width:7.65cqw;height:7.65cqw}
+  .hero .socials svg{width:4.4cqw;height:4.4cqw}
+}

@@ -57,6 +57,9 @@
       .sty-d.lg i{width:20px;height:20px;border-radius:50%;background:var(--c,conic-gradient(#ff9a1f,#e8352f,#9b7bff,#7cc4ff,#3fcf9f,#ff9a1f))}
       .sty-d.lg[aria-checked="true"]{box-shadow:0 0 0 2px #0a0b0e,0 0 0 4px #f2f2ef;color:#fff}
       .sty-d.lg:disabled{opacity:.4;cursor:default}
+      .sty-d.rb{position:relative;display:inline-block;overflow:hidden;background:conic-gradient(#ff3b30,#ff9500,#ffcc00,#34c759,#00c7be,#007aff,#5856d6,#af52de,#ff2d55,#ff3b30)}
+      .sty-d.rb input{position:absolute;inset:-8px;width:calc(100% + 16px);height:calc(100% + 16px);opacity:0;cursor:pointer;border:0;padding:0}
+      .sty-d.rb[aria-checked="true"]{box-shadow:0 0 0 2px #0a0b0e,0 0 0 4px #f2f2ef}
       .sty-msg{min-height:16px;margin-top:-4px;text-align:center;color:#8a8d96;font-size:12.5px}
       @media (prefers-reduced-motion:reduce){.sty,.sty-t span,.sty-d{transition:none}}`;
     document.head.appendChild(st);
@@ -80,7 +83,7 @@
         <div class="sty-stage"><div class="sty-ph"><i class="ld">Loading your page…</i><iframe title="Preview of your page" src="${X.esc(src)}" tabindex="-1"></iframe></div></div>
         <div class="sty-ctl">
           <div class="sty-tiles" role="radiogroup" aria-label="Style">${tiles}</div>
-          <div class="sty-acc" role="radiogroup" aria-label="Accent colour">${A.map(([n, c]) => `<button type="button" class="sty-d" role="radio" data-c="${c}" style="--c:${c}" aria-label="${n}" title="${n}"></button>`).join("")}<button type="button" class="sty-d lg" role="radio" id="sty-logo"${logoUrl ? "" : " disabled title=\"Add your logo in Edit profile first\""}><i></i>My logo</button></div>
+          <div class="sty-acc" role="radiogroup" aria-label="Accent colour">${A.map(([n, c]) => `<button type="button" class="sty-d" role="radio" data-c="${c}" style="--c:${c}" aria-label="${n}" title="${n}"></button>`).join("")}<label class="sty-d rb" id="sty-any" title="Any colour" aria-label="Any colour"><input type="color" id="sty-pick" value="${acc()}"></label><button type="button" class="sty-d lg" role="radio" id="sty-logo"${logoUrl ? "" : " disabled title=\"Add your logo in Edit profile first\""}><i></i>My logo</button></div>
           <div class="sty-msg" id="sty-msg" aria-live="polite"></div>
         </div>`;
       document.body.appendChild(ov); document.documentElement.style.overflow = "hidden";
@@ -93,11 +96,15 @@
       const paint = () => {
         ov.querySelectorAll(".sty-t").forEach(b => b.setAttribute("aria-checked", String(b.dataset.th === cur.id)));
         ov.querySelectorAll(".sty-d[data-c]").forEach(b => b.setAttribute("aria-checked", String(!cur.logo && acc() === b.dataset.c)));
+        const own = !cur.logo && !!cur.accent && !A.some(([, c]) => c === acc());
+        ov.querySelector("#sty-any").setAttribute("aria-checked", String(own)); if (own) ov.querySelector("#sty-any").style.background = acc(); else ov.querySelector("#sty-any").style.background = "";
         const lg = ov.querySelector("#sty-logo"); lg.setAttribute("aria-checked", String(cur.logo)); if (logoC) lg.style.setProperty("--c", logoC);
         try { frameWin?.rnxApplyTheme?.(cur, false, frameWin.document); } catch (e) {}
       };
       paint();
       const msg = t => { ov.querySelector("#sty-msg").textContent = t || ""; };
+      const pick = ov.querySelector("#sty-pick");
+      pick.addEventListener("input", () => { cur.accent = pick.value.toLowerCase(); cur.logo = false; msg(""); paint(); });
       ov.onclick = async e => {
         const th = e.target.closest("[data-th]"), d = e.target.closest(".sty-d[data-c]"), lg = e.target.closest("#sty-logo");
         if (th) { cur.id = th.dataset.th; if (!cur.logo) cur.accent = null; msg(""); paint(); }

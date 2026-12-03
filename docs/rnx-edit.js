@@ -545,14 +545,19 @@
     const PAL_UNUSED = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.5-.2-.8-.5-1.1-.3-.3-.5-.7-.5-1.1 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5C21 6.3 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/></svg>';
     const IMG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>';
     const lgHtml = () => `<div class="rx-phrow rx-lgrow"><div class="rx-lgbox">${rnxThumbBtn(rnxLogoThumb(lgUrl(), "Your logo", prev, { ...(pos || { x: 50, y: 35, z: 1 }), lg: lgs }, title), "rx-lgbox", lgUrl() ? "Change logo" : "Add logo")}</div>${lgUrl() ? `<button type="button" class="rx-link rx-lgx" id="rx-lgx">Remove logo</button>` : ""}<div class="rx-phbtns"><button type="button" class="rx-b" id="rx-lg">${IMG} ${lgUrl() ? "Change logo" : "Add logo"}</button>${lgUrl() ? `<button type="button" class="rx-b" id="rx-lgc">${PEN.replace("<svg", '<svg width="15" height="15"')} Adjust</button>` : ""}</div></div>`;
-    const title = `${esc((p.first_name || "").toUpperCase())} <em>RACE HUB</em>`;
-    const phHtml = () => `<div class="rx-phrow rx-lgrow"><div class="rx-lgbox">${rnxThumbBtn(prev ? rnxPhotoThumb(prev, pos) : `<div class="rxt"><span class="rxt-empty">${CAM}Your photo</span></div>`, "rx-phbox", prev ? "Change photo" : "Add photo")}</div>${prev ? `<button type="button" class="rx-link rx-lgx" id="rx-phx">Remove photo</button>` : ""}<div class="rx-phbtns"><button type="button" class="rx-b" id="rx-ph">${CAM.replace("<svg", '<svg width="16" height="16"')} ${prev ? "Change photo" : "Add photo"}</button>${prev ? `<button type="button" class="rx-b" id="rx-adj">${PEN.replace("<svg", '<svg width="15" height="15"')} Adjust</button>` : ""}</div></div>`;
+    const TEAM = p.kind === "team";
+    // the title exactly as the page writes it (teams: the team name, its last word in the accent)
+    const tw = String(p.display_name || "").trim().toUpperCase().split(/\s+/), tl = tw.pop() || "";
+    const nSoc = Object.values(so).filter(Boolean).length + (p.contact_email ? 1 : 0) + 1;   // + the share button
+    const title = `<span class="nm-t${TEAM ? " team" : ""}">${TEAM ? (tw.length ? `${esc(tw.join(" "))} <em>${esc(tl)}</em>` : esc(tl)) : `${esc((p.first_name || "").toUpperCase())} <em>RACE HUB</em>`}</span><span class="nm-soc">${"<i></i>".repeat(Math.min(nSoc, 9))}</span>`;
+    const phHtml = () => `<div class="rx-phrow rx-lgrow"><div class="rx-lgbox">${rnxThumbBtn(prev ? rnxPhotoThumb(prev, pos, title, { logo: lgUrl(), lgs }) : `<div class="rxt"><span class="rxt-empty">${CAM}Your photo</span></div>`, "rx-phbox", prev ? "Change photo" : "Add photo")}</div>${prev ? `<button type="button" class="rx-link rx-lgx" id="rx-phx">Remove photo</button>` : ""}<div class="rx-phbtns"><button type="button" class="rx-b" id="rx-ph">${CAM.replace("<svg", '<svg width="16" height="16"')} ${prev ? "Change photo" : "Add photo"}</button>${prev ? `<button type="button" class="rx-b" id="rx-adj">${PEN.replace("<svg", '<svg width="15" height="15"')} Adjust</button>` : ""}</div></div>`;
     const r = await sheet("Edit profile", `
       <div class="rx-grp2">Photo</div><div id="rx-phw">${phHtml()}</div>
       <div class="rx-grp2">Logo</div><div id="rx-lgw">${lgHtml()}</div><div class="rx-help" style="margin-top:-6px">A logo file, a photo or a screenshot: we find your logo and remove the background.</div>
       <div class="rx-grp2">Name</div>
-      <div class="rx-two"><div><label class="rx-f" for="rx-first">First name</label><input id="rx-first" value="${esc(p.first_name || "")}" autocomplete="given-name"></div>
-      <div><label class="rx-f" for="rx-last">Last name</label><input id="rx-last" value="${esc(last)}" autocomplete="family-name"></div></div>
+      ${TEAM ? `<div><label class="rx-f" for="rx-team-name">Team name</label><input id="rx-team-name" value="${esc(p.display_name || "")}" autocomplete="organization"><div class="rx-help">As it's written officially, for example Cadillac Wayne Taylor Racing.</div></div>`
+      : `<div class="rx-two"><div><label class="rx-f" for="rx-first">First name</label><input id="rx-first" value="${esc(p.first_name || "")}" autocomplete="given-name"></div>
+      <div><label class="rx-f" for="rx-last">Last name</label><input id="rx-last" value="${esc(last)}" autocomplete="family-name"></div></div>`}
       <div class="rx-grp2">Links</div>
       ${SOCIALS.map(s => `<div><label class="rx-f" for="rx-s-${s.k}">${s.l}</label><input id="rx-s-${s.k}" value="${esc(handleOf(s.k, so[s.k]))}" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="rx-help">${s.help}</div></div>`).join("")}
       <div><label class="rx-f" for="rx-store">Merch store</label><input id="rx-store" value="${esc(so.store || "")}" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="e.g. shop.yourname.com"><div class="rx-help">Your official shop: caps, t-shirts, model cars… Shown with your links.</div></div>
@@ -560,29 +565,30 @@
       <div><label class="rx-f" for="rx-mail">Contact email</label><input id="rx-mail" type="email" value="${esc(p.contact_email || "")}" inputmode="email"><div class="rx-help">Shown on your page for teams, media and partners.</div></div>`,
       { after() { if (window.rnxSocialWatch) SOCIALS.forEach(s => rnxSocialWatch($("#rx-s-" + s.k), s.k, token)); const bind = () => {
           $("#rx-phbox").onclick = () => $("#rx-ph").click();
-          $("#rx-ph").onclick = async () => { const f = await pickFile(); if (!f) return; file = f; phRemoved = false; prev = URL.createObjectURL(f); pos = (await rnxPhotoEditor(prev, null, title)) || { x: 50, y: 35, z: 1 }; posChanged = true; $("#rx-phw").innerHTML = phHtml(); bind(); };
-          if ($("#rx-adj")) $("#rx-adj").onclick = async () => { const n = await rnxPhotoEditor(prev, pos, title); if (n) { pos = n; posChanged = true; $("#rx-phw").innerHTML = phHtml(); bind(); } };
+          $("#rx-ph").onclick = async () => { const f = await pickFile(); if (!f) return; file = f; phRemoved = false; prev = URL.createObjectURL(f); pos = (await rnxPhotoEditor(prev, null, title, { logo: lgUrl(), lgs })) || { x: 50, y: 35, z: 1 }; posChanged = true; $("#rx-phw").innerHTML = phHtml(); bind(); };
+          if ($("#rx-adj")) $("#rx-adj").onclick = async () => { const n = await rnxPhotoEditor(prev, pos, title, { logo: lgUrl(), lgs }); if (n) { pos = n; posChanged = true; $("#rx-phw").innerHTML = phHtml(); bind(); } };
           if ($("#rx-phx")) $("#rx-phx").onclick = () => { file = null; prev = ""; pos = null; phRemoved = true; $("#rx-phw").innerHTML = phHtml(); bind(); };
           $("#rx-lgw").innerHTML = lgHtml(); bindLg();
         };
         const bindLg = () => {
           const ed = o => rnxLogoEditor({ photo: prev, pos, size: lgs, title, getToken: token, ...o });
           $("#rx-lgbox").onclick = () => $("#rx-lg").click();
-          $("#rx-lg").onclick = async () => { const f = await pickFile(); if (!f) return; const r = await ed({ file: f, mode: LG.pending?.mode || LG.mode }); if (r) { LG.pending = r; LG.removed = false; if (r.size !== lgs) { lgs = r.size || 1; posChanged = true; } } $("#rx-lgw").innerHTML = lgHtml(); bindLg(); };
-          if ($("#rx-lgc")) $("#rx-lgc").onclick = async () => { const r = await ed({ src: LG.pending?.src || LG.src || "", current: lgUrl(), mode: LG.pending?.mode || LG.mode }); if (r) { if (r.mode !== (LG.pending?.mode || LG.mode)) LG.pending = { src: LG.pending?.src || null, out: r.out, mode: r.mode }; if (r.size !== lgs) { lgs = r.size || 1; posChanged = true; } } $("#rx-lgw").innerHTML = lgHtml(); bindLg(); };
-          if ($("#rx-lgx")) $("#rx-lgx").onclick = () => { LG.removed = true; LG.pending = null; $("#rx-lgw").innerHTML = lgHtml(); bindLg(); };
+          $("#rx-lg").onclick = async () => { const f = await pickFile(); if (!f) return; const r = await ed({ file: f, mode: LG.pending?.mode || LG.mode }); if (r) { LG.pending = r; LG.removed = false; if (r.size !== lgs) { lgs = r.size || 1; posChanged = true; } } $("#rx-phw").innerHTML = phHtml(); bind(); };
+          if ($("#rx-lgc")) $("#rx-lgc").onclick = async () => { const r = await ed({ src: LG.pending?.src || LG.src || "", current: lgUrl(), mode: LG.pending?.mode || LG.mode }); if (r) { if (r.mode !== (LG.pending?.mode || LG.mode)) LG.pending = { src: LG.pending?.src || null, out: r.out, mode: r.mode }; if (r.size !== lgs) { lgs = r.size || 1; posChanged = true; } } $("#rx-phw").innerHTML = phHtml(); bind(); };
+          if ($("#rx-lgx")) $("#rx-lgx").onclick = () => { LG.removed = true; LG.pending = null; $("#rx-phw").innerHTML = phHtml(); bind(); };
         };
         bind(); },
         collect() {
-          if (!need("#rx-first", "Add your first name.") || !need("#rx-last", "Add your last name.")) return null;
+          if (TEAM ? !need("#rx-team-name", "Add your team name.") : (!need("#rx-first", "Add your first name.") || !need("#rx-last", "Add your last name."))) return null;
           const mail = $("#rx-mail").value.trim(); if (mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) { alert("That contact email doesn't look right."); return null; }
           const socials = {}; SOCIALS.forEach(s => { const v = toUrl(s.k, $("#rx-s-" + s.k).value); if (v) socials[s.k] = v; });
           const webRaw = $("#rx-web").value.trim();
           if (webRaw && /@/.test(webRaw) && !/\//.test(webRaw.replace(/^https?:\/\//, ""))) { alert("That looks like an email address. Put it in Contact email, and your website address (like louisdeletraz.com) here."); $("#rx-web").focus(); return null; }
           const web = toUrl("website", webRaw); if (web) socials.website = web;
           const store = toUrl("website", $("#rx-store").value); if (store) socials.store = store;
-          const first = $("#rx-first").value.trim(), lastn = $("#rx-last").value.trim();
-          return { first_name: first, last_name: lastn, display_name: `${first} ${lastn}`, socials, contact_email: mail || null, ...(posChanged ? { photo_pos: { ...(pos || {}), lg: lgs } } : {}), ...(phRemoved && !file ? { photo_url: null, hero_url: null, photo_pos: lgs !== 1 ? { lg: lgs } : null } : {}) };
+          const tn = TEAM ? $("#rx-team-name").value.trim().replace(/\s+/g, " ") : "";
+          const first = TEAM ? tn : $("#rx-first").value.trim(), lastn = TEAM ? null : $("#rx-last").value.trim();
+          return { first_name: first, last_name: lastn, display_name: TEAM ? tn : `${first} ${lastn}`, socials, contact_email: mail || null, ...(posChanged ? { photo_pos: { ...(pos || {}), lg: lgs } } : {}), ...(phRemoved && !file ? { photo_url: null, hero_url: null, photo_pos: lgs !== 1 ? { lg: lgs } : null } : {}) };
         } });
     if (!r) return;
     save(async () => {

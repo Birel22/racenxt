@@ -165,9 +165,9 @@
   .wt-sh-acts .wt-sh-save.done{border-color:#3b8a54;color:#7fe0a0}
   .wt-sh-acts .wt-sh-save{padding:0 14px}
   .wt-sh-tip{font-size:13px;color:#73767f}
-  .wt-car{position:relative;--cw:max(170px,min(70vw,320px,calc((100vh - 378px) * .5625)))}
-  @supports (height:100dvh){.wt-car{--cw:max(170px,min(70vw,320px,calc((100dvh - 378px) * .5625)))}}
-  @media (min-width:900px){.wt-car,.wt-car[class]{--cw:max(200px,min(320px,calc((100vh - 378px) * .5625)))}}
+  .wt-car{position:relative;--cw:max(170px,min(70vw,320px,calc((100vh - 360px) * .5625)))}
+  @supports (height:100dvh){.wt-car{--cw:max(170px,min(70vw,320px,calc((100dvh - 360px) * .5625)))}}
+  @media (min-width:900px){.wt-car,.wt-car[class]{--cw:max(200px,min(320px,calc((100vh - 360px) * .5625)))}}
   .wt-sw2{flex:none;width:var(--cw);scroll-snap-align:center;display:flex;flex-direction:column;gap:7px}
   .wt-sw2 .wt-slide{scroll-snap-align:none}
   .wt-slab{text-align:center;font:600 11.5px Barlow,system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#6b6e78;transition:color .25s}
@@ -194,7 +194,8 @@
   .wt-sh-head .wt-sh-pick{flex:1;min-width:0;margin:0 !important;height:32px}
   .wt-sh-head .wt-sh-pick select{display:block;height:32px;font-size:13.5px;line-height:30px;padding:0 30px 0 12px;border-radius:10px;text-overflow:ellipsis}
   .wt-sh-head .wt-sh-pick::after{right:12px;width:7px;height:7px}
-  #rx-pane-share .wt-sh-phw{display:flex;justify-content:center;margin:0 0 10px}
+  #rx-pane-share .wt-sh-phw{display:flex;justify-content:center;margin:0 0 10px;transition:opacity .2s}
+  #rx-pane-share .wt-sh-phw.off{opacity:.3;pointer-events:none}
   #rx-pane-share .wt-sh-phw .wt-pill{display:inline-flex;align-items:center;gap:7px}
   #rx-pane-share .wt-sh-phw .wt-pill svg{width:16px;height:16px}
   #rx-pane-share .wt-sh-menu{left:50%;right:auto;transform:translateX(-50%)}
@@ -596,7 +597,7 @@
       el.querySelectorAll(".wt-slide, .wt-sw2, .wt-dots i").forEach(s => s.classList.toggle("on", s.dataset.k === k));
       if (scroll) { const s = el.querySelector(`.wt-slide[data-k="${k}"]`); car.scrollTo({ left: s.offsetLeft - (car.clientWidth - s.offsetWidth) / 2, behavior: scroll === "instant" ? "auto" : "smooth" }); }
       if (!S2.blobs[k]) blobOf(k);
-      const ph = el.querySelector(".wt-sh-phw"); if (ph) ph.style.visibility = k === "clear" ? "hidden" : "";   // no photo on the PNG
+      const ph = el.querySelector(".wt-sh-phw"); if (ph) ph.classList.toggle("off", k === "clear");   // no photo on the PNG: fades, never jumps
       const tip = X.$("#wt-sh-tip"); if (tip) tip.innerHTML = (k === "clear" ? "No background: place it on your own photo. " : "") + "Use <b>Adjust</b> to choose sessions, logo and time zone. Don't forget your page link when posting.";
     }
     kinds.forEach(b => b.onclick = () => setKind(b.dataset.k, true));
@@ -605,7 +606,9 @@
     car.addEventListener("scroll", () => { if (st0) return; st0 = requestAnimationFrame(() => { st0 = 0;
       const mid = car.scrollLeft + car.clientWidth / 2; let best = null;
       el.querySelectorAll(".wt-sw2").forEach(s => { const d = Math.abs(s.offsetLeft + s.offsetWidth / 2 - mid); if (!best || d < best.d) best = { d, k: s.dataset.k }; });
-      if (best && best.k !== S2.kind) setKind(best.k);
+      // switch only once a card is clearly in the middle, so it doesn't flicker between two cards
+      const cw = car.querySelector(".wt-sw2")?.offsetWidth || 200;
+      if (best && best.k !== S2.kind && best.d < cw * .3) setKind(best.k);
     }); }, { passive: true });
     function suggest() {
       const k = rnxCards.suggest(data(), X.TODAY);

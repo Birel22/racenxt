@@ -48,8 +48,13 @@
         <div class="rx-tour-btns">${last ? "" : `<button type="button" class="rx-tour-skip">Skip tour</button>`}<button type="button" class="rx-tour-next">${last ? "Start editing" : steps[i + 1].fan ? "See my page" : "Next"}</button></div>`;
       card.style.animation = "none"; void card.offsetWidth; card.style.animation = "";
       // skipping still ends on their page, so they see what fans will see
-      card.querySelector(".rx-tour-skip")?.addEventListener("click", () => { if (hasFan) { i = steps.length - 1; show(); } else end(); });
-      card.querySelector(".rx-tour-next").onclick = () => { if (last) end(); else { i++; show(); } };
+      card.querySelector(".rx-tour-skip")?.addEventListener("click", async () => { if (hasFan) { if (fin.style && !fin.styled) { fin.styled = true; ov.style.visibility = "hidden"; await fin.style(); ov.style.visibility = ""; } i = steps.length - 1; show(); } else end(); });
+      card.querySelector(".rx-tour-next").onclick = async () => {
+        if (last) return end();
+        // before their page: pick a style (the tour waits behind the picker)
+        if (steps[i + 1].fan && fin.style && !fin.styled) { fin.styled = true; ov.style.visibility = "hidden"; await fin.style(); ov.style.visibility = ""; }
+        i++; show();
+      };
       const r = el.getBoundingClientRect();
       if (r.top < 70 || r.bottom > window.innerHeight - 260) el.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
       place(); setTimeout(place, 350); setTimeout(place, 700);

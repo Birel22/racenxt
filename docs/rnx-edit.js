@@ -1040,7 +1040,7 @@
     let tourDue = false; try { tourDue = localStorage.getItem("rnx_tour") === p.id; } catch (e) {}
     // right after sign-up: the tutorial, which ends on their page as fans see it, with "Make your page live".
     // Later visits: no championship yet → add one first; otherwise the subscribe screen at most once a day, else the small bar
-    if (tourDue) setTimeout(async () => { const live = !R.entries.length || await X.pageLive(); X.tour(() => { if (!R.entries.length) { addChampionship(); X.pageLive().then(l => { if (!l) X.gateBar(true); }); } }, { preview, live }); }, 700);
+    if (tourDue) setTimeout(async () => { const live = !R.entries.length || await X.pageLive(); X.tour(() => { if (!R.entries.length) { addChampionship(); X.pageLive().then(l => { if (!l) X.gateBar(true); }); } }, { preview, live, style: X.themeSheet }); }, 700);
     else setTimeout(async () => { if (!R.entries.length) { addChampionship(); X.pageLive().then(l => { if (!l) X.gateBar(true); }); } else X.billingGate(); }, 500);
   }
 
@@ -1109,6 +1109,7 @@
   }
   window.rnxEditInit = async function (raw, editMode) {
     R = raw;
+    if (/[?&]embed=1/.test(location.search)) return;   // the page shown inside the style picker: no editing there
     if (!S.get() || !(await token())) return;
     try {
       ME = await fetch(`${C.url}/auth/v1/user`, { headers: { apikey: C.key, Authorization: `Bearer ${await token()}` } }).then(r => r.ok ? r.json() : null);

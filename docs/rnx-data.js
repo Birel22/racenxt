@@ -186,25 +186,38 @@
   const NAMES = { instagram: "Instagram", facebook: "Facebook", x: "X", youtube: "YouTube", tiktok: "TikTok", store: "Merch store", website: "Website", email: "Email" };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-  // ---------- page themes: a few dark looks designed by us, plus the accent colour ----------
+  // ---------- page styles: a few complete looks designed by us (dark, light, colourful) + the accent colour ----------
+  // Every colour of the page comes from these: background, cards, lines, text, shades over the photo.
   window.rnxThemes = {
-    carbon:   { name: "Carbon",         bg: "#0d0e11", panel: "#16181d", panel2: "#1c1f25", line: "#2a2d35", accent: "#ff9a1f" },
-    midnight: { name: "Midnight",       bg: "#090d16", panel: "#101624", panel2: "#151d2e", line: "#222c40", accent: "#7cc4ff" },
-    graphite: { name: "Graphite",       bg: "#131315", panel: "#1b1b1f", panel2: "#222227", line: "#303036", accent: "#f2f2ef" },
-    racing:   { name: "Racing Green",   bg: "#09110d", panel: "#101a15", panel2: "#15211b", line: "#21322a", accent: "#d9b56c" },
-    rosso:    { name: "Rosso",          bg: "#0f0a0a", panel: "#191212", panel2: "#201717", line: "#342525", accent: "#ff4b4b" },
-    gulf:     { name: "Gulf",           bg: "#09131a", panel: "#101c24", panel2: "#15252e", line: "#233640", accent: "#8fd3f4" },
+    carbon:   { name: "Carbon",        group: "Dark",      mode: "dark",  bg: "#0d0e11", panel: "#16181d", panel2: "#1c1f25", hover: "#23262d", line: "#2a2d35", line2: "#3d4049", text: "#f2f2ef", muted: "#9a9ca3", dim: "#6c6f77", tint: "#ffffff", accent: "#ff9a1f" },
+    midnight: { name: "Midnight",      group: "Dark",      mode: "dark",  bg: "#0b1020", panel: "#121a2e", panel2: "#172038", hover: "#1d2843", line: "#263252", line2: "#34426a", text: "#eef1f7", muted: "#9aa5bd", dim: "#6b7690", tint: "#e8eeff", accent: "#8cc8ff" },
+    paddock:  { name: "Paddock",       group: "Light",     mode: "light", bg: "#f3efe7", panel: "#fbf9f4", panel2: "#f1ece2", hover: "#e9e3d6", line: "#e2dbcd", line2: "#cbc2b0", text: "#17171a", muted: "#66625a", dim: "#98928a", tint: "#1a1a1e", accent: "#c8431c" },
+    silver:   { name: "Silver",        group: "Light",     mode: "light", bg: "#eceef1", panel: "#f9fafb", panel2: "#eff1f4", hover: "#e4e8ed", line: "#dde1e6", line2: "#c3c9d1", text: "#101318", muted: "#5a636e", dim: "#8b939d", tint: "#12161b", accent: "#2457d6" },
+    rosso:    { name: "Rosso",         group: "Colourful", mode: "dark",  bg: "#4b0e12", panel: "#5a1418", panel2: "#63181d", hover: "#6e1d23", line: "#7a2a2f", line2: "#93393f", text: "#f8efe4", muted: "#dcbcb2", dim: "#b4908a", tint: "#fff1e6", accent: "#f3c35a" },
+    racing:   { name: "British Green", group: "Colourful", mode: "dark",  bg: "#0f2b20", panel: "#143528", panel2: "#183c2e", hover: "#1d4536", line: "#26503f", line2: "#336450", text: "#f4efe1", muted: "#bcc6b4", dim: "#8e9e8c", tint: "#f6f1e2", accent: "#dcb66e" },
+    gulf:     { name: "Gulf",          group: "Colourful", mode: "light", bg: "#a9d4ea", panel: "#c3e2f2", panel2: "#b6dbef", hover: "#a2cfe6", line: "#8dc1dc", line2: "#6aa9ca", text: "#0c2236", muted: "#2d5470", dim: "#4f7896", tint: "#0c2236", accent: "#f2691e" },
   };
-  window.rnxAccents = [["Orange", "#ff9a1f"], ["Racing red", "#ff4b4b"], ["Ice", "#7cc4ff"], ["Gold", "#d9b56c"], ["Volt", "#c8f031"], ["Mint", "#5fe0b5"], ["Violet", "#a78bfa"], ["White", "#f2f2ef"]];
+  window.rnxAccents = [["Orange", "#ff9a1f"], ["Racing red", "#e8352f"], ["Ice", "#7cc4ff"], ["Cobalt", "#2457d6"], ["Gold", "#d9b56c"], ["Volt", "#c8f031"], ["Mint", "#3fcf9f"], ["Violet", "#9b7bff"]];
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(",");
   // theme = { id, accent } saved on the profile; null = Carbon with orange (the original look)
   window.rnxThemeVars = function (theme) {
-    const t = rnxThemes[(theme && theme.id) || "carbon"] || rnxThemes.carbon;
-    return { "--bg": t.bg, "--panel": t.panel, "--panel2": t.panel2, "--line": t.line, "--accent": (theme && /^#[0-9a-f]{6}$/i.test(theme.accent || "") ? theme.accent : t.accent) };
+    const id = theme && Object.prototype.hasOwnProperty.call(rnxThemes, theme.id) ? theme.id : "carbon", t = rnxThemes[id];
+    const accent = theme && /^#[0-9a-f]{6}$/i.test(theme.accent || "") ? theme.accent : t.accent;
+    return {
+      "--bg": t.bg, "--panel": t.panel, "--panel2": t.panel2, "--hover": t.hover, "--line": t.line, "--line2": t.line2,
+      "--text": t.text, "--muted": t.muted, "--dim": t.dim,
+      "--bg-rgb": rgb(t.bg), "--panel-rgb": rgb(t.panel), "--panel2-rgb": rgb(t.panel2), "--text-rgb": rgb(t.text), "--muted-rgb": rgb(t.muted), "--tint": rgb(t.tint),
+      "--accent": accent,
+      // on a light page the accent words get a touch darker so they stay readable
+      "--accent-ink": t.mode === "light" ? `color-mix(in srgb,${accent} 78%,#000)` : accent,
+      "mode": t.mode
+    };
   };
-  window.rnxApplyTheme = function (theme, keep = true) {
-    const v = rnxThemeVars(theme), root = document.documentElement;
-    Object.entries(v).forEach(([k, x]) => root.style.setProperty(k, x));
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", v["--bg"]);
+  window.rnxApplyTheme = function (theme, keep = true, doc = document) {
+    const v = rnxThemeVars(theme), root = doc.documentElement;
+    Object.entries(v).forEach(([k, x]) => { if (k !== "mode") root.style.setProperty(k, x); });
+    root.dataset.mode = v.mode;
+    doc.querySelector('meta[name="theme-color"]')?.setAttribute("content", v["--bg"]);
     // remembered per page, so the next visit shows the right colours from the first moment
     if (keep) try { localStorage.setItem("rnx_theme:" + (location.pathname.split("/").filter(Boolean)[0] || ""), JSON.stringify(v)); } catch (e) {}
   };
@@ -212,7 +225,8 @@
   // Fills the parts of the page that come from the profile (photo, logo, socials, sponsors, filter, legend)
   window.rnxDecorate = function (R) {
     const p = R.profile;
-    rnxApplyTheme(p.theme);
+    const pv = new URLSearchParams(location.search).get("style");
+    if (pv) { try { rnxApplyTheme(JSON.parse(pv), false); } catch (e) { rnxApplyTheme(p.theme, false); } } else rnxApplyTheme(p.theme);
     const photo = document.getElementById("rnx-photo");
     if (photo) {
       if (p.hero_url || p.photo_url) {

@@ -333,7 +333,7 @@
       <div class="wt-grp-l">Your page</div>
       <div class="wt-grp">
         <button class="wt-li" data-a="profile">${X.PEN}<span>Edit profile</span><small>Photo, name, logo, socials</small>${X.CHEV}</button>
-        <button class="wt-li" data-a="theme">${X.PALETTE}<span>Page theme</span><small>Colours of your page</small>${X.CHEV}</button>
+        <button class="wt-li" data-a="theme">${X.PALETTE}<span>Style</span><small>Dark, light or colourful</small>${X.CHEV}</button>
         <button class="wt-li" data-a="copy">${X.LINK}<span>Copy page link</span><small>${X.esc(short)}</small></button>
         <button class="wt-li" data-a="open">${X.GLOBE}<span>Open my fan page</span>${X.CHEV}</button>
       </div>

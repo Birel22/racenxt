@@ -1,4 +1,4 @@
-// whatsthelink editor: the page theme (colours, accent, match my logo).
+// whatsthelink editor: the style picker (page styles, accent colour, match my logo).
 // Part of the editor (rnx-edit.js loads it). The editor's shared tools come in through X (X.R, X.sheet, X.api…).
 (window.RXF = window.RXF || {}).theme = function (X) {
   // ---------- page theme: one of our dark looks + the accent colour (or the logo's colour) ----------
@@ -25,59 +25,104 @@
     const f = k => { const a = sat * Math.min(l, 1 - l), t = (k + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(t - 3, 9 - t, 1)))).toString(16).padStart(2, "0"); };
     return "#" + f(0) + f(8) + f(4);
   }
-  function themeCss() {
-    if (document.getElementById("rx-th-css")) return;
-    const st = document.createElement("style"); st.id = "rx-th-css"; st.textContent = `
-      .rx-th-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-      .rx-th{display:grid;gap:7px;padding:0;border:0;background:none;color:#c9cbd0;font:600 13px Barlow,system-ui,sans-serif;text-align:left;cursor:pointer}
-      .rx-th-pv{position:relative;display:block;aspect-ratio:4/5;border-radius:12px;background:var(--b);border:1.5px solid #2c2f37;overflow:hidden;transition:border-color .15s,transform .15s}
-      .rx-th-pv .t1{position:absolute;left:10%;right:10%;top:12%;height:34%;border-radius:6px;background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02))}
-      .rx-th-pv .t2{position:absolute;left:10%;width:58%;top:52%;height:9px;border-radius:2px;background:linear-gradient(90deg,#f2f2ef 0 38%,transparent 38% 44%,var(--a) 44%)}
-      .rx-th-pv .t3{position:absolute;left:10%;right:10%;bottom:10%;height:22%;border-radius:6px;background:var(--p);border:1px solid var(--l);border-left:3px solid var(--a)}
-      .rx-th.on{color:#fff}.rx-th.on .rx-th-pv{border-color:#f2f2ef}
-      .rx-th:hover .rx-th-pv{transform:translateY(-1px)}
-      .rx-th:focus-visible .rx-th-pv{outline:2px solid #FF5A1F;outline-offset:2px}
-      .rx-acc{display:flex;flex-wrap:wrap;gap:10px}
-      .rx-sw{width:36px;height:36px;border-radius:50%;border:0;background:var(--c);cursor:pointer;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);transition:transform .15s}
-      .rx-sw.on{box-shadow:0 0 0 2px #0f1014,0 0 0 4px #f2f2ef}
-      .rx-sw:hover{transform:scale(1.06)}.rx-sw:focus-visible{outline:2px solid #FF5A1F;outline-offset:3px}
-      .rx-th-logo{display:flex;align-items:center;justify-content:center;gap:10px}
-      .rx-th-logo i{width:16px;height:16px;border-radius:50%;background:var(--c,#555);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
-      .rx-th-logo.on{border-color:#f2f2ef}`;
+  // ---------- the style picker: one screen, their real page in a phone frame, the styles underneath ----------
+  function styleCss() {
+    if (document.getElementById("rx-sty-css")) return;
+    const st = document.createElement("style"); st.id = "rx-sty-css"; st.textContent = `
+      .sty{position:fixed;inset:0;z-index:1200;display:flex;flex-direction:column;background:#0a0b0e;color:#f2f2ef;font-family:Barlow,system-ui,sans-serif;opacity:0;transition:opacity .22s ease}
+      .sty.on{opacity:1}
+      .sty-h{flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 8px}
+      .sty-h b{font:700 17px 'Barlow Condensed',sans-serif;letter-spacing:.12em;text-transform:uppercase}
+      .sty-h button{height:38px;padding:0 16px;border-radius:999px;border:1px solid #33363e;background:none;color:#c9cbd0;font:600 15px Barlow,system-ui,sans-serif;cursor:pointer}
+      .sty-h button:first-child{justify-self:start}.sty-h button:last-child{justify-self:end;background:#f2f2ef;border-color:#f2f2ef;color:#0d0e11;font-weight:700}
+      .sty-h button:focus-visible,.sty-t:focus-visible,.sty-d:focus-visible{outline:2px solid #FF5A1F;outline-offset:2px}
+      .sty-stage{flex:1;min-height:0;display:grid;place-items:center;padding:6px 0 10px}
+      .sty-ph{position:relative;border-radius:30px;overflow:hidden;box-shadow:0 0 0 1px #2a2d35,0 0 0 7px #16181d,0 0 0 8px #2a2d35,0 30px 60px rgba(0,0,0,.6);background:#111}
+      .sty-ph iframe{position:absolute;top:0;left:0;width:390px;height:844px;border:0;transform-origin:0 0;background:#111}
+      .sty-ph i.ld{position:absolute;inset:0;display:grid;place-items:center;color:#6c6f77;font:500 13px Barlow,system-ui,sans-serif;font-style:normal}
+      .sty-ctl{flex:none;padding:4px 14px calc(14px + env(safe-area-inset-bottom));display:grid;gap:12px;max-width:560px;width:100%;margin:0 auto}
+      .sty-tiles{display:flex;justify-content:center;gap:8px}
+      .sty-t{flex:1;max-width:66px;display:grid;justify-items:center;gap:6px;padding:0;border:0;background:none;color:#8a8d96;font:600 11px/1.1 Barlow,system-ui,sans-serif;text-align:center;cursor:pointer}
+      .sty-t span{position:relative;width:100%;aspect-ratio:1;border-radius:14px;background:var(--b);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);overflow:hidden;transition:transform .15s}
+      .sty-t span::before{content:"";position:absolute;left:18%;right:18%;bottom:18%;height:30%;border-radius:5px;background:var(--p);box-shadow:inset 3px 0 0 var(--a)}
+      .sty-t span::after{content:"";position:absolute;left:18%;top:20%;width:46%;height:9%;border-radius:2px;background:var(--a)}
+      .sty-t[aria-checked="true"]{color:#f2f2ef}.sty-t[aria-checked="true"] span{box-shadow:0 0 0 2px #0a0b0e,0 0 0 4px #f2f2ef}
+      .sty-t:hover span{transform:translateY(-1px)}
+      .sty-gap{flex:none;width:1px;margin:6px 2px 22px;background:#26282e}
+      .sty-acc{display:flex;justify-content:center;align-items:center;gap:9px;flex-wrap:wrap}
+      .sty-d{width:30px;height:30px;border-radius:50%;border:0;padding:0;background:var(--c);cursor:pointer;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);transition:transform .15s}
+      .sty-d[aria-checked="true"]{box-shadow:0 0 0 2px #0a0b0e,0 0 0 4px #f2f2ef}
+      .sty-d:hover{transform:scale(1.08)}
+      .sty-d.lg{width:auto;height:30px;padding:0 12px 0 5px;display:inline-flex;align-items:center;gap:7px;border-radius:999px;background:#17191e;box-shadow:inset 0 0 0 1px #2c2f37;color:#c9cbd0;font:600 12.5px Barlow,system-ui,sans-serif}
+      .sty-d.lg i{width:20px;height:20px;border-radius:50%;background:var(--c,conic-gradient(#ff9a1f,#e8352f,#9b7bff,#7cc4ff,#3fcf9f,#ff9a1f))}
+      .sty-d.lg[aria-checked="true"]{box-shadow:0 0 0 2px #0a0b0e,0 0 0 4px #f2f2ef;color:#fff}
+      .sty-d.lg:disabled{opacity:.4;cursor:default}
+      .sty-msg{min-height:16px;margin-top:-4px;text-align:center;color:#8a8d96;font-size:12.5px}
+      @media (prefers-reduced-motion:reduce){.sty,.sty-t span,.sty-d{transition:none}}`;
     document.head.appendChild(st);
   }
-  async function themeSheet() {
-    window.__rxTab?.("page");
-    themeCss();
-    const T = window.rnxThemes, A = window.rnxAccents, p = X.R.profile, start = p.theme || null;
-    const cur = { id: start?.id && T[start.id] ? start.id : "carbon", accent: start?.accent || null, logo: !!start?.logo };
-    const logoUrl = p.logo_src_url || p.logo_url;
-    let logoC = cur.logo ? cur.accent : null;
-    const acc = () => (cur.accent || T[cur.id].accent).toLowerCase();
-    const body = () => `
-      <div><div class="rx-f">Theme</div><div class="rx-th-grid">${Object.entries(T).map(([k, t]) => `<button type="button" class="rx-th${cur.id === k ? " on" : ""}" data-th="${k}" aria-pressed="${cur.id === k}" style="--b:${t.bg};--p:${t.panel};--l:${t.line};--a:${cur.id === k ? acc() : t.accent}"><span class="rx-th-pv"><i class="t1"></i><i class="t2"></i><i class="t3"></i></span>${t.name}</button>`).join("")}</div></div>
-      <div><div class="rx-f">Accent colour</div><div class="rx-acc">${A.map(([n, c]) => `<button type="button" class="rx-sw${!cur.logo && acc() === c ? " on" : ""}" data-c="${c}" style="--c:${c}" aria-label="${n}" title="${n}" aria-pressed="${!cur.logo && acc() === c}"></button>`).join("")}</div></div>
-      <button type="button" class="rx-b rx-full rx-th-logo${cur.logo ? " on" : ""}" id="rx-th-logo"${logoUrl ? "" : " disabled"} style="${logoC ? `--c:${logoC}` : ""}"><i></i>Match my logo</button>
-      <div class="rx-help" id="rx-th-msg">${logoUrl ? "Your page changes behind this window as you pick. Championship colours stay the same." : "Add your logo in Edit profile to use its colour."}</div>`;
-    const draw = () => { X.$("#rx-b").innerHTML = body(); rnxApplyTheme(cur, false); };
-    const go = X.sheet("Page theme", body(), { label: "Your page", ok: "Save", after() {
-      rnxApplyTheme(cur, false);
-      X.$("#rx-b").onclick = async e => {
-        const th = e.target.closest("[data-th]"), sw = e.target.closest("[data-c]"), lg = e.target.closest("#rx-th-logo");
-        if (th) { cur.id = th.dataset.th; if (!cur.logo) cur.accent = null; draw(); }
-        else if (sw) { cur.accent = sw.dataset.c === T[cur.id].accent ? null : sw.dataset.c; cur.logo = false; draw(); }
+  // opens the picker; resolves true when a style was saved
+  function themeSheet() {
+    return new Promise(done => {
+      styleCss();
+      const T = window.rnxThemes, A = window.rnxAccents, p = X.R.profile, start = p.theme || null;
+      const cur = { id: start?.id && T[start.id] ? start.id : "carbon", accent: start?.accent || null, logo: !!start?.logo };
+      const logoUrl = p.logo_src_url || p.logo_url;
+      let logoC = cur.logo ? cur.accent : null, frameWin = null;
+      const acc = () => (cur.accent || T[cur.id].accent).toLowerCase();
+      const src = X.R.pageUrl + "?embed=1&style=" + encodeURIComponent(JSON.stringify(cur));
+      const ids = Object.keys(T);
+      const tiles = ids.map((k, n) => { const t = T[k], gap = n && T[ids[n - 1]].group !== t.group ? `<i class="sty-gap" aria-hidden="true"></i>` : "";
+        return `${gap}<button type="button" class="sty-t" role="radio" data-th="${k}" title="${t.group} · ${t.name}" style="--b:${t.bg};--p:${t.panel};--a:${t.accent}"><span></span>${t.name}</button>`; }).join("");
+      const ov = document.createElement("div"); ov.className = "sty"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "Your style");
+      ov.innerHTML = `<div class="sty-h"><button type="button" id="sty-x">Cancel</button><b>Your style</b><button type="button" id="sty-ok">Save</button></div>
+        <div class="sty-stage"><div class="sty-ph"><i class="ld">Loading your page…</i><iframe title="Preview of your page" src="${X.esc(src)}" tabindex="-1"></iframe></div></div>
+        <div class="sty-ctl">
+          <div class="sty-tiles" role="radiogroup" aria-label="Style">${tiles}</div>
+          <div class="sty-acc" role="radiogroup" aria-label="Accent colour">${A.map(([n, c]) => `<button type="button" class="sty-d" role="radio" data-c="${c}" style="--c:${c}" aria-label="${n}" title="${n}"></button>`).join("")}<button type="button" class="sty-d lg" role="radio" id="sty-logo"${logoUrl ? "" : " disabled title=\"Add your logo in Edit profile first\""}><i></i>My logo</button></div>
+          <div class="sty-msg" id="sty-msg" aria-live="polite"></div>
+        </div>`;
+      document.body.appendChild(ov); document.documentElement.style.overflow = "hidden";
+      requestAnimationFrame(() => ov.classList.add("on"));
+      const ph = ov.querySelector(".sty-ph"), fr = ov.querySelector("iframe"), stage = ov.querySelector(".sty-stage");
+      // the phone frame: a 390 × 844 page, scaled to the space left
+      const fit = () => { const k = Math.min((stage.clientHeight - 16) / 844, (stage.clientWidth - 40) / 390, 1); ph.style.width = Math.round(390 * k) + "px"; ph.style.height = Math.round(844 * k) + "px"; fr.style.transform = `scale(${k})`; };
+      fit(); window.addEventListener("resize", fit);
+      fr.addEventListener("load", () => { frameWin = fr.contentWindow; ov.querySelector(".ld")?.remove(); paint(); });
+      const paint = () => {
+        ov.querySelectorAll(".sty-t").forEach(b => b.setAttribute("aria-checked", String(b.dataset.th === cur.id)));
+        ov.querySelectorAll(".sty-d[data-c]").forEach(b => b.setAttribute("aria-checked", String(!cur.logo && acc() === b.dataset.c)));
+        const lg = ov.querySelector("#sty-logo"); lg.setAttribute("aria-checked", String(cur.logo)); if (logoC) lg.style.setProperty("--c", logoC);
+        try { frameWin?.rnxApplyTheme?.(cur, false, frameWin.document); } catch (e) {}
+      };
+      paint();
+      const msg = t => { ov.querySelector("#sty-msg").textContent = t || ""; };
+      ov.onclick = async e => {
+        const th = e.target.closest("[data-th]"), d = e.target.closest(".sty-d[data-c]"), lg = e.target.closest("#sty-logo");
+        if (th) { cur.id = th.dataset.th; if (!cur.logo) cur.accent = null; msg(""); paint(); }
+        else if (d) { cur.accent = d.dataset.c === T[cur.id].accent ? null : d.dataset.c; cur.logo = false; msg(""); paint(); }
         else if (lg && logoUrl) {
-          if (!logoC) { lg.disabled = true; X.$("#rx-th-msg").textContent = "Reading your logo's colour…"; try { logoC = await logoColour(logoUrl); } catch (er) { logoC = null; } lg.disabled = false; }
-          if (!logoC) { X.$("#rx-th-msg").textContent = "Your logo has no colour to take (black, white or grey). Pick one above."; return; }
-          cur.accent = logoC; cur.logo = true; draw();
+          if (!logoC) { lg.disabled = true; msg("Reading your logo's colour…"); try { logoC = await logoColour(logoUrl); } catch (er) { logoC = null; } lg.disabled = false; }
+          if (!logoC) { msg("Your logo has no colour to take (black, white or grey). Pick one above."); return; }
+          cur.accent = logoC; cur.logo = true; msg(""); paint();
         }
       };
-    }, collect: () => ({ ...cur }) });
-    const r = await go;
-    if (!r) { rnxApplyTheme(start); return; }
-    const theme = r.id === "carbon" && !r.accent ? null : { id: r.id, accent: r.accent || null, logo: !!r.logo };
-    X.save(async () => { await X.upd("profiles", p.id, { theme }); X.R.profile.theme = theme; rnxApplyTheme(theme); }, "Theme saved");
+      // arrow keys move through the styles
+      ov.querySelector(".sty-tiles").addEventListener("keydown", e => { if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return; const n = (ids.indexOf(cur.id) + (e.key === "ArrowRight" ? 1 : ids.length - 1)) % ids.length; cur.id = ids[n]; if (!cur.logo) cur.accent = null; paint(); ov.querySelector(`[data-th="${cur.id}"]`).focus(); });
+      const close = ok => { window.removeEventListener("resize", fit); document.removeEventListener("keydown", onKey, true); document.documentElement.style.overflow = ""; ov.classList.remove("on"); setTimeout(() => ov.remove(), 220); done(ok); };
+      const onKey = e => { if (e.key === "Escape") { e.stopPropagation(); close(false); } };
+      document.addEventListener("keydown", onKey, true);
+      ov.querySelector("#sty-x").onclick = () => close(false);
+      // saved straight away, no reload: the page behind takes the new style
+      ov.querySelector("#sty-ok").onclick = async e => {
+        const theme = cur.id === "carbon" && !cur.accent ? null : { id: cur.id, accent: cur.accent || null, logo: !!cur.logo };
+        e.target.disabled = true; e.target.textContent = "Saving…";
+        try { await X.upd("profiles", p.id, { theme }); p.theme = theme; rnxApplyTheme(theme); close(true); X.busy(true); X.busy(false, "Style saved"); }
+        catch (er) { e.target.disabled = false; e.target.textContent = "Save"; msg("Couldn't save: " + er.message); }
+      };
+      ov.querySelector(`[data-th="${cur.id}"]`).focus({ preventScroll: true });
+    });
   }
 
-  return { PALETTE, logoColour, themeCss, themeSheet };
+  return { PALETTE, logoColour, themeSheet };
 };

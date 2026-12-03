@@ -1712,6 +1712,9 @@ async function resultsSourceDue() {
     if (p) continue;
     const [r] = await db(`check_runs?series_id=eq.${id}&kind=eq.results&summary=like.Results:*&ran_at=gte.${new Date(Date.now() - 7 * 864e5).toISOString()}&select=id&limit=1`).catch(() => [null]);
     if (r) continue;
+    // a search that keeps failing: at most 3 tries a day (it used to retry every 15 minutes)
+    const fails: any[] = await db(`check_runs?series_id=eq.${id}&kind=eq.results&result=eq.error&ran_at=gte.${new Date(Date.now() - 864e5).toISOString()}&select=id`).catch(() => []) || [];
+    if (fails.length >= 3) continue;
     return id;
   }
   return null;

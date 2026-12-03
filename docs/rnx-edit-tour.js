@@ -2,14 +2,16 @@
 // Part of the editor (rnx-edit.js loads it). The editor's shared tools come in through X (X.R, X.sheet, X.api…).
 (window.RXF = window.RXF || {}).tour = function (X) {
   // ---------- first visit after creating the page: a short guided tour ----------
-  function tour(done, fin = {}) {
+  async function tour(done, fin = {}) {
     try { localStorage.removeItem("rnx_tour"); } catch (e) {}
+    // first the style (layout only), then the tour on a page that already looks like theirs
+    if (fin.style && !fin.styled) { fin.styled = true; await fin.style(); }
     const steps = [
       { el: ".rx-edit-b", t: "Your profile", d: "Your photo, name, logo and social links. Tap Edit profile any time to change them." },
       { el: "#rx-share", t: "Share your page", d: "Your page link. Copy it in one tap for your bio, or to share." },
       { el: "#rx-season", t: "Your season", d: "The championships you race in, with your car and race number. Races, schedules, broadcast and live timing are automated." },
       { el: "#rx-partners", t: "Your partners", d: "Add your partners' logos." },
-      { el: "#rx-tab-share", t: "Share", d: "Ready-made Instagram Stories for every race weekend. One tap, then post." },
+      { el: "#rx-tab-share", t: "Share", d: "Ready-made social media content for your race weekend. One tap, then post." },
     ].filter(x => document.querySelector(x.el));
     // the last step: their page exactly as fans will see it (Fan view switches back with "Edit" at the top)
     if (fin.preview && X.R.entries.length) steps.push({ fan: true, t: "This is your page", d: fin.live ? "Exactly what fans see. Tap Preview at the bottom any time to see it again." : "Exactly what fans will see. Make it live to share it with your fans, partners, family and friends." });

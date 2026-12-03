@@ -113,7 +113,8 @@
     document.getElementById("rx-gatebar")?.remove();
     if (!on) return;
     if (!document.getElementById("rx-gatebar-css")) { const st = document.createElement("style"); st.id = "rx-gatebar-css"; st.textContent = `
-      #rx-gatebar{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;z-index:950;display:flex;align-items:center;gap:14px;padding:8px 8px 8px 16px;border-radius:999px;background:rgba(20,21,26,.82);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);border:1px solid rgba(255,255,255,.09);box-shadow:0 12px 40px rgba(0,0,0,.45);font:500 14px Barlow,system-ui,sans-serif;color:#d9dadd;white-space:nowrap;transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .35s}
+      #rx-gatebar{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translate(-50%,-16px);opacity:0;z-index:950;display:flex;align-items:center;gap:14px;max-width:calc(100vw - 20px);padding:7px 7px 7px 16px;border-radius:999px;background:rgba(14,15,19,.62);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);border:1px solid rgba(255,90,31,.5);box-shadow:0 10px 34px rgba(0,0,0,.45),0 0 0 4px rgba(255,90,31,.08),inset 0 1px 0 rgba(255,255,255,.06);font:600 14px Barlow,system-ui,sans-serif;letter-spacing:.01em;color:#f4f4f2;white-space:nowrap;transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .35s}
+      body.rx-view #rx-gatebar,body.rx-on #rx-gatebar{opacity:0;pointer-events:none}
       #rx-gatebar.on{transform:translate(-50%,0);opacity:1}
       #rx-gatebar i{width:8px;height:8px;border-radius:50%;background:#FF5A1F;box-shadow:0 0 0 4px rgba(255,90,31,.18);flex:none}
       #rx-gatebar button{height:36px;padding:0 16px;border:0;border-radius:999px;background:#FF5A1F;color:#fff;font:700 14px Barlow,system-ui,sans-serif;cursor:pointer}

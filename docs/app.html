@@ -7,10 +7,10 @@
 <title>whatsthelink · Your Race Hub</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
-<script src="config.js?v=20261203-150130"></script>
-<script src="rnx-social.js?v=20261203-150130"></script>
-<script src="rnx-auth.js?v=20261203-150130"></script>
-<script src="rnx-ui.js?v=20261203-150130"></script>
+<script src="config.js?v=20261203-163013"></script>
+<script src="rnx-social.js?v=20261203-163013"></script>
+<script src="rnx-auth.js?v=20261203-163013"></script>
+<script src="rnx-ui.js?v=20261203-163013"></script>
 <style>
   :root{--bg:#0b0c0f;--panel:#15161b;--panel2:#1b1c22;--field:#0d0e11;--line:#2a2c33;--line2:#3b3e47;--text:#f4f4f2;--dim:#a9abb2;--mute:#7d808a;--acc:#FF5A1F;--good:#5fcf6e;--warn:#f2b20f;--bad:#e8352f}
   *{box-sizing:border-box}
@@ -127,7 +127,7 @@
   .steps i{width:34px;height:4px;border-radius:2px;background:var(--line2)} .steps i.on{background:var(--acc)}
   .ob{display:grid;gap:16px;margin-top:2px}
   .ob-top{display:flex;align-items:center;justify-content:space-between;font-size:14px}
-  .ob-h{font-size:34px;line-height:1}
+  .ob-h{font-size:30px;line-height:1}
   .ob-body{display:grid;gap:14px}
   .wrap:has(> .ob){padding-bottom:0}
   .ob-list{display:grid;gap:16px}
@@ -153,15 +153,21 @@
   /* nothing on these steps may push the page wider than the screen */
   .ob,.ob-body,.oc-list{grid-template-columns:minmax(0,1fr)}
   .ob-body > *,.oc-list > *{min-width:0}
-  .ob-kinds{display:grid;gap:12px}
-  .ob-kind{display:grid;grid-template-columns:44px 1fr;column-gap:14px;row-gap:3px;align-items:center;text-align:left;padding:18px;border-radius:18px;border:1.5px solid var(--line2);background:var(--panel);color:var(--text);font:inherit;cursor:pointer;transition:border-color .15s,background .15s}
-  .ob-kind svg{grid-row:1/3;width:40px;height:40px;color:var(--mute)}
-  .ob-kind b{font:700 20px 'Barlow Condensed',sans-serif;letter-spacing:.04em;text-transform:uppercase}
-  .ob-kind span{font-size:14px;color:var(--mute)}
-  .ob-kind:hover{border-color:#5a5d66}
-  .ob-kind[aria-checked="true"]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,var(--panel))}
+  .ob-who{min-height:calc(100dvh - 150px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:12px 0 40px;position:relative}
+  .ob-who .ob-test{position:absolute;top:0;right:0}
+  .ob-who-k{font:600 12px 'Barlow Condensed',sans-serif;letter-spacing:.3em;text-transform:uppercase;color:var(--acc)}
+  .ob-who-h{margin:10px 0 30px;font:700 28px/1.05 'Barlow Condensed',sans-serif;letter-spacing:.02em;text-transform:uppercase}
+  .ob-kinds{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%;max-width:400px}
+  .ob-kind{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;aspect-ratio:1/1.08;padding:18px 10px;border-radius:20px;border:1px solid var(--line2);background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,0));color:var(--text);font:inherit;cursor:pointer;transition:border-color .2s,background .2s,transform .15s}
+  .ob-kind svg{width:38px;height:38px;color:var(--mute);transition:color .2s}
+  .ob-kind b{font:600 15px 'Barlow Condensed',sans-serif;letter-spacing:.18em;text-transform:uppercase}
+  .ob-kind:hover{border-color:#4a4d56} .ob-kind:active{transform:scale(.98)}
+  .ob-kind[aria-checked="true"]{border-color:var(--acc);background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 12%,transparent),transparent)}
   .ob-kind[aria-checked="true"] svg{color:var(--acc)}
   .ob-kind:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+  .ob-who-x{margin-top:26px;background:none;border:0;color:var(--dim);font:500 14px Barlow,sans-serif;cursor:pointer;padding:10px}
+  .ob-who-x:hover{color:var(--text)}
+  @media (prefers-reduced-motion:reduce){.ob-kind{transition:none}}
   .ob-photo{width:100%;aspect-ratio:16/10;border-radius:18px;border:1.5px dashed var(--line2);background:var(--panel) center/cover no-repeat;cursor:pointer;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;padding:0}
   .ob-photo[style*="background-image"]{border-style:solid}
   .ob-empty{display:grid;gap:6px;justify-items:center;color:var(--dim)} .ob-empty svg{width:30px;height:30px;color:var(--acc)} .ob-empty b{color:var(--text);font-size:17px} .ob-empty small{font-size:13px}
@@ -194,6 +200,15 @@
   .cs-add{color:var(--acc);flex-wrap:wrap} .cs-add small{flex-basis:100%;margin-top:-2px}
   
   .cs-two{display:grid;grid-template-columns:110px 1fr;gap:10px}
+  .cs-tog{display:inline-flex;align-items:center;gap:10px;height:48px;cursor:pointer;user-select:none}
+  .cs-tog input{position:absolute;opacity:0;width:1px;height:1px}
+  .cs-tog i{position:relative;width:44px;height:26px;border-radius:999px;background:#2c2f37;border:1px solid #3b3e47;transition:background .18s,border-color .18s}
+  .cs-tog i::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#c9cbd1;transition:transform .2s cubic-bezier(.3,.8,.3,1),background .18s}
+  .cs-tog input:checked + i{background:var(--acc);border-color:var(--acc)} .cs-tog input:checked + i::after{transform:translateX(18px);background:#fff}
+  .cs-tog input:focus-visible + i{outline:2px solid var(--acc);outline-offset:2px}
+  .cs-tog span{font-size:14px;color:var(--dim)} .cs-tog .on{display:none} .cs-tog input:checked ~ .on{display:inline} .cs-tog input:checked ~ .off{display:none}
+  .cs-num-err{margin:-6px 0 12px}
+  @media (prefers-reduced-motion:reduce){.cs-tog i,.cs-tog i::after{transition:none}}
   .cs-none{padding:10px 4px 2px;font-size:14px;color:var(--dim)}
   .cs-req{color:var(--acc)} .cs-err{color:#ff8a7a}
   #cs-b [hidden]{display:none!important}
@@ -250,7 +265,7 @@
   .oc-adding{color:#FFB08C !important}
   /* whatsthelink logo: whats[the]link, brackets in orange */
 </style>
-<link rel="stylesheet" href="brand.css?v=20261203-150130">
+<link rel="stylesheet" href="brand.css?v=20261203-163013">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -445,20 +460,23 @@ function obTitle(){
   return `<span class="nm-t${team ? " team" : ""}">${t}</span><span class="nm-soc">${"<i></i>".repeat(Math.min(n, 9))}</span>`;
 }
 const obLogoUrl = () => OB.logo ? (OB.logo.url || (OB.logo.url = URL.createObjectURL(OB.logo.out))) : "";
-// first question: a driver/rider page or a team page (the rest adapts)
+// first question: a driver/rider page or a team page (the rest adapts). One tap answers and moves on.
 function obKind(){
-  const DRV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14a8 8 0 0 1 16 0v2.5a1.5 1.5 0 0 1-1.5 1.5H13l-2.2 2H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="M12.5 10.5H20"/></svg>';
-  const TEAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="16.5" cy="9" r="2.5"/><path d="M2.5 19a5.5 5.5 0 0 1 11 0M13.5 18.5a4 4 0 0 1 8 0"/></svg>';
-  shell(`<div class="ob"><div class="ob-top"><span></span><span class="muted">${OB.test ? `<span class="ob-test">Test</span>` : ""}</span></div>
-    <div><h1 class="ob-h">Who is this page for?</h1><div class="dim" style="margin-top:6px">The page adapts to what you pick.</div></div>
-    <div class="ob-kinds" role="radiogroup" aria-label="Page for">
-      <button type="button" class="ob-kind" role="radio" data-k="athlete" aria-checked="${OB.kind === "athlete"}">${DRV}<b>Driver / Rider</b><span>Your own page: your season, your car, your results.</span></button>
-      <button type="button" class="ob-kind" role="radio" data-k="team" aria-checked="${OB.kind === "team"}">${TEAM}<b>Team</b><span>Your team's page: every championship and car you run.</span></button>
+  const DRV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14a8 8 0 0 1 16 0v2.5a1.5 1.5 0 0 1-1.5 1.5H13l-2.2 2H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="M12.5 10.5H20"/></svg>';
+  const TEAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="16.5" cy="9" r="2.5"/><path d="M2.5 19a5.5 5.5 0 0 1 11 0M13.5 18.5a4 4 0 0 1 8 0"/></svg>';
+  shell(`<div class="ob-who">${OB.test ? `<span class="ob-test">Test</span>` : ""}
+    <div class="ob-who-k">Create your page</div>
+    <h1 class="ob-who-h">Who is this page for?</h1>
+    <div class="ob-kinds" role="radiogroup" aria-label="Who is this page for?">
+      <button type="button" class="ob-kind" role="radio" data-k="athlete" aria-checked="${OB.kind === "athlete"}">${DRV}<b>Driver / Rider</b></button>
+      <button type="button" class="ob-kind" role="radio" data-k="team" aria-checked="${OB.kind === "team"}">${TEAM}<b>Team</b></button>
     </div>
-    <div class="ob-foot">${OB.another ? `<button class="btn ghost" id="o-back">Cancel</button>` : ""}<button class="btn pri block" id="o-next"${OB.kind ? "" : " disabled"}>Continue</button></div></div>`);
-  document.querySelectorAll(".ob-kind").forEach(b => b.onclick = () => { OB.kind = b.dataset.k; document.querySelectorAll(".ob-kind").forEach(x => x.setAttribute("aria-checked", String(x === b))); $("#o-next").disabled = false; });
+    ${OB.another ? `<button type="button" class="ob-who-x" id="o-back">Cancel</button>` : ""}</div>`);
+  document.querySelectorAll(".ob-kind").forEach(b => b.onclick = () => {
+    OB.kind = b.dataset.k; document.querySelectorAll(".ob-kind").forEach(x => x.setAttribute("aria-checked", String(x === b)));
+    setTimeout(() => { if (OB.kind === "team" && !OB.touched) OB.slug = slugify(OB.team || ""); OB.step = 1; obStep(); window.scrollTo(0, 0); }, 220);
+  });
   if ($("#o-back")) $("#o-back").onclick = () => history.back();
-  $("#o-next").onclick = () => { if (!OB.kind) return; if (OB.kind === "team" && !OB.touched) OB.slug = slugify(OB.team || ""); OB.step = 1; obStep(); window.scrollTo(0, 0); };
 }
 function obStep(){
   if (!OB.step) return obKind();
@@ -749,11 +767,12 @@ function champSetup(ser, d0, o = {}){
         const specsOpen = d.specsOpen || Object.values(sp).some(Boolean);
         b.innerHTML = `${d.newCar ? `<div class="field"><label class="f" for="cs-name">Car name <span class="cs-req">*</span></label><input id="cs-name" autocomplete="off" data-form-type="other" maxlength="80" value="${esc(d.newCar)}" enterkeyhint="next"><div class="help cs-err" id="cs-name-err" hidden>Give your car a name.</div></div>`
             : `<p class="muted cs-p">${car ? esc(car) : "Your car"}${d.category ? " · " + esc(d.category) : ""}</p>`}
-          <div class="cs-two"><div class="field"><label class="f" for="cs-num">Car number</label><input id="cs-num" inputmode="numeric" autocomplete="off" value="${esc(d.car_number || "")}" enterkeyhint="next"${TM ? ` aria-describedby="cs-num-err"` : ""}><div class="help cs-err" id="cs-num-err" hidden></div></div>
-          ${OB.kind === "team" ? `<input type="hidden" id="cs-team" value="">` : `<div class="field"><label class="f" for="cs-team">Team name</label><input id="cs-team" autocomplete="off" data-form-type="other" value="${esc(d.team || "")}" enterkeyhint="next"></div>`}</div>
+          <div class="cs-two"><div class="field"><label class="f" for="cs-num">Car number</label><input id="cs-num" inputmode="numeric" autocomplete="off" value="${esc(d.car_number || "")}" enterkeyhint="next"${TM ? ` aria-describedby="cs-num-err"` : ""}></div>
+            <div class="field"><span class="f" id="cs-res-l">Track results</span><label class="cs-tog"><input type="checkbox" role="switch" id="cs-res" aria-labelledby="cs-res-l"${d.show_results === false ? "" : " checked"}><i aria-hidden="true"></i><span class="on">On</span><span class="off">Off</span></label></div></div>
+          <div class="help cs-err cs-num-err" id="cs-num-err" hidden></div>
+          ${OB.kind === "team" ? `<input type="hidden" id="cs-team" value="">` : `<div class="field"><label class="f" for="cs-team">Team name</label><input id="cs-team" autocomplete="off" data-form-type="other" value="${esc(d.team || "")}" enterkeyhint="next"></div>`}
           <button type="button" class="cs-more" id="cs-mates-btn"${(d.teammates || []).length || d.matesOpen ? " hidden" : ""}>${OB.kind === "team" ? "+ Add drivers" : "+ Add teammates"}</button>
           <div class="field" id="cs-mates-f"${(d.teammates || []).length || d.matesOpen ? "" : " hidden"}><label class="f" for="cs-mates">${OB.kind === "team" ? "Drivers" : "Teammates"}</label><input id="cs-mates" autocomplete="off" data-form-type="other" value="${esc((d.teammates || []).join(", "))}" enterkeyhint="done"><div class="help">Separate names with commas.</div></div>
-          <label class="cs-sug"><input type="checkbox" id="cs-res"${d.show_results === false ? "" : " checked"}><span><b>${OB.kind === "team" ? "Show our results" : "Show my results"}</b><small>${OB.kind === "team" ? "The team's results appear on the page during and after each weekend." : "Your results appear on your profile during and after each weekend."}</small></span></label>
           <div class="field"><label class="f${d.newCar ? " ph-lbl" : ""}">Car photo</label><div class="ob-lgrow"><div class="ob-lgbox">${rnxThumbBtn(rnxCarThumb(d.photo ? d.photoUrl : ""), "cs-picbox", d.photo ? "Change car photo" : "Add car photo")}</div>${d.photo ? `<button type="button" class="ob-lgx" id="cs-picx">Remove photo</button>` : ""}<div class="ob-lgbtns"><button type="button" class="btn sm" id="cs-pic">${d.photo ? "Change photo" : d.newCar ? "Add car photo" : "Add photo"}</button></div></div></div>
           ${d.newCar ? `<div class="cs-specs"><button type="button" class="cs-more" id="cs-specs-btn" aria-expanded="${specsOpen}" aria-controls="cs-specs-f"${specsOpen ? " hidden" : ""}>+ Add car specs</button>
             <div id="cs-specs-f" class="cs-specs-f"${specsOpen ? "" : " hidden"}>${VFIELDS.map(x => `<div class="field"><label class="f" for="cs-sp-${x.k}">${esc(x.l)}</label><input id="cs-sp-${x.k}" autocomplete="off" data-form-type="other" placeholder="${esc(x.ph || "")}" value="${esc(sp[x.k] || "")}"></div>`).join("")}

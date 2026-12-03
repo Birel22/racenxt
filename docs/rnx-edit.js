@@ -222,6 +222,8 @@
   .rx-full span{flex:1;display:grid} .rx-full b{font-size:16px} .rx-full small{color:#8e919b;font-size:13.5px}
   .rx-tog{width:46px;height:28px;border-radius:999px;background:#3b3e47;position:relative;flex:none;transition:background .15s}
   .rx-tog::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}
+  .rx-full.rx-mini{display:inline-flex;align-items:center;gap:10px;width:auto;height:48px;padding:0;border:0;background:none;color:#a9abb2;font:14px Barlow,system-ui,sans-serif;cursor:pointer}
+  .rx-mini .on{display:none} .rx-mini[aria-checked="true"] .on{display:inline} .rx-mini[aria-checked="true"] .off{display:none}
   .rx-full[aria-checked="true"] .rx-tog{background:#FF5A1F} .rx-full[aria-checked="true"] .rx-tog::after{transform:translateX(18px)}
   .rx-rds{display:grid;border:1px solid #2a2c33;border-radius:14px;overflow:hidden}
   .rx-rd{display:grid;grid-template-columns:24px 92px 1fr;gap:12px;align-items:center;padding:12px 14px;border:0;border-bottom:1px solid #23252b;background:#14151a;color:#f4f4f2;cursor:pointer;text-align:left;font:inherit}
@@ -721,11 +723,11 @@
     const html = `
       <div style="display:flex;align-items:center;gap:14px"><div class="rx-lg" style="width:76px">${s?.logo_url ? `<img src="${esc(s.logo_url)}" alt="">` : `<span>${esc(s?.short_name || "")}</span>`}</div><div style="display:grid"><b style="font-size:17px">${esc(s?.name || "")}</b><small style="color:#8e919b">${year} season${(s?.classes || []).length > 1 && en.category ? " · " + esc(en.category) : ""}</small></div></div>
       ${isNew ? "" : `<button type="button" class="rx-full" id="rx-rounds"><span><b>${(s?.classes || []).length > 1 ? "Class and races" : "Races"}</b><small>${(s?.classes || []).length > 1 ? (en.category ? esc(en.category) + " · choose the rounds you do" : "Choose your class") : "Choose the rounds you do"}</small></span>${CHEV}</button>`}
-      <div class="rx-two" style="grid-template-columns:120px 1fr"><div><label class="rx-f" for="rx-num">Car number</label><input id="rx-num" value="${esc(en.car_number || "")}" inputmode="numeric" autocomplete="off"></div>${R.profile.kind === "team" ? `<input type="hidden" id="rx-team" value="${esc(en.team || "")}">` : `<div><label class="rx-f" for="rx-team">Team</label><input id="rx-team" value="${esc(en.team || "")}" autocomplete="off"></div>`}</div>
+      <div class="rx-two" style="grid-template-columns:120px 1fr"><div><label class="rx-f" for="rx-num">Car number</label><input id="rx-num" value="${esc(en.car_number || "")}" inputmode="numeric" autocomplete="off"></div><div><span class="rx-f" id="rx-res-l">Track results</span><button type="button" class="rx-full rx-mini" id="rx-res" role="switch" aria-labelledby="rx-res-l" aria-checked="${en.show_results !== false}"><i class="rx-tog"></i><span class="on">On</span><span class="off">Off</span></button></div></div>
+      ${R.profile.kind === "team" ? `<input type="hidden" id="rx-team" value="${esc(en.team || "")}">` : `<div><label class="rx-f" for="rx-team">Team</label><input id="rx-team" value="${esc(en.team || "")}" autocomplete="off"></div>`}
       <div><label class="rx-f" for="rx-mates">${R.profile.kind === "team" ? "Drivers" : "Teammates"}</label><input id="rx-mates" value="${esc((en.teammates || []).join(", "))}" autocomplete="off"><div class="rx-help">Separate names with commas.</div></div>
       <div><label class="rx-f">Vehicle</label><div id="rx-vbox">${vbox()}</div></div>
       <div><label class="rx-f">Vehicle photo</label><div id="rx-phbox">${phbox()}</div></div>
-      <button type="button" class="rx-full" id="rx-res" role="switch" aria-checked="${en.show_results !== false}"><span><b>${R.profile.kind === "team" ? "Show our results" : "Show my results"}</b><small>${R.profile.kind === "team" ? "The team's results appear on the page during and after each weekend" : "Your results appear on your profile during and after each weekend"}</small></span><i class="rx-tog"></i></button>
       ${R.profile.kind === "team" && !isNew ? `<button type="button" class="rx-full" id="rx-another"><span><b>Add another car</b><small>Another car in ${esc(s?.name || "this championship")} ${year}</small></span>${PLUS.replace("<svg", '<svg width="20" height="20" style="flex:none;color:var(--accent,#ff5a1f)"')}</button>` : ""}
       <div><label class="rx-f" id="rx-cl">Colour</label><div class="rx-sw" role="radiogroup" aria-labelledby="rx-cl" id="rx-cs">${COLORS.filter(c => c === color || !R.entries.some(x => x.id !== en.id && x.series_id !== en.series_id && (x.color || "").toUpperCase() === c)).map(c => `<button type="button" role="radio" aria-label="${c}" data-c="${c}" aria-checked="${c === color}" style="background:${c}"></button>`).join("")}<label title="Custom colour"><input type="color" id="rx-cc" value="${esc(color)}" aria-label="Custom colour"></label></div></div>`;
     const bindV = () => {
@@ -1134,7 +1136,7 @@
     let tourDue = false; try { tourDue = localStorage.getItem("rnx_tour") === p.id; } catch (e) {}
     // right after sign-up: the tutorial, which ends on their page as fans see it, with "Make your page live".
     // Later visits: no championship yet → add one first; otherwise the subscribe screen at most once a day, else the small bar
-    if (tourDue) setTimeout(async () => { const live = !R.entries.length || await X.pageLive(); X.tour(() => { if (!R.entries.length) { addChampionship(); X.pageLive().then(l => { if (!l) X.gateBar(true); }); } }, { preview, live, style: X.themeSheet }); }, 700);
+    if (tourDue) setTimeout(async () => { const live = !R.entries.length || await X.pageLive(); X.tour(() => { if (!R.entries.length) { addChampionship(); X.pageLive().then(l => { if (!l) X.gateBar(true); }); } }, { preview, live, style: () => X.themeSheet({ layoutOnly: true }) }); }, 700);
     else setTimeout(async () => { if (!R.entries.length) { addChampionship(); X.pageLive().then(l => { if (!l) X.gateBar(true); }); } else X.billingGate(); }, 500);
   }
 

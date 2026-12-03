@@ -29,6 +29,7 @@
   function styleCss() {
     if (document.getElementById("rx-sty-css")) return;
     const st = document.createElement("style"); st.id = "rx-sty-css"; st.textContent = `
+      .sty.lay .sty-acc{display:none}
       .sty{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;background:#0a0b0e;color:#f2f2ef;font-family:Barlow,system-ui,sans-serif;opacity:0;transition:opacity .22s ease}
       .sty.on{opacity:1}
       .sty-h{flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 8px}
@@ -65,7 +66,8 @@
     document.head.appendChild(st);
   }
   // opens the picker; resolves true when a style was saved
-  function themeSheet() {
+  // o.layoutOnly: just the layouts (the sign-up step); Account → Style also has the accent colours
+  function themeSheet(o = {}) {
     return new Promise(done => {
       window.__rxTab?.("page");
       styleCss();
@@ -79,7 +81,8 @@
       const tiles = ids.map((k, n) => { const t = T[k], gap = n && T[ids[n - 1]].group !== t.group ? `<i class="sty-gap" aria-hidden="true"></i>` : "";
         return `${gap}<button type="button" class="sty-t" role="radio" data-th="${k}" title="${t.group} · ${t.name}" style="--b:${t.bg};--p:${t.panel};--a:${t.accent};--l:${t.cline}"><span></span>${t.name}</button>`; }).join("");
       const ov = document.createElement("div"); ov.className = "sty"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "Your style");
-      ov.innerHTML = `<div class="sty-h"><button type="button" id="sty-x">Cancel</button><b>Your style</b><button type="button" id="sty-ok">Save</button></div>
+      if (o.layoutOnly) ov.classList.add("lay");
+      ov.innerHTML = `<div class="sty-h"><button type="button" id="sty-x">${o.layoutOnly ? "Later" : "Cancel"}</button><b>${o.layoutOnly ? "Choose your style" : "Your style"}</b><button type="button" id="sty-ok">${o.layoutOnly ? "Continue" : "Save"}</button></div>
         <div class="sty-stage"><div class="sty-ph"><i class="ld">Loading your page…</i><iframe title="Preview of your page" src="${X.esc(src)}" tabindex="-1"></iframe></div></div>
         <div class="sty-ctl">
           <div class="sty-tiles" role="radiogroup" aria-label="Style">${tiles}</div>

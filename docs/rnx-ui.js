@@ -681,11 +681,11 @@ window.rnxPageSuggest = function (input, o) {
   };
   const pick = p => { const s = seg(); input.value = s.pre + p.display_name + (o.multi ? ", " : ""); picks.set(p.id, p.display_name); close(); skip = true; input.dispatchEvent(new Event("input", { bubbles: true })); input.focus(); };
   const find = async () => {
-    const s = seg(), q = s.q.replace(/[%*,()]/g, " ").trim(), my = ++seq;
+    const s = seg(), q = s.q.trim(), my = ++seq;
     if (q.length < 2) { list = []; return close(); }
-    const ex = (o.exclude || []).filter(Boolean);
+    // the server search ignores accents and finds close spellings ("deletraz", "deltraz" → Delétraz)
     try {
-      const r = await fetch(`${C.url}/rest/v1/profiles?published=eq.true&kind=${o.kind === "team" ? "eq" : "neq"}.team${ex.length ? `&id=not.in.(${ex.join(",")})` : ""}&display_name=ilike.*${encodeURIComponent(q)}*&select=id,slug,display_name,photo_url&order=display_name&limit=5`, { headers: { apikey: C.key } });
+      const r = await fetch(`${C.url}/rest/v1/rpc/search_pages`, { method: "POST", headers: { apikey: C.key, "Content-Type": "application/json" }, body: JSON.stringify({ p_q: q, p_team: o.kind === "team", p_exclude: (o.exclude || []).filter(Boolean) }) });
       if (my !== seq) return; list = r.ok ? await r.json() : [];
     } catch (err) { list = []; }
     at = -1; draw();

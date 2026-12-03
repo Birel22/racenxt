@@ -9,18 +9,20 @@
     alert("Couldn't open the payment page: " + (j.error || r.status)); return false;
   }
   async function billingRow() { try { return (await X.api(`billing?profile_id=eq.${X.R.profile.id}&select=status,trial_end,current_period_end,cancel_at,commitment_end`))[0] || null; } catch (e) { return null; } }
+  // the plan: teams have their own (Race Hub Team, 19.90 USD a month), athletes Race Hub Standard (9.90)
+  const PLAN = () => X.R.profile.kind === "team" ? { name: "Race Hub Team", price: "19.90" } : { name: "Race Hub Standard", price: "9.90" };
   const LIVE_SUB = ["active", "trialing", "past_due"];
   const dl = d => d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "";
   async function billingSheet() {
     const b = await billingRow();
     if (b && LIVE_SUB.includes(b.status)) {
       const line = b.status === "trialing" ? "Free until your requested championship is live on your page. Nothing is charged before." : b.status === "past_due" ? "Your last payment didn't go through. Update your card to keep your page." : b.cancel_at ? `Cancelled: your page stays until ${dl(b.cancel_at)}.` : `Renews on ${dl(b.current_period_end)}.`;
-      const go = await X.sheet("Your subscription", `<div class="rx-help" style="font-size:15px;color:#d5d6d9"><b>Race Hub Standard</b> · 9.90 USD a month</div><div class="rx-help">${X.esc(line)}</div>
+      const go = await X.sheet("Your subscription", `<div class="rx-help" style="font-size:15px;color:#d5d6d9"><b>${PLAN().name}</b> · ${PLAN().price} USD a month</div><div class="rx-help">${X.esc(line)}</div>
         <div class="rx-help">Change your card, see your invoices or cancel on the secure Stripe page. ${b.commitment_end ? `Your plan runs 12 months, until ${X.esc(dl(b.commitment_end))}.` : ""}</div>`, { ok: "Manage subscription" });
       if (go) billingCall({ action: "portal" });
       return;
     }
-    const go = await X.sheet("Subscribe", `<div class="rx-help" style="font-size:15px;color:#d5d6d9"><b>Race Hub Standard</b> · 9.90 USD a month, 12 months</div>
+    const go = await X.sheet("Subscribe", `<div class="rx-help" style="font-size:15px;color:#d5d6d9"><b>${PLAN().name}</b> · ${PLAN().price} USD a month, 12 months</div>
       <div class="rx-help">Your page, with calendars, timetables and where to watch updated automatically all season. You pay on Stripe's secure page; your invoices are emailed to you.</div>`, { ok: "Subscribe" });
     if (go) billingCall({ action: "checkout" });
   }
@@ -71,7 +73,7 @@
         ${pagePreview()}
         ${o.reason === "share" ? `<div class="rx-help" style="font-size:15px;color:#d5d6d9">Until it's live, fans who open your link see "This page isn't active yet".</div>` : ""}
         <div style="display:grid;gap:10px;font-size:15.5px;color:#d5d6d9">${["Calendars and interactive timetables, updated automatically all season", "Broadcast and live timing for every race", "Your car, team and races: one link to share with partners, fans, family and friends"].map(t => `<div style="display:flex;gap:10px;align-items:flex-start">${TICK}<span>${t}</span></div>`).join("")}</div>
-        <div style="padding:14px 16px;border-radius:14px;background:#17191e;border:1px solid #2a2d34"><div style="font:700 26px 'Barlow Condensed',sans-serif;color:#f2f2ef">9.90 USD <span style="font:500 15px Barlow,sans-serif;color:#9a9ca3">a month · 12 months</span></div><div style="color:#9a9ca3;font-size:13.5px;margin-top:4px">${pend ? `Nothing is charged until ${X.esc(pend.name)} is live on your page.` : "Pay on Stripe's secure page. Invoices are emailed to you."}</div></div>
+        <div style="padding:14px 16px;border-radius:14px;background:#17191e;border:1px solid #2a2d34"><div style="font:700 26px 'Barlow Condensed',sans-serif;color:#f2f2ef">${PLAN().price} USD <span style="font:500 15px Barlow,sans-serif;color:#9a9ca3">a month · 12 months</span></div><div style="color:#9a9ca3;font-size:13.5px;margin-top:4px">${pend ? `Nothing is charged until ${X.esc(pend.name)} is live on your page.` : "Pay on Stripe's secure page. Invoices are emailed to you."}</div></div>
       </div>
       <div class="rxe-f"><button type="button" id="rx-gate-later">Not now</button><button type="button" class="pri" id="rx-gate-go">Make it live</button></div>
       <button type="button" class="rx-gate-out" id="rx-gate-out">Log out</button></div>`;

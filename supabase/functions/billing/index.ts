@@ -3,7 +3,7 @@
 //                                      { action: "portal", profile_id, return_url }                 → { url }
 //   • from Stripe (Stripe-Signature header): webhook events → public.billing
 //   • from the database (x-cron-secret): { action: "end_trial" | "cancel_trial", profile_id, request_id }
-// Secrets: STRIPE_SECRET_KEY (Supabase secret). Webhook secret and price id live in public.agent_secrets.
+// Secrets: STRIPE_SECRET_KEY (Supabase secret). Webhook secret and price ids (stripe_price_standard, stripe_price_team) live in public.agent_secrets.
 const SB = Deno.env.get("SUPABASE_URL")!;
 const SRK = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const SK = Deno.env.get("STRIPE_SECRET_KEY") || "";
@@ -110,6 +110,8 @@ async function checkout(user: any, b: any) {
   if (!/^[0-9a-f-]{36}$/i.test(pid) || !(await canEdit(user.id, pid))) return json({ error: "not your page" }, 403);
   const [cur] = await db(`billing?profile_id=eq.${pid}&select=status`);
   if (cur && ["active", "trialing", "past_due"].includes(cur.status)) return json({ error: "already subscribed" }, 409);
+  const [pk] = await db(`profiles?id=eq.${pid}&select=kind`).catch(() => []);
+  const kind = pk?.kind === "team" ? "team" : "athlete";
   const ret = safeReturn(b.return_url || "");
   const ok = new URL(ret); ok.searchParams.set("billing", "done");
   const back = new URL(ret); back.searchParams.set("billing", "cancelled");
@@ -119,12 +121,13 @@ async function checkout(user: any, b: any) {
   if (!reqId) { const [r] = await db(`championship_requests?profile_id=eq.${pid}&status=in.(pending,adding)&select=id&order=created_at.asc&limit=1`).catch(() => []); reqId = r?.id || null; }
   const s = await stripe("POST", "checkout/sessions", {
     mode: "subscription", customer: await customerFor(pid, user), client_reference_id: pid,
-    line_items: [{ price: await secret("stripe_price_standard"), quantity: 1 }],
+    // teams have their own plan (Race Hub Team, 19.90 USD a month); athletes: Race Hub Standard
+    line_items: [{ price: await secret(kind === "team" ? "stripe_price_team" : "stripe_price_standard"), quantity: 1 }],
     success_url: ok.toString(), cancel_url: back.toString(), allow_promotion_codes: true,
     ...(tax ? { automatic_tax: { enabled: true }, customer_update: { address: "auto", name: "auto" }, tax_id_collection: { enabled: true } } : {}),
     payment_method_collection: "always",
     subscription_data: {
-      metadata: { profile_id: pid, ...(reqId ? { request_id: reqId } : {}) },
+      metadata: { profile_id: pid, plan: kind === "team" ? "team" : "standard", ...(reqId ? { request_id: reqId } : {}) },
       // a championship we don't have yet: card saved, nothing charged until it's added (the trial ends then)
       ...(reqId ? { trial_end: Math.floor(Date.now() / 1000) + 30 * 86400, trial_settings: { end_behavior: { missing_payment_method: "cancel" } } } : {})
     },

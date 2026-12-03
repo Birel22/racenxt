@@ -79,6 +79,37 @@ def font(kind, size):
     return ImageFont.load_default(size)
 
 
+def brand_font(size):
+    """whatsthelink's own letters (Space Grotesk bold); falls back to the condensed font"""
+    from PIL import ImageFont
+    for d in [os.environ.get("RNX_FONTS", "/tmp/fonts"), str(ROOT / "tools" / "fonts")]:
+        p = os.path.join(d, "SpaceGrotesk.ttf")
+        if os.path.exists(p):
+            f = ImageFont.truetype(p, size)
+            try:
+                f.set_variation_by_axes([700])
+            except Exception:
+                pass
+            return f
+    return font("bold", size)
+
+
+def brand_mark(d, right, base, size=30):
+    """small whats[the]link, bottom right: the only place the brand shows on a shared picture"""
+    fb, fm = brand_font(size), brand_font(size)
+    try:
+        fm.set_variation_by_axes([500])
+    except Exception:
+        pass
+    parts = [("whats", fb, (233, 233, 230)), ("[", fm, ACCENT), ("the", fb, (233, 233, 230)), ("]", fm, ACCENT), ("link", fb, (233, 233, 230))]
+    tight = -round(size * 0.035)
+    w = sum(d.textlength(t, font=f) for t, f, _ in parts) + tight * (len(parts) - 1)
+    x = right - w
+    for t, f, c in parts:
+        d.text((x, base), t, font=f, fill=c, anchor="ls")
+        x += d.textlength(t, font=f) + tight
+
+
 def fetch(url):
     req = urllib.request.Request(url, headers={"User-Agent": "racenxt-previews"})
     with urllib.request.urlopen(req, timeout=30) as r:
@@ -164,6 +195,7 @@ def picture(p, season):
         x += d.textlength(ch, font=lf) + 9
     sub = f"{season} season · schedules · live · where to watch" if season else "Race calendar · schedules · live · where to watch"
     d.text((65, 552), sub, font=font("med", 34), fill=(233, 233, 230), anchor="ls")
+    brand_mark(d, W - 64, 552)
     out = io.BytesIO()
     img.save(out, "JPEG", quality=86, optimize=True, progressive=True)
     return out.getvalue()

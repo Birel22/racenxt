@@ -29,6 +29,7 @@ jobs:
           for f in BarlowCondensed-Bold BarlowCondensed-Medium; do
             curl -fsSL -o /tmp/fonts/$f.ttf https://github.com/google/fonts/raw/main/ofl/barlowcondensed/$f.ttf
           done
+          curl -fsSL -o /tmp/fonts/SpaceGrotesk.ttf "https://github.com/google/fonts/raw/main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf" || true
       - name: Build previews
         run: python3 tools/previews.py
       - name: Save

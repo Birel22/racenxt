@@ -279,7 +279,7 @@ async function wskSessions(series: any, url: string, events: any[]) {
 // ---------- matching ----------
 async function athletes(seriesId: string, years: number[], names?: string[]) {
   if (names?.length) return names.map((n, i) => ({ id: "t" + i, year: years[0], car_number: "", category: "", profile_id: "test-" + i, profiles: { display_name: n, last_name: n.split(/\s+/).slice(-1)[0] } }));   // dry runs only
-  const rows: any[] = await db(`entries?series_id=eq.${seriesId}&year=in.(${years.join(",")})&show_results=eq.true&select=id,year,car_number,category,profile_id,profiles!inner(id,display_name,last_name,published,is_test)`);
+  const rows: any[] = await db(`entries?series_id=eq.${seriesId}&year=in.(${years.join(",")})&show_results=eq.true&select=id,year,car_number,category,profile_id,profiles!inner(id,display_name,last_name,published,is_test,kind)`);
   return rows.filter(r => r.profiles?.published);
 }
 const lastName = (p: any) => norm(p.last_name || String(p.display_name || "").split(/\s+/).slice(-1)[0]);
@@ -316,12 +316,13 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
       const mine = ours.filter(o => o.type === s.type).sort((a, b) => Math.abs(Date.parse(a.local_start + "Z") - t) - Math.abs(Date.parse(b.local_start + "Z") - t))[0];
       const sessionId = s.folder.startsWith("web-") && s.folder === `web-${ev.id}` ? null : mine && Math.abs(Date.parse(mine.local_start + "Z") - t) <= 3 * 36e5 ? mine.id : null;
       for (const a of ath.filter(x => opt.entryYear || opt.names ? true : x.year === (ev.year || +ev.start_date.slice(0, 4)))) {
-        const ln = lastName(a.profiles), num = carNo(a.car_number);
+        const ln = a.profiles?.kind === "team" ? "" : lastName(a.profiles), num = carNo(a.car_number);
         const byNum = num ? rows.find(r => r.num === num) : null;
         const byName = ln ? rows.filter(r => (" " + r.drivers + " ").includes(" " + ln + " ")) : [];
         // the athlete's name decides (car number and class only help when the name is in several cars);
         // a file without driver names: the car number
-        const row = byName.find(r => r.num === num) || (byName.length === 1 ? byName[0] : null) || byName.find(r => sameCls(a.category, r.cls)) || (byNum && !byNum.drivers ? byNum : null);
+        // teams: their car number decides (a team owns its numbers)
+        const row = a.profiles?.kind === "team" ? byNum : byName.find(r => r.num === num) || (byName.length === 1 ? byName[0] : null) || byName.find(r => sameCls(a.category, r.cls)) || (byNum && !byNum.drivers ? byNum : null);
         if (!row) continue;
         const rec = { event_id: ev.id, profile_id: a.profile_id, session_id: sessionId, session_key: s.folder, session_type: s.type, session_label: s.label, local_start: s.when, car_number: row.num, class_name: row.cls || null, pos_class: row.pic, pos_overall: row.pos, pos_rookie: row.rookie_pos ?? null, status: row.status, official: pick.official, source_url: pick.url };
         if (opt.dry) { out.found.push({ athlete: a.profiles.display_name, race: ev.name, session: s.label, car: row.num, cls: row.cls, pos_class: row.pic, pos_overall: row.pos, pos_rookie: row.rookie_pos ?? null, status: row.status, official: pick.official, file: pick.url.split('/').slice(-2).join('/') }); continue; }

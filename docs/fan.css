@@ -608,7 +608,7 @@ html.embed .page-cue,html.embed #rx-gotoedit{display:none!important}
 .hero{container-type:inline-size;aspect-ratio:860/440;min-height:0}
 .hero-text{padding:3.4cqw}
 .hero h1{font-size:8.8cqw;margin:.7cqw 0 0}
-.hero h1.team-title{font-size:11cqw}
+.hero h1.team-title{font-size:9.4cqw}
 .logo{top:2.9cqw;left:3.4cqw;width:calc(18.3cqw * var(--lgs,1));max-width:45%}
 .hero .socials{margin-top:1.95cqw;gap:.98cqw}
 .hero .socials a{width:4.15cqw;height:4.15cqw}

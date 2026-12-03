@@ -129,7 +129,7 @@
   .rxl-stage .nm-soc i{flex:none;width:7.65cqw;height:7.65cqw;border-radius:50%;box-sizing:border-box;background:rgba(var(--tint,255,255,255),.1);border:1px solid rgba(var(--tint,255,255,255),.18)}
   .rxl-stage.desk .nm{left:3.4cqw;right:3.4cqw;bottom:3.4cqw}
   .rxl-stage.desk .nm-t{margin-top:.7cqw;font-size:8.8cqw}
-  .rxl-stage.desk .nm-t.team{font-size:11cqw}
+  .rxl-stage.desk .nm-t.team{font-size:9.4cqw}
   .rxl-stage.desk .nm-soc{gap:.98cqw;margin-top:1.95cqw}
   .rxl-stage.desk .nm-soc i{width:4.15cqw;height:4.15cqw}
   .rxl-stage.pt{aspect-ratio:auto;height:100%;background:#0b0c0f;display:flex;align-items:center;justify-content:center;padding:0 6%}

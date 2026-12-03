@@ -571,7 +571,7 @@
     // the title exactly as the page writes it (teams: the team name, its last word in the accent)
     const tw = String(p.display_name || "").trim().toUpperCase().split(/\s+/), tl = tw.pop() || "";
     const nSoc = Object.values(so).filter(Boolean).length + (p.contact_email ? 1 : 0) + 1;   // + the share button
-    const title = `<span class="nm-t${TEAM ? " team" : ""}">${TEAM ? (tw.length ? `${esc(tw.join(" "))} <em>${esc(tl)}</em>` : esc(tl)) : `${esc((p.first_name || "").toUpperCase())} <em>RACE HUB</em>`}</span><span class="nm-soc">${"<i></i>".repeat(Math.min(nSoc, 9))}</span>`;
+    const title = `${rnxNameHtml({ team: TEAM, name: p.display_name, first: p.first_name, last: p.last_name })}<span class="nm-soc">${"<i></i>".repeat(Math.min(nSoc, 9))}</span>`;
     const phHtml = () => `<div class="rx-phrow rx-lgrow"><div class="rx-lgbox">${rnxThumbBtn(prev ? rnxPhotoThumb(prev, pos, title, { logo: lgUrl(), lgs }) : `<div class="rxt"><span class="rxt-empty">${CAM}Your photo</span></div>`, "rx-phbox", prev ? "Change photo" : "Add photo")}</div>${prev ? `<button type="button" class="rx-link rx-lgx" id="rx-phx">Remove photo</button>` : ""}<div class="rx-phbtns"><button type="button" class="rx-b" id="rx-ph">${CAM.replace("<svg", '<svg width="16" height="16"')} ${prev ? "Change photo" : "Add photo"}</button>${prev ? `<button type="button" class="rx-b" id="rx-adj">${PEN.replace("<svg", '<svg width="15" height="15"')} Adjust</button>` : ""}</div></div>`;
     const r = await sheet("Edit profile", `
       <div class="rx-grp2">Photo</div><div id="rx-phw">${phHtml()}</div>

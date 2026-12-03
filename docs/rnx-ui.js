@@ -122,14 +122,18 @@
   .rxl-stage.desk .lg{top:2.9cqw;left:3.4cqw;width:calc(18.3cqw * var(--lgs,1));max-width:45%}
   html[data-mode="light"] .rxl-stage .lg[src*="-white."]{filter:brightness(0)}
   .rxl-stage .nm{position:absolute;z-index:1;left:4.4cqw;right:4.4cqw;bottom:3.8cqw;color:var(--text,#f2f2ef);text-transform:uppercase;pointer-events:none}
-  .rxl-stage .nm-t{display:block;margin-top:.55cqw;font:800 10.4cqw/.95 'Barlow Condensed',sans-serif;letter-spacing:.01em}
-  .rxl-stage .nm-t.team{font-size:15.8cqw;text-wrap:balance}
-  .rxl-stage .nm-t em{font-style:normal;color:var(--accent-ink,var(--accent,#ff9a1f))}
+  .rxl-stage .nm-t{display:block}
+  .rxl-stage .nm-k{display:block;font:600 3.9cqw/1 'Barlow Condensed',sans-serif;letter-spacing:.3em;color:var(--accent-ink,var(--accent,#ff9a1f));margin:0 0 1.7cqw}
+  .rxl-stage .nm-f{display:block;font:500 7cqw/1 'Barlow Condensed',sans-serif;letter-spacing:.04em;white-space:nowrap;margin:0 0 .5cqw}
+  .rxl-stage .nm-l{display:block;font:800 13.5cqw/.92 'Barlow Condensed',sans-serif;letter-spacing:.005em}
+  .rxl-stage .nm-t.team .nm-l{font-size:12cqw;text-wrap:balance}
   .rxl-stage .nm-soc{display:flex;gap:1.64cqw;margin-top:2.2cqw}
   .rxl-stage .nm-soc i{flex:none;width:7.65cqw;height:7.65cqw;border-radius:50%;box-sizing:border-box;background:rgba(var(--tint,255,255,255),.1);border:1px solid rgba(var(--tint,255,255,255),.18)}
   .rxl-stage.desk .nm{left:3.4cqw;right:3.4cqw;bottom:3.4cqw}
-  .rxl-stage.desk .nm-t{margin-top:.7cqw;font-size:8.8cqw}
-  .rxl-stage.desk .nm-t.team{font-size:9.4cqw}
+  .rxl-stage.desk .nm-k{font-size:2.3cqw;margin-bottom:1cqw}
+  .rxl-stage.desk .nm-f{font-size:4.3cqw}
+  .rxl-stage.desk .nm-l{font-size:8.4cqw}
+  .rxl-stage.desk .nm-t.team .nm-l{font-size:7.6cqw}
   .rxl-stage.desk .nm-soc{gap:.98cqw;margin-top:1.95cqw}
   .rxl-stage.desk .nm-soc i{width:4.15cqw;height:4.15cqw}
   .rxl-stage.pt{aspect-ratio:auto;height:100%;background:#0b0c0f;display:flex;align-items:center;justify-content:center;padding:0 6%}
@@ -175,14 +179,36 @@
     return `<div class="rxl-stage${o.desk ? " desk" : ""}" style="--lgs:${+o.lgs || +p.lg || 1}">${o.photo ? `<img class="ph" src="${esc(o.photo)}" alt="" style="object-position:${p.x}% ${p.y}%;transform:scale(${p.z || 1});transform-origin:${p.x}% ${p.y}%">` : ""}${o.logo ? `<img class="lg" src="${esc(o.logo)}" alt="">` : ""}<div class="nm">${o.title || ""}</div></div>`;
   };
   // long team names: as big as the page allows, at most two lines (the same rule as the fan page)
-  window.rnxFitTitle = function (el, box) {
-    if (!el || !box || !box.clientWidth) return;
-    el.style.fontSize = "";
-    const W = box.clientWidth; let cq = parseFloat(getComputedStyle(el).fontSize) / W * 100;
-    const ok = () => { const lh = parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * .95; return el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().height <= lh * 2 + 1; };
-    let n = 0; while (!ok() && cq > 4 && n++ < 80) { cq -= .2; el.style.fontSize = cq.toFixed(2) + "cqw"; }
+  // ---------- the page title (name layout "B"): small label, first name, surname in bold; teams: label + team name ----------
+  // rnxNameHtml({ team, first, last, name, verified, badge, label }) → the inner html of the title
+  window.rnxNameHtml = function (o) {
+    const e = t => String(t || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    const badge = o.verified && o.badge ? o.badge : "";
+    // the badge stays glued to the last word
+    const tail = t => { const w = String(t || "").trim().split(/\s+/), l = w.pop() || ""; return (w.length ? e(w.join(" ")) + " " : "") + `<span class="hero-nw">${e(l)}${badge}</span>`; };
+    if (o.team) return `<span class="nm-t team"><span class="nm-k">${e(o.label || "Team")}</span><span class="nm-l">${tail(o.name)}</span></span>`;
+    let first = String(o.first || "").trim(), last = String(o.last || "").trim();
+    if (!last) { const w = String(o.name || first).trim().split(/\s+/); last = w.length > 1 ? w.pop() : w[0] || ""; first = w.length ? w.join(" ") : ""; if (first === last) first = ""; }
+    return `<span class="nm-t"><span class="nm-k">${e(o.label || "Race Hub")}</span>${first ? `<span class="nm-f">${e(first)}</span>` : ""}<span class="nm-l">${tail(last)}</span></span>`;
   };
-  const fitAll = root => (root || document).querySelectorAll(".rxl-stage .nm-t.team").forEach(t => rnxFitTitle(t, t.closest(".rxl-stage")));
+  // sizes in cqw (a share of the photo block's width), so every screen shows the same lines:
+  // a surname on one line (shrinks, then 2 lines if it must), a team name on 2 lines at most, a first name on one line
+  window.rnxFitName = function (root, box) {
+    if (!root || !box || !box.clientWidth) return;
+    const W = box.clientWidth;
+    const fit = (el, lines, min) => {
+      if (!el) return; el.style.fontSize = "";
+      let cq = parseFloat(getComputedStyle(el).fontSize) / W * 100;
+      const ok = () => { const lh = parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize); return el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().height <= lh * lines + 1; };
+      let n = 0; while (!ok() && cq > min && n++ < 90) { cq -= .2; el.style.fontSize = cq.toFixed(2) + "cqw"; }
+      return ok();
+    };
+    const t = root.querySelector(".nm-t"); if (!t) return;
+    if (t.classList.contains("team")) fit(t.querySelector(".nm-l"), 2, 4);
+    else { if (!fit(t.querySelector(".nm-l"), 1, 8)) fit(t.querySelector(".nm-l"), 2, 5); fit(t.querySelector(".nm-f"), 1, 3.5); }
+  };
+  window.rnxFitTitle = (el, box) => rnxFitName(el && el.closest(".nm") || el, box);
+  const fitAll = root => (root || document).querySelectorAll(".rxl-stage .nm").forEach(t => rnxFitName(t, t.closest(".rxl-stage")));
   let fitQ = 0;
   if (window.MutationObserver) new MutationObserver(() => { if (fitQ) return; fitQ = requestAnimationFrame(() => { fitQ = 0; fitAll(); }); }).observe(document.documentElement, { childList: true, subtree: true });
 

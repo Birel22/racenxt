@@ -607,8 +607,12 @@ html.embed .page-cue,html.embed #rx-gotoedit{display:none!important}
    The editor's previews (Adjust, small previews, logo) draw exactly this block with the same numbers. */
 .hero{container-type:inline-size;aspect-ratio:860/440;min-height:0}
 .hero-text{padding:3.4cqw}
-.hero h1{font-size:8.8cqw;margin:.7cqw 0 0}
-.hero h1.team-title{font-size:9.4cqw}
+.hero h1{margin:0;text-transform:uppercase}
+.hero h1 .nm-t{display:block}
+.hero h1 .nm-k{display:block;font:600 2.3cqw/1 'Barlow Condensed',sans-serif;letter-spacing:.3em;color:var(--accent-ink);margin:0 0 1cqw}
+.hero h1 .nm-f{display:block;font:500 4.3cqw/1 'Barlow Condensed',sans-serif;letter-spacing:.04em;white-space:nowrap;margin:0 0 .5cqw}
+.hero h1 .nm-l{display:block;font:800 8.4cqw/.92 'Barlow Condensed',sans-serif;letter-spacing:.005em}
+.hero h1 .team .nm-l{font-size:7.6cqw;text-wrap:balance}
 .logo{top:2.9cqw;left:3.4cqw;width:calc(18.3cqw * var(--lgs,1));max-width:45%}
 .hero .socials{margin-top:1.95cqw;gap:.98cqw}
 .hero .socials a{width:4.15cqw;height:4.15cqw}
@@ -616,8 +620,10 @@ html.embed .page-cue,html.embed #rx-gotoedit{display:none!important}
 @media (max-width:620px){
   .hero{aspect-ratio:5/6;min-height:0 !important}
   .hero-text{padding:0 4.4cqw 3.8cqw}
-  .hero h1{font-size:10.4cqw;margin:.55cqw 0 0}
-  .hero h1.team-title{font-size:15.8cqw}
+  .hero h1 .nm-k{font-size:3.9cqw;margin-bottom:1.7cqw}
+  .hero h1 .nm-f{font-size:7cqw}
+  .hero h1 .nm-l{font-size:13.5cqw}
+  .hero h1 .team .nm-l{font-size:12cqw}
   .logo{top:3.8cqw;left:4.4cqw;width:calc(25.1cqw * var(--lgs,1));max-width:38%}
   .hero .socials{margin-top:2.2cqw;gap:1.64cqw}
   .hero .socials a{width:7.65cqw;height:7.65cqw}

@@ -18,19 +18,24 @@ ACCENT = (255, 90, 31)
 W, H = 1200, 630
 
 
-def team_h1(name):
-    w = name.split()
-    if len(w) < 2:
-        return html.escape(name)
-    return f'{html.escape(" ".join(w[:-1]))} <em>{html.escape(w[-1])}</em>'
+def name_h1(first, last, team):
+    """the page title, same layout as the page (rnxNameHtml): small label, first name, surname; teams: label + name"""
+    e = html.escape
+    if team:
+        return f'<span class="nm-t team"><span class="nm-k">Team</span><span class="nm-l">{e(first)}</span></span>'
+    if not last:
+        w = first.split()
+        first, last = (" ".join(w[:-1]), w[-1]) if len(w) > 1 else ("", first)
+    f = f'<span class="nm-f">{e(first)}</span>' if first else ""
+    return f'<span class="nm-t"><span class="nm-k">Race Hub</span>{f}<span class="nm-l">{e(last)}</span></span>'
 
 
-def page_with(meta, first="", team=False):
+def page_with(meta, first="", team=False, last=""):
     """the fan page (404.html) with this athlete's title and preview tags"""
     s = (DOCS / "404.html").read_text(encoding="utf-8")
     s = re.sub(r"<title>.*?</title>\n?", "", s, count=1)
     # the athlete's own name in the title from the first moment (no other name while the page loads)
-    h1 = team_h1(first) if team else f"{html.escape(first)} <em>Race Hub</em>"
+    h1 = name_h1(first, last, team) if first or last else ""
     s = s.replace('<h1 data-i18n-html="title"></h1>', f'<h1 data-i18n-html="title"{" class=\"team-title\"" if team else ""}>{h1}</h1>', 1)
     return s.replace('<base href="/">', '<base href="/">\n' + MARK_A + "\n" + meta + "\n" + MARK_B, 1)
 
@@ -47,8 +52,14 @@ def refresh():
     for d, f in pages():
         s = f.read_text(encoding="utf-8")
         meta = s[s.index(MARK_A) + len(MARK_A):s.index(MARK_B)].strip()
-        m = re.search(r"<title>(.*?) Race Hub</title>", meta)
-        new = page_with(meta, html.unescape(m.group(1)) if m else "")
+        # the name parts, saved with the preview tags (older pages: the title)
+        n = re.search(r'<meta name="rnx:name" content="([^"]*)">', meta)
+        if n:
+            first, last, kind = (html.unescape(n.group(1)).split("|") + ["", "", ""])[:3]
+            new = page_with(meta, first, kind == "team", last)
+        else:
+            m = re.search(r"<title>(.*?)(?: · Race Hub| Race Hub)?</title>", meta)
+            new = page_with(meta, html.unescape(m.group(1)) if m else "")
         if new != s:
             f.write_text(new, encoding="utf-8"); n += 1
     print("previews refreshed:", n)
@@ -111,19 +122,46 @@ def picture(p, season):
             img.paste(lg, (64, 56), lg)
         except Exception as e:
             print("logo skipped for", p["slug"], e)
-    if p.get("kind") == "team":
+    # same layout as the page: small orange label, first name, surname in bold (teams: label + name on up to 2 lines)
+    team = p.get("kind") == "team"
+    label = "TEAM" if team else "RACE HUB"
+    if team:
         w = (p.get("display_name") or "").upper().split()
-        top, bot = (" ".join(w[:-1]), w[-1]) if len(w) > 1 else ("", (w or [""])[0])
+        lines = [" ".join(w)]
+        size = 130
+        while size > 56 and d.textlength(lines[0], font=font("bold", size)) > 720:
+            size -= 6
+        if d.textlength(lines[0], font=font("bold", size)) > 720 and len(w) > 1:
+            best = min(range(1, len(w)), key=lambda i: abs(len(" ".join(w[:i])) - len(" ".join(w[i:]))))
+            lines = [" ".join(w[:best]), " ".join(w[best:])]
+            size = 130
+            while size > 50 and max(d.textlength(l, font=font("bold", size)) for l in lines) > 720:
+                size -= 6
+        first = ""
     else:
-        top, bot = (p.get("first_name") or (p.get("display_name") or "").split(" ")[0] or "").upper(), "RACE HUB"
-    size = 150
-    while size > 60 and max(d.textlength(top, font=font("bold", size)), d.textlength(bot, font=font("bold", size))) > 700:
-        size -= 6
+        first = (p.get("first_name") or "").upper()
+        last = (p.get("last_name") or "").upper()
+        if not last:
+            w = (p.get("display_name") or first).upper().split()
+            first, last = (" ".join(w[:-1]), w[-1]) if len(w) > 1 else ("", (w or [""])[0])
+        lines = [last]
+        size = 150
+        while size > 56 and d.textlength(last, font=font("bold", size)) > 720:
+            size -= 6
     fb = font("bold", size)
-    base = 486  # baseline of the second line
-    if top:
-        d.text((62, base - round(size * 0.9)), top, font=fb, fill=(244, 244, 242), anchor="ls")
-    d.text((62, base), bot, font=fb, fill=ACCENT, anchor="ls")
+    base = 486  # baseline of the last line
+    for i, l in enumerate(reversed(lines)):
+        d.text((62, base - i * round(size * 0.92)), l, font=fb, fill=(244, 244, 242), anchor="ls")
+    top = base - (len(lines) - 1) * round(size * 0.92) - round(size * 0.86)
+    if first:
+        fm = font("med", round(size * 0.5))
+        d.text((64, top - 6), first, font=fm, fill=(244, 244, 242), anchor="ls")
+        top -= round(size * 0.5) + 6
+    lf = font("bold", 30)
+    x = 65
+    for ch in label:   # letter-spaced label
+        d.text((x, top - 14), ch, font=lf, fill=ACCENT, anchor="ls")
+        x += d.textlength(ch, font=lf) + 9
     sub = f"{season} season · schedules · live · where to watch" if season else "Race calendar · schedules · live · where to watch"
     d.text((65, 552), sub, font=font("med", 34), fill=(233, 233, 230), anchor="ls")
     out = io.BytesIO()
@@ -163,12 +201,15 @@ def build():
         first = p.get("first_name") or (p.get("display_name") or "").split(" ")[0]
         name = p.get("display_name") or first
         team = p.get("kind") == "team"
-        title = name if team else f"{first} Race Hub"
+        title = name if team else f"{name} · Race Hub"
+        last = "" if team else (p.get("last_name") or "")
+        first_n = name if team else (p.get("first_name") or "")
         desc = f"Follow {name}’s {season} season: race dates, schedules in your time zone, live sessions and where to watch." if season else f"Follow {name}: race dates, schedules in your time zone, live sessions and where to watch."
         e = lambda s: html.escape(s, quote=True)
         page = f"{SITE}/{slug}/"
         meta = "\n".join([
             f"<title>{e(title)}</title>",
+            f'<meta name="rnx:name" content="{e(first_n + "|" + last + "|" + ("team" if team else "athlete"))}">',
             f'<meta name="description" content="{e(desc)}">',
             '<meta property="og:type" content="website">',
             f'<meta property="og:site_name" content="{e(title)}">',

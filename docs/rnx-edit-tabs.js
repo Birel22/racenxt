@@ -283,11 +283,13 @@
     const panes = {};
     let cur = "page";
     const ind = bar.querySelector(".rx-ind");
+    // the highlight follows the selected tab wherever it sits (the bell sits between Share and the profile)
+    const placeInd = () => { const el = bar.querySelector(`.rx-tab[data-t="${cur}"]`); if (el) ind.style.transform = `translateX(${el.offsetLeft - (parseFloat(getComputedStyle(ind).left) || 0)}px)`; };
+    bar.addEventListener("rx-relayout", placeInd);
     function select(t, opt = {}) {
       if (t === cur && !opt.force) { if (t !== "page") panes[t]?.scrollTo({ top: 0, behavior: "smooth" }); else window.scrollTo({ top: 0, behavior: "smooth" }); return; }
       cur = t;
-      const i = ["page", "share", "acct"].indexOf(t);
-      ind.style.transform = `translateX(${i * 64}px)`;
+      placeInd();
       bar.querySelectorAll(".rx-tab").forEach(b => {
         const on = b.dataset.t === t; b.setAttribute("aria-selected", String(on));
         if (TAB_ICONS[b.dataset.t]) b.querySelector(".rx-ticon").innerHTML = TAB_ICONS[b.dataset.t](on);

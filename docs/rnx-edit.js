@@ -198,9 +198,9 @@
   .rx-lres{display:grid}
   .rx-lsec{margin:0 -4px 14px;border:1px solid #2a2c33;border-radius:14px;overflow:hidden} .rx-lsh + .rx-lrow{border-top:0}
   .rx-lsh{padding:10px 16px 8px;font:700 12px Barlow,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#8e919b;border-bottom:1px solid #23252b}
-  .rx-bell{position:relative;display:grid;place-items:center;width:44px;height:44px;margin:auto 2px;border:0;border-radius:50%;background:none;color:#f4f4f2;cursor:pointer}
+  .rx-bell{position:relative;display:grid;place-items:center;width:62px;height:44px;margin:auto 0;border:0;border-radius:999px;background:none;color:rgba(255,255,255,.75);cursor:pointer;-webkit-tap-highlight-color:transparent}
   .rx-bell svg{width:23px;height:23px} .rx-bell:hover{background:rgba(255,255,255,.08)} .rx-bell:focus-visible{outline:2px solid #FF5A1F;outline-offset:2px}
-  .rx-bell .rx-tdot{position:absolute;top:8px;right:9px}
+  .rx-bell .rx-tdot{position:absolute;top:8px;right:18px}
   .rx-bell .rx-tdot.todo{background:#f4f4f2}
   .rx-ntabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:0 0 16px;border-radius:12px;background:#0f1013;border:1px solid #2a2c33}
   .rx-ntabs button{display:flex;align-items:center;justify-content:center;gap:8px;height:40px;border:0;border-radius:9px;background:none;color:#9a9ca3;font:600 15px Barlow,system-ui,sans-serif;cursor:pointer}
@@ -220,7 +220,8 @@
   .rx-tfix{height:34px;padding:0 16px;font-weight:600;border-color:#4a4d56}
   .rx-trow.done .rx-ti{background:#2fbf71;border-color:#2fbf71;color:#fff}
   .rx-trow.done .rx-lt b{color:#7d808a;text-decoration:line-through;text-decoration-color:rgba(125,128,138,.7)} .rx-trow.done .rx-lt small{color:#5f626b}
-  .rx-trow.just.done .rx-ti{animation:rxTick .5s cubic-bezier(.3,1.6,.5,1)} .rx-trow.away{opacity:0;transform:translateY(-6px)}
+  .rx-trow.just .rx-lt b{transition:color .45s .15s} .rx-trow.just.done .rx-ti{animation:rxTick .55s cubic-bezier(.3,1.6,.5,1)} .rx-trow.away{opacity:0;transform:translateY(-6px)}
+  .rx-trow.just.done{background:rgba(47,191,113,.07);transition:background .4s}
   @keyframes rxTick{0%{transform:scale(.6)}100%{transform:scale(1)}}
   .rx-tdonelist{background:none} .rx-tdonelist .rx-trow{min-height:50px}
   .rx-tshow{display:block;margin:0 auto 14px}
@@ -822,12 +823,15 @@
     const p = R.profile, so = p.socials || {}, TEAMP = p.kind === "team", hid = new Set(p.todo_hidden || []);
     const L = [];
     // key, title, small line under it (championship · car), done?, where Fix goes, optional (can be "Not needed")
-    const add = (key, t, sub, done, fix, opt) => L.push({ key, t, sub: sub || "", done: !!done, fix, opt: !!opt, hidden: !done && !!opt && hid.has(key) });
+    const add = (key, t, sub, done, fix, opt, kind) => L.push({ key, t, sub: sub || "", done: !!done, fix, opt: !!opt, kind: kind || "", hidden: !done && !!opt && hid.has(key) });
     add("live", "Make your page live", "", LIVE, () => X.billingGate({ force: true }));
     add("champ", "Add a championship", "", R.entries.length, () => addChampionship());
     add("photo", TEAMP ? "Add a team photo" : "Add your photo", "", p.photo_url || p.hero_url, () => openProfileAt("#rx-phw"));
     add("logo", TEAMP ? "Add your team logo" : "Add your logo", "", p.logo_url, () => openProfileAt("#rx-lgw"), true);
     add("links", "Add your social links", "", Object.values(so).some(Boolean), () => openProfileAt("#rx-s-instagram"), true);
+    // these two can't be checked: Share counts once the phone's share sheet was used, "bio" once they tap Done
+    add("share", "Share your page with fans and friends", "", hid.has("done:share"), null, false, "share");
+    add("bio", "Add your page link to your bio", "", hid.has("done:bio"), null, false, "bio");
     for (const e of R.entries) {
       const where = [e.series?.name, e.car_number ? "#" + e.car_number : ""].filter(Boolean).join(" · ");
       add("num:" + e.id, "Add the car number", e.series?.name, e.car_number, () => { editEntry(e); flashAt("#rx-num"); });
@@ -868,10 +872,10 @@
     b.setAttribute("aria-label", waiting ? `Notifications: ${waiting} request${waiting > 1 ? "s" : ""} waiting` : todo ? `Notifications: ${todo} thing${todo > 1 ? "s" : ""} to finish on your page` : "Notifications");
     b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5a6 6 0 0 1 12 0c0 4.6 1.6 6.3 2.3 7H3.7c.7-.7 2.3-2.4 2.3-7z"/><path d="M10 19.5a2 2 0 0 0 4 0"/></svg>${waiting ? `<i class="rx-tdot" aria-hidden="true"></i>` : todo ? `<i class="rx-tdot todo" aria-hidden="true"></i>` : ""}`;
     b.onclick = () => requestsSheet();
-    const sep = bar.querySelector(".rx-tsep"); bar.insertBefore(b, sep);
+    bar.insertBefore(b, bar.querySelector("#rx-tab-acct") || bar.querySelector(".rx-tsep")); bar.dispatchEvent(new Event("rx-relayout"));
     // back from a Fix (the page reloads after saving): the list again, the item ticking off if it's done now
     let back = null; try { back = JSON.parse(sessionStorage.getItem(BACK_K()) || "null"); sessionStorage.removeItem(BACK_K()); } catch (e) {}
-    if (back && Date.now() - back.at < 10 * 60e3 && !window.__rxBackShown) { window.__rxBackShown = true; const t = todos().find(x => x.key === back.k); if (t && t.done) setTimeout(() => requestsSheet({ tab: "todo", just: t.key }), 700); }
+    if (back && Date.now() - back.at < 10 * 60e3 && !window.__rxBackShown) { window.__rxBackShown = true; const t = todos().find(x => x.key === back.k); if (t && t.done) setTimeout(() => requestsSheet({ tab: "todo", just: t.key }), 1100); }
   }
   // the Notifications sheet: two tabs, "To do" (what's left on your page) and "Requests" (links with teams / drivers).
   // Opens on To do, unless a request is waiting. o.just: the item just done (after a Fix), shown ticking off.
@@ -887,12 +891,15 @@
     const sec = (h, rows) => rows.length ? `<div class="rx-lsec"><div class="rx-lsh">${h}</div>${rows.join("")}</div>` : "";
     const T = todos(), shown = T.filter(t => !t.hidden), open = shown.filter(t => !t.done), done = shown.filter(t => t.done), hiddenN = T.filter(t => t.hidden).length;
     const CHECK2 = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-    const todoRow = t => `<div class="rx-trow${t.done ? " done" : ""}${o.just === t.key ? " just" : ""}" data-tk="${esc(t.key)}"><span class="rx-ti">${CHECK2}</span><span class="rx-lt"><b>${esc(t.t)}</b>${t.sub ? `<small>${esc(t.sub)}</small>` : ""}</span>${t.done ? "" : `<span class="rx-la">${t.opt ? `<button type="button" class="rx-tskip" data-thide="${esc(t.key)}">Not needed</button>` : ""}<button type="button" class="rx-b rx-tfix" data-tfix="${esc(t.key)}">Fix</button></span>`}</div>`;
+    // the item just done is drawn as still open, then ticks off in front of the person
+    const todoRow = t => { const isDone = t.done && o.just !== t.key; const acts = t.kind === "bio" ? `<button type="button" class="rx-b rx-tfix" data-tcopy>Copy link</button><button type="button" class="rx-b rx-tfix" data-tmark="bio">Done</button>` : t.kind === "share" ? `<button type="button" class="rx-b rx-tfix" data-tshare>Share</button>` : `${t.opt ? `<button type="button" class="rx-tskip" data-thide="${esc(t.key)}">Not needed</button>` : ""}<button type="button" class="rx-b rx-tfix" data-tfix="${esc(t.key)}">Fix</button>`;
+      return `<div class="rx-trow${isDone ? " done" : ""}${o.just === t.key ? " just" : ""}" data-tk="${esc(t.key)}"><span class="rx-ti">${CHECK2}</span><span class="rx-lt"><b>${esc(t.t)}</b>${t.sub ? `<small>${esc(t.sub)}</small>` : ""}</span>${isDone ? "" : `<span class="rx-la">${acts}</span>`}</div>`; };
     // the item just done starts in the open list, then ticks off
     const justT = o.just && done.find(t => t.key === o.just);
     const openRows = [...(justT ? [justT] : []), ...open], doneRows = done.filter(t => t !== justT);
-    const pct = shown.length ? Math.round(done.length / shown.length * 100) : 100;
-    const todoPane = `<div class="rx-tprog"><div><b>${open.length ? `${open.length} thing${open.length > 1 ? "s" : ""} left` : "Your page is complete"}</b><span>${done.length} of ${shown.length} done</span></div><i><u style="width:${pct}%"></u></i></div>
+    const nOpen = open.length + (justT ? 1 : 0), nDone = done.length - (justT ? 1 : 0);
+    const prog = (a, b) => `<div><b>${a ? `${a} thing${a > 1 ? "s" : ""} left` : "Your page is complete"}</b><span>${b} of ${shown.length} done</span></div><i><u style="width:${shown.length ? Math.round(b / shown.length * 100) : 100}%"></u></i>`;
+    const todoPane = `<div class="rx-tprog">${prog(nOpen, nDone)}</div>
       ${openRows.length ? `<div class="rx-tlist">${openRows.map(todoRow).join("")}</div>` : ""}
       ${doneRows.length ? `<div class="rx-tlist rx-tdonelist"><div class="rx-lsh">Done</div>${doneRows.map(todoRow).join("")}</div>` : ""}
       ${hiddenN ? `<button type="button" class="rx-link rx-tshow" id="rx-tshow">Show ${hiddenN} hidden item${hiddenN > 1 ? "s" : ""}</button>` : ""}`;
@@ -901,7 +908,7 @@
       + sec("Sent", sent.map(l => row(l, l.status === "declined" ? `<em class="no">Declined</em>` : `<em>Waiting for their approval</em>`, l.status === "declined" ? "" : `<button type="button" class="rx-b" data-lrm="${l.id}">Cancel</button>`))) : `<div class="rx-tempty">No requests yet.</div>`)
       + `<div class="rx-help">${TEAMP ? "To link a driver, start typing their name in Drivers when you add or edit a car, and pick their page." : "To link your team, start typing its name in Team when you add or edit a championship, and pick its page."} Nothing shows on either page until the other side approves.</div>`;
     const tab = o.tab || (inc.length ? "req" : "todo");
-    const html = `<div class="rx-ntabs" role="tablist"><button type="button" role="tab" data-nt="todo" aria-selected="${tab === "todo"}">To do${open.length ? `<em class="w">${open.length}</em>` : ""}</button><button type="button" role="tab" data-nt="req" aria-selected="${tab === "req"}">Requests${inc.length ? `<em class="o">${inc.length}</em>` : ""}</button></div>
+    const html = `<div class="rx-ntabs" role="tablist"><button type="button" role="tab" data-nt="todo" aria-selected="${tab === "todo"}">To do${nOpen ? `<em class="w">${nOpen}</em>` : ""}</button><button type="button" role="tab" data-nt="req" aria-selected="${tab === "req"}">Requests${inc.length ? `<em class="o">${inc.length}</em>` : ""}</button></div>
       <div class="rx-npane" data-np="todo"${tab === "todo" ? "" : " hidden"}>${todoPane}</div><div class="rx-npane" data-np="req"${tab === "req" ? "" : " hidden"}>${reqPane}</div>`;
     const reopen = (x = {}) => { closeSheet(null); linksBell(); setTimeout(() => requestsSheet(x), 280); };
     await sheet("Notifications", html, { footer: false, after() {
@@ -910,9 +917,32 @@
       $$("#rx-sheet [data-tfix]").forEach(b => b.onclick = () => { const t = T.find(x => x.key === b.dataset.tfix); try { sessionStorage.setItem(BACK_K(), JSON.stringify({ k: t.key, at: Date.now() })); } catch (e) {} closeSheet(null); setTimeout(() => t && t.fix(), 260); });
       $$("#rx-sheet [data-thide]").forEach(b => b.onclick = async () => { const k = b.dataset.thide, next = [...new Set([...(R.profile.todo_hidden || []), k])]; b.disabled = true; try { await upd("profiles", R.profile.id, { todo_hidden: next }); R.profile.todo_hidden = next; } catch (e) { b.disabled = false; return; } reopen({ tab: "todo" }); });
       if ($("#rx-tshow")) $("#rx-tshow").onclick = async () => { try { await upd("profiles", R.profile.id, { todo_hidden: [] }); R.profile.todo_hidden = []; } catch (e) { return; } reopen({ tab: "todo" }); };
-      // the item just done: tick, grey out, then it moves to Done
-      const j = $("#rx-sheet .rx-trow.just");
-      if (j) setTimeout(() => { j.classList.add("done"); j.querySelector(".rx-la")?.remove(); setTimeout(() => { j.classList.add("away"); setTimeout(() => { const dl = $("#rx-sheet .rx-tdonelist"); if (dl) { j.classList.remove("just", "away"); dl.querySelector(".rx-lsh").after(j); } else j.classList.remove("away"); }, 380); }, 1300); }, 450);
+      // tick an item off in place: the circle turns green, the title greys out, the count and bar move, then it slides into Done
+      let left = nOpen, did = nDone;
+      const tick = key => {
+        const j = $(`#rx-sheet .rx-trow[data-tk="${CSS.escape(key)}"]`); if (!j || j.classList.contains("done")) return;
+        j.classList.add("just"); j.querySelector(".rx-la")?.remove(); void j.offsetWidth; j.classList.add("done");
+        left--; did++; $("#rx-sheet .rx-tprog").innerHTML = prog(left, did);
+        const badge = $('#rx-sheet [data-nt="todo"] em'); if (badge) { if (left) badge.textContent = left; else badge.remove(); }
+        setTimeout(() => { j.classList.add("away"); setTimeout(() => {
+          let dl = $("#rx-sheet .rx-tdonelist");
+          if (!dl) { dl = document.createElement("div"); dl.className = "rx-tlist rx-tdonelist"; dl.innerHTML = `<div class="rx-lsh">Done</div>`; $("#rx-sheet .rx-tlist")?.after(dl); }
+          j.classList.remove("away"); dl.querySelector(".rx-lsh").after(j);
+          if (!$("#rx-sheet .rx-tlist:not(.rx-tdonelist) .rx-trow")) $("#rx-sheet .rx-tlist:not(.rx-tdonelist)")?.remove();
+        }, 380); }, 1500);
+        linksBell();
+      };
+      // back from a Fix: give the sheet time to settle, show the item still open, then tick it
+      if (o.just) setTimeout(() => { $(`#rx-sheet .rx-trow[data-tk="${CSS.escape(o.just)}"]`)?.scrollIntoView({ block: "nearest" }); setTimeout(() => tick(o.just), 900); }, 500);
+      // the two that can't be checked: marked done by the person
+      const mark = async key => { const next = [...new Set([...(R.profile.todo_hidden || []), "done:" + key])]; try { await upd("profiles", R.profile.id, { todo_hidden: next }); R.profile.todo_hidden = next; } catch (e) { return; } tick(key); };
+      const link = R.pageUrl || (location.origin + location.pathname.replace(/\/edit\/?$/, "/"));
+      $$("#rx-sheet [data-tshare]").forEach(b => b.onclick = async () => {
+        if (navigator.share) { try { await navigator.share({ title: R.profile.display_name, url: link }); mark("share"); } catch (e) {} return; }
+        try { await navigator.clipboard.writeText(link); } catch (e) {} b.textContent = "Link copied"; mark("share");
+      });
+      $$("#rx-sheet [data-tcopy]").forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(link); } catch (e) { prompt("Your page link:", link); } b.textContent = "Copied"; setTimeout(() => { b.textContent = "Copy link"; }, 1800); });
+      $$("#rx-sheet [data-tmark]").forEach(b => b.onclick = () => mark(b.dataset.tmark));
       $$("#rx-sheet [data-lok]").forEach(b => b.onclick = () => { closeSheet(null); save(() => linkRpc("link_answer", { p_link: b.dataset.lok, p_ok: true }), "Approved"); });
       $$("#rx-sheet [data-lno]").forEach(b => b.onclick = async () => { const l = LINKS.find(x => x.id === b.dataset.lno); if (await rnxConfirm({ title: "Decline this request?", text: `${other(l).display_name} won't be linked to your page.`, yes: "Decline", no: "Keep it", danger: true })) { closeSheet(null); save(() => linkRpc("link_answer", { p_link: l.id, p_ok: false }), "Declined"); } });
       $$("#rx-sheet [data-lrm]").forEach(b => b.onclick = async () => { const l = LINKS.find(x => x.id === b.dataset.lrm); const ap = l.status === "approved"; if (await rnxConfirm({ title: ap ? "Remove this link?" : "Cancel this request?", text: ap ? `${other(l).display_name}'s name won't open their page any more.` : `${other(l).display_name} won't see your request any more.`, yes: ap ? "Remove" : "Cancel request", no: "Keep it", danger: true })) { closeSheet(null); save(() => linkRpc("link_remove", { p_link: l.id }), "Removed"); } });

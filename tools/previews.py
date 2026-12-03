@@ -98,16 +98,63 @@ def brand_mark(d, right, base, size=30):
     """small whats[the]link, bottom right: the only place the brand shows on a shared picture"""
     fb, fm = brand_font(size), brand_font(size)
     try:
-        fm.set_variation_by_axes([500])
+        fm.set_variation_by_axes([400])
     except Exception:
         pass
-    parts = [("whats", fb, (233, 233, 230)), ("[", fm, ACCENT), ("the", fb, (233, 233, 230)), ("]", fm, ACCENT), ("link", fb, (233, 233, 230))]
+    parts = [("whats", fb, (233, 233, 230)), ("[", fm, ACCENT), ("the", fb, ACCENT), ("]", fm, ACCENT), ("link", fb, (233, 233, 230))]   # logo C
     tight = -round(size * 0.035)
     w = sum(d.textlength(t, font=f) for t, f, _ in parts) + tight * (len(parts) - 1)
     x = right - w
     for t, f, c in parts:
         d.text((x, base), t, font=f, fill=c, anchor="ls")
         x += d.textlength(t, font=f) + tight
+
+
+def icons():
+    """the app icon (small logo D): whats / [the] / link on black, [the] in orange. Written to docs/img/."""
+    from PIL import Image, ImageDraw
+    S = 1024
+    fs = round(S * .25)
+    fb, fr = brand_font(fs), brand_font(fs)
+    try:
+        fr.set_variation_by_axes([400])
+    except Exception:
+        pass
+    ink = (244, 244, 242)
+    lines = [[("whats", fb, ink)], [("[", fr, ACCENT), ("the", fb, ACCENT), ("]", fr, ACCENT)], [("link", fb, ink)]]
+    track = -0.05 * fs
+    def run(d, x, y, parts, draw=True):
+        for t, f, c in parts:
+            for ch in t:
+                if draw:
+                    d.text((x, y), ch, font=f, fill=c, anchor="ls")
+                x += d.textlength(ch, font=f) + track
+        return x - track
+    pitch = round(fs * .89)
+    probe = ImageDraw.Draw(Image.new("RGB", (8, 8)))
+    width = max(run(probe, 0, 0, l, False) for l in lines)
+    asc = fs * .70   # x/cap height above the first baseline (Space Grotesk), descender of "link" none
+    block_h = asc + pitch * 2
+    x0, y0 = (S - width) / 2, (S - block_h) / 2 + asc
+    def make(rounded):
+        img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        if rounded:
+            d.rounded_rectangle((0, 0, S - 1, S - 1), radius=round(S * .225), fill=(11, 12, 15, 255))
+        else:
+            d.rectangle((0, 0, S, S), fill=(11, 12, 15, 255))
+        for i, l in enumerate(lines):
+            run(d, x0, y0 + i * pitch, l)
+        return img
+    out = DOCS / "img"
+    out.mkdir(exist_ok=True)
+    full, round_ = make(False), make(True)
+    for name, img, size in [("icon-512.png", full, 512), ("icon-192.png", round_, 192), ("apple-touch-icon.png", full.convert("RGB"), 180), ("favicon-32.png", round_, 32)]:
+        b = io.BytesIO()
+        img.resize((size, size), Image.LANCZOS).save(b, "PNG", optimize=True)
+        f = out / name
+        if not f.exists() or f.read_bytes() != b.getvalue():
+            f.write_bytes(b.getvalue())
 
 
 def fetch(url):
@@ -211,6 +258,7 @@ def build():
         with urllib.request.urlopen(req, timeout=30) as r:
             return json.loads(r.read())
 
+    icons()
     profs = get("profiles?published=eq.true&select=id,slug,first_name,last_name,display_name,photo_url,hero_url,photo_pos,logo_url,kind")
     import datetime
     this_year = datetime.date.today().year

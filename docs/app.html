@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/img/icon-192.png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0c0f">
 <title>whatsthelink · Your Race Hub</title>
@@ -265,7 +268,7 @@
   .oc-adding{color:#FFB08C !important}
   /* whatsthelink logo: whats[the]link, brackets in orange */
 </style>
-<link rel="stylesheet" href="brand.css?v=7d0b4052">
+<link rel="stylesheet" href="brand.css?v=ff7b855a">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -391,7 +394,7 @@ async function loadMembers(){
 // ---------- screens ----------
 function shell(inner){
   const p = ST.profile;
-  $("#app").innerHTML = `<div class="top"><div class="brand wtl" role="img" aria-label="whatsthelink">whats<i>[</i>the<i>]</i>link</div><span class="grow"></span>${ST.me ? `<button class="me" id="me" aria-label="Profiles and account" style="${p?.photo_url ? `background-image:url('${esc(p.photo_url)}')` : ""}">${p?.photo_url ? "" : esc(((p?.first_name || ST.me.email || "?")[0] || "?").toUpperCase())}</button>` : ""}</div><div class="wrap" id="main">${inner}</div>`;
+  $("#app").innerHTML = `<div class="top"><div class="brand wtl" role="img" aria-label="whatsthelink">whats<i>[</i><em>the</em><i>]</i>link</div><span class="grow"></span>${ST.me ? `<button class="me" id="me" aria-label="Profiles and account" style="${p?.photo_url ? `background-image:url('${esc(p.photo_url)}')` : ""}">${p?.photo_url ? "" : esc(((p?.first_name || ST.me.email || "?")[0] || "?").toUpperCase())}</button>` : ""}</div><div class="wrap" id="main">${inner}</div>`;
   if ($("#me")) $("#me").onclick = openMenu;
 }
 function openMenu(e){
@@ -409,7 +412,7 @@ function openMenu(e){
 
 function login(msg){
   // same as the home page: the logo, then sign in, with "Create your Race Hub" right under it
-  $("#app").innerHTML = `<div class="center"><div class="auth"><div class="brand wtl" style="font-size:44px" role="img" aria-label="whatsthelink">whats<i>[</i>the<i>]</i>link</div><div class="dim" style="letter-spacing:.28em;text-transform:uppercase;font:600 14px 'Barlow Condensed',sans-serif;margin-top:-8px">Everything in one place</div>
+  $("#app").innerHTML = `<div class="center"><div class="auth"><div class="brand wtl" style="font-size:44px" role="img" aria-label="whatsthelink">whats<i>[</i><em>the</em><i>]</i>link</div><div class="dim" style="letter-spacing:.28em;text-transform:uppercase;font:600 14px 'Barlow Condensed',sans-serif;margin-top:-8px">Everything in one place</div>
     <div id="lbox" style="margin-top:14px"></div></div></div>`;
   rnxAuth($("#lbox"), { simple: true, mode: /[?&]new\b/.test(location.search) ? "signup" : "signin", note: msg, onSession: s => { S.set(s); boot(); } });
 }

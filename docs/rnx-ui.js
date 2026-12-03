@@ -647,3 +647,57 @@ window.rnxConfirm = function (o) {
     document.addEventListener("keydown", key, true); document.body.appendChild(ov); ov.querySelector(".n").focus({ preventScroll: true });
   });
 };
+
+// ---------- names that can be whatsthelink pages: suggestions while typing ----------
+// rnxPageSuggest(input, { kind: "team" | "athlete", multi: true for a comma list, exclude: [profile ids] })
+// Picking a page writes its name; anything else stays plain text. input.rnxPicks() → [{ id, name }] still in the field.
+window.rnxPageSuggest = function (input, o) {
+  if (!input || input._rnxSug) return; input._rnxSug = true;
+  if (!document.getElementById("rxs-css")) {
+    const st = document.createElement("style"); st.id = "rxs-css";
+    st.textContent = `.rxs-wrap{position:relative}
+.rxs{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:30;background:#1b1d23;border:1px solid #33363f;border-radius:14px;padding:6px;box-shadow:0 18px 40px rgba(0,0,0,.45);font-family:Barlow,system-ui,sans-serif}
+.rxs-h{padding:6px 8px 4px;font:700 11px Barlow,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#8e919b}
+.rxs-i{display:flex;align-items:center;gap:10px;width:100%;padding:8px;border:0;border-radius:10px;background:none;color:#f4f4f2;font:inherit;text-align:left;cursor:pointer}
+.rxs-i[aria-selected="true"],.rxs-i:hover{background:#262931}
+.rxs-av{flex:none;width:32px;height:32px;border-radius:50%;overflow:hidden;background:#2a2d35;display:grid;place-items:center;font:700 13px Barlow,sans-serif;color:#9a9ca3}.rxs-av img{width:100%;height:100%;object-fit:cover}
+.rxs-t{min-width:0;display:grid}.rxs-t b{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rxs-t small{font-size:12px;color:#8e919b}
+.rxs-ok{flex:none;margin-left:auto;font-size:12px;color:#ff9d6b}`;
+    document.head.appendChild(st);
+  }
+  const C = window.RNX_CONFIG || {}, picks = new Map((o.picks || []).map(p => [p.id, p.name]));
+  const host = input.parentElement; host.classList.add("rxs-wrap");
+  const box = document.createElement("div"); box.className = "rxs"; box.hidden = true; box.setAttribute("role", "listbox"); host.appendChild(box);
+  input.setAttribute("autocomplete", "off"); input.setAttribute("aria-autocomplete", "list");
+  const e = s => String(s || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const seg = () => { const v = input.value; if (!o.multi) return { pre: "", q: v.trim() }; const i = v.lastIndexOf(","); return { pre: i < 0 ? "" : v.slice(0, i + 1) + " ", q: v.slice(i + 1).trim() }; };
+  let list = [], at = -1, tmr, seq = 0, skip = false;
+  const close = () => { box.hidden = true; at = -1; };
+  const draw = () => {
+    if (!list.length) return close();
+    box.innerHTML = `<div class="rxs-h">On whatsthelink</div>` + list.map((p, i) => `<button type="button" class="rxs-i" role="option" data-i="${i}" aria-selected="${i === at}"><span class="rxs-av">${p.photo_url ? `<img src="${e(p.photo_url)}" alt="">` : e((p.display_name || "?")[0])}</span><span class="rxs-t"><b>${e(p.display_name)}</b><small>Link to their page</small></span>${picks.has(p.id) ? `<span class="rxs-ok">Added</span>` : ""}</button>`).join("");
+    box.hidden = false;
+    box.querySelectorAll("[data-i]").forEach(b => b.onmousedown = ev => { ev.preventDefault(); pick(list[+b.dataset.i]); });
+  };
+  const pick = p => { const s = seg(); input.value = s.pre + p.display_name + (o.multi ? ", " : ""); picks.set(p.id, p.display_name); close(); skip = true; input.dispatchEvent(new Event("input", { bubbles: true })); input.focus(); };
+  const find = async () => {
+    const s = seg(), q = s.q.replace(/[%*,()]/g, " ").trim(), my = ++seq;
+    if (q.length < 2) { list = []; return close(); }
+    const ex = (o.exclude || []).filter(Boolean);
+    try {
+      const r = await fetch(`${C.url}/rest/v1/profiles?published=eq.true&kind=${o.kind === "team" ? "eq" : "neq"}.team${ex.length ? `&id=not.in.(${ex.join(",")})` : ""}&display_name=ilike.*${encodeURIComponent(q)}*&select=id,slug,display_name,photo_url&order=display_name&limit=5`, { headers: { apikey: C.key } });
+      if (my !== seq) return; list = r.ok ? await r.json() : [];
+    } catch (err) { list = []; }
+    at = -1; draw();
+  };
+  input.addEventListener("input", () => { if (skip) { skip = false; return; } clearTimeout(tmr); tmr = setTimeout(find, 220); });
+  input.addEventListener("keydown", ev => {
+    if (box.hidden) return;
+    if (ev.key === "ArrowDown" || ev.key === "ArrowUp") { ev.preventDefault(); at = (at + (ev.key === "ArrowDown" ? 1 : -1) + list.length) % list.length; draw(); }
+    else if (ev.key === "Enter" && at >= 0) { ev.preventDefault(); ev.stopImmediatePropagation(); pick(list[at]); }
+    else if (ev.key === "Escape") { ev.stopPropagation(); close(); }
+  }, true);
+  input.addEventListener("blur", () => setTimeout(close, 150));
+  // the pages picked whose name is still in the field
+  input.rnxPicks = () => { const k = t => String(t || "").toLowerCase().trim(); const names = (o.multi ? input.value.split(",") : [input.value]).map(k); return [...picks].filter(([, n]) => names.includes(k(n))).map(([id, name]) => ({ id, name })); };
+};

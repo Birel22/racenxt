@@ -7,10 +7,10 @@
 <title>whatsthelink · Your Race Hub</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
-<script src="config.js?v=20261203-144144"></script>
-<script src="rnx-social.js?v=20261203-144144"></script>
-<script src="rnx-auth.js?v=20261203-144144"></script>
-<script src="rnx-ui.js?v=20261203-144144"></script>
+<script src="config.js?v=20261203-145829"></script>
+<script src="rnx-social.js?v=20261203-145829"></script>
+<script src="rnx-auth.js?v=20261203-145829"></script>
+<script src="rnx-ui.js?v=20261203-145829"></script>
 <style>
   :root{--bg:#0b0c0f;--panel:#15161b;--panel2:#1b1c22;--field:#0d0e11;--line:#2a2c33;--line2:#3b3e47;--text:#f4f4f2;--dim:#a9abb2;--mute:#7d808a;--acc:#FF5A1F;--good:#5fcf6e;--warn:#f2b20f;--bad:#e8352f}
   *{box-sizing:border-box}
@@ -250,7 +250,7 @@
   .oc-adding{color:#FFB08C !important}
   /* whatsthelink logo: whats[the]link, brackets in orange */
 </style>
-<link rel="stylesheet" href="brand.css?v=20261203-144144">
+<link rel="stylesheet" href="brand.css?v=20261203-145829">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -552,6 +552,8 @@ function obStep(){
         await ins("entries", { profile_id:id, series_id:sid, year:yr, category: d.category || null, vehicle_id, car_number: d.car_number || null, team: d.team || null, teammates: d.teammates || [], show_results: d.show_results !== false, car_photo_url, color: col }); OB.savedEntries.add(key);
         }
       }
+      // pages picked in Drivers / Team: a link request to each (they approve it on their side)
+      if (!OB.linksSent) { const seen = new Set(); for (const v of Object.values(OB.det)) for (const d of (Array.isArray(v) ? v : [v])) for (const l of (d && d.links) || []) { if (seen.has(l.id)) continue; seen.add(l.id); try { await rpc("link_request", { p_from: id, p_to: l.id }); } catch(e){} } OB.linksSent = true; }
       for (const r of OB.requests || []){ if (r.saved) continue; const [x] = await ins("championship_requests", { profile_id:id, name:r.name, website_url:r.website_url, notes:r.notes }); r.saved = x?.id || true; }
       localStorage.setItem(CUR, id);
       try { localStorage.setItem("rnx_tour", id); } catch(e){}
@@ -762,7 +764,7 @@ function champSetup(ser, d0, o = {}){
         const save = () => {
           if (b.querySelector("#cs-name")) d.newCar = b.querySelector("#cs-name").value.trim();
           if (b.querySelector("#cs-specs-f")) { d.specs = {}; VFIELDS.forEach(x => { const v = b.querySelector("#cs-sp-" + x.k).value.trim(); if (v) d.specs[x.k] = v; }); const dt = b.querySelector("#cs-sp-drivetrain").value; if (dt) d.specs.drivetrain = dt; }
-          if (b.querySelector("#cs-sug")) d.suggest = b.querySelector("#cs-sug").checked; d.car_number = b.querySelector("#cs-num").value.trim().replace(/^#/, ""); d.show_results = b.querySelector("#cs-res").checked; d.team = b.querySelector("#cs-team").value.trim(); d.teammates = b.querySelector("#cs-mates").value.split(",").map(x => x.trim()).filter(Boolean); };
+          if (b.querySelector("#cs-sug")) d.suggest = b.querySelector("#cs-sug").checked; d.car_number = b.querySelector("#cs-num").value.trim().replace(/^#/, ""); d.show_results = b.querySelector("#cs-res").checked; d.team = b.querySelector("#cs-team").value.trim(); d.teammates = b.querySelector("#cs-mates").value.split(",").map(x => x.trim()).filter(Boolean); const lf = b.querySelector(TM ? "#cs-mates" : "#cs-team"); if (lf.rnxPicks) d.links = lf.rnxPicks(); };
         b.querySelector("#cs-pic").onclick = async () => { save(); const fl = await obPick(); if (!fl) return; d.photo = fl; d.photoUrl = URL.createObjectURL(fl); draw(); };
         b.querySelector("#cs-picbox").onclick = () => b.querySelector("#cs-pic").click();
         if (b.querySelector("#cs-picx")) b.querySelector("#cs-picx").onclick = () => { save(); delete d.photo; delete d.photoUrl; draw(); };
@@ -779,6 +781,8 @@ function champSetup(ser, d0, o = {}){
         if (TM) b.querySelector("#cs-res").onclick = e => { if (e.target.checked && !numV()) { e.preventDefault(); const er = b.querySelector("#cs-num-err"); er.textContent = "Add the car number to show this car's results."; er.hidden = false; b.querySelector("#cs-num").focus(); } };
         const named = () => { if (!numOk()) return false; const n = b.querySelector("#cs-name"); if (!n || n.value.trim()) return true; b.querySelector("#cs-name-err").hidden = false; n.setAttribute("aria-invalid", "true"); n.focus(); return false; };
         if (b.querySelector("#cs-name")) b.querySelector("#cs-name").oninput = e => { b.querySelector("#cs-name-err").hidden = true; e.target.removeAttribute("aria-invalid"); };
+        // a driver's name (team page) or a team name (driver page) can be a whatsthelink page: pick it to ask for a link
+        rnxPageSuggest(b.querySelector(TM ? "#cs-mates" : "#cs-team"), { kind: TM ? "athlete" : "team", multi: TM, picks: d.links || [] });
         b.querySelector("#cs-mates-btn").onclick = e => { d.matesOpen = true; e.currentTarget.hidden = true; b.querySelector("#cs-mates-f").hidden = false; b.querySelector("#cs-mates").focus(); };
         if (b.querySelector("#cs-specs-btn")) b.querySelector("#cs-specs-btn").onclick = e => { d.specsOpen = true; e.currentTarget.hidden = true; b.querySelector("#cs-specs-f").hidden = false; b.querySelector("#cs-sp-engine")?.focus(); };
         // teams: saving without a number is allowed, but then the car has no results (asked first)

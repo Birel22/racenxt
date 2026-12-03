@@ -195,6 +195,11 @@
   .rx-la{display:flex;gap:6px;flex:none} .rx-la .rx-b{height:34px;padding:0 12px}
   .rx-lrow.two{flex-wrap:wrap} .rx-lrow.two .rx-la{flex:1 0 100%;padding-left:52px} .rx-lrow.two .rx-la .rx-b{flex:1;height:40px}
   .rx-lres{display:grid}
+  .rx-lsec{margin:0 -4px 14px;border:1px solid #2a2c33;border-radius:14px;overflow:hidden} .rx-lsh + .rx-lrow{border-top:0}
+  .rx-lsh{padding:10px 16px 8px;font:700 12px Barlow,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#8e919b;border-bottom:1px solid #23252b}
+  .rx-bell{position:relative;display:grid;place-items:center;width:44px;height:44px;margin:auto 2px;border:0;border-radius:50%;background:none;color:#f4f4f2;cursor:pointer}
+  .rx-bell svg{width:23px;height:23px} .rx-bell:hover{background:rgba(255,255,255,.08)} .rx-bell:focus-visible{outline:2px solid #FF5A1F;outline-offset:2px}
+  .rx-bell .rx-tdot{position:absolute;top:8px;right:9px}
   .rx-lbar{display:flex;align-items:center;gap:12px;width:100%;margin:14px 0 4px;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,90,31,.5);background:rgba(255,90,31,.08);color:#f4f4f2;font:15px Barlow,system-ui,sans-serif;text-align:left;cursor:pointer}
   .rx-lbar i{flex:none;width:9px;height:9px;border-radius:50%;background:#ff5a1f;box-shadow:0 0 0 4px rgba(255,90,31,.2)} .rx-lbar span{flex:1;min-width:0} .rx-lbar u{flex:none;color:#ff9d6b;font-weight:600;text-decoration:none}
   .rx-row-d{font:700 15px 'Barlow Condensed';color:#f4f4f2;display:grid;line-height:1.1}
@@ -709,6 +714,7 @@
     await loadLists();
     const isNew = !en.id, s = en.series || SERIES.find(x => x.id === en.series_id);
     let year = en.year, color = (en.color || COLORS[0]).toUpperCase(), vehicle = en.vehicles || VEH.find(v => v.id === en.vehicle_id) || null;
+    let linkPicks = [];
     let photoFile = null, photoUrl = en.car_photo_url || "", rounds = en.hide ? { year, hide: en.hide, show: [] } : null;
     const vbox = () => vehicle ? `<div class="rx-vchip"><b>${esc(vehicle.name)}</b><button type="button" class="rx-b" id="rx-vchg">Change</button></div>` : `<div id="rx-vpk"></div>`;
     const phbox = () => `<div class="rx-phrow rx-lgrow"><div class="rx-lgbox">${rnxThumbBtn(rnxCarThumb(photoUrl), "rx-carbox", photoUrl ? "Change photo" : "Add photo")}</div><div class="rx-phbtns"><button type="button" class="rx-b" id="rx-ph">${CAM.replace("<svg", '<svg width="16" height="16"')} ${photoUrl ? "Change photo" : "Add photo"}</button></div></div><div class="rx-help">A photo of your vehicle, with your livery. Shown when fans tap it.</div>`;
@@ -739,6 +745,9 @@
         $$("#rx-cs button").forEach(b => b.onclick = () => { color = b.dataset.c; $$("#rx-cs button").forEach(x => x.setAttribute("aria-checked", x === b)); });
         $("#rx-cc").oninput = e => { color = e.target.value.toUpperCase(); $$("#rx-cs button").forEach(x => x.setAttribute("aria-checked", "false")); };
         bindV(); bindPh();
+        // a name typed in Drivers (team) or Team (driver) can be a whatsthelink page: pick it to ask for a link
+        const lf = R.profile.kind === "team" ? $("#rx-mates") : $("#rx-team");
+        if (lf && lf.type !== "hidden") rnxPageSuggest(lf, { kind: R.profile.kind === "team" ? "athlete" : "team", multi: R.profile.kind === "team", exclude: [R.profile.id, ...LINKS.map(l => R.profile.kind === "team" ? l.driver_id : l.team_id)] });
         if ($("#rx-another")) $("#rx-another").onclick = () => { sheetResolve = null; editEntry({ series_id: en.series_id, series: s, year, category: en.category || null, color }); };
         // teams: results need the car number, so "Show our results" can't be switched on without one
         $("#rx-res").onclick = e => { const b = e.currentTarget; if (R.profile.kind === "team" && b.getAttribute("aria-checked") !== "true" && !$("#rx-num").value.trim()) { $("#rx-num").focus(); alert("Add the car number to show this car's results."); return; } b.setAttribute("aria-checked", b.getAttribute("aria-checked") !== "true"); };
@@ -757,6 +766,8 @@
           }
           $("#rx-num").value = n;
         }
+        const lf2 = R.profile.kind === "team" ? $("#rx-mates") : $("#rx-team");
+        linkPicks = lf2?.rnxPicks ? lf2.rnxPicks() : [];
         return { year, show_results: $("#rx-res").getAttribute("aria-checked") === "true", color: /^#[0-9A-F]{6}$/i.test(color) ? color : COLORS[0], car_number: $("#rx-num").value.trim() || null, team: $("#rx-team").value.trim() || null, teammates: $("#rx-mates").value.split(",").map(x => x.trim()).filter(Boolean), vehicle_id: vehicle?.id || null }; } });
     if (!r) return;
     if (r.__delete) return save(() => api(`entries?id=eq.${en.id}`, { method: "DELETE" }), "Removed");
@@ -764,56 +775,46 @@
       if (photoFile) r.car_photo_url = await upload(await safePicture(photoFile, false, 1600), `cars/${R.profile.id}-${Date.now()}.jpg`);
       if (isNew) { await ins("entries", { profile_id: R.profile.id, series_id: en.series_id, ...(en.category ? { category: en.category } : {}), ...r }); if (rounds) await saveRounds(rounds); }
       else await upd("entries", en.id, r);
-    }, isNew ? "Added to your season" : "Saved");
+      await sendLinks(linkPicks);
+    }, isNew ? "Added to your season" : linkPicks.length ? "Saved · request sent" : "Saved");
   }
-  // ---------- team ↔ driver page links: one side asks, the other approves; fans only see approved links ----------
-  async function linksCard(after) {
-    const TEAMP = R.profile.kind === "team", me = R.profile.id;
-    let rows = [];
-    try { rows = await api(`page_links?or=(team_id.eq.${me},driver_id.eq.${me})&select=*,team:team_id(id,slug,display_name,photo_url),driver:driver_id(id,slug,display_name,photo_url)&order=created_at`); } catch (e) { return; }
-    const other = l => TEAMP ? l.driver : l.team;
-    const incoming = rows.filter(l => l.status === "pending" && l.requested_by !== me);
-    const card = document.createElement("section"); card.className = "rx-season rx-only rx-links" + (incoming.length ? " has-req" : ""); card.id = "rx-links";
+  // ---------- team ↔ driver page links: one side asks (by picking the page in a Drivers / Team field), the other approves ----------
+  // a bell in the bottom menu bar (orange dot when a request waits) opens the Requests screen
+  let LINKS = [];
+  const linkRpc = (fn, body) => api("rpc/" + fn, { method: "POST", body: JSON.stringify(body) });
+  async function sendLinks(picks) { for (const p of picks || []) { try { await linkRpc("link_request", { p_from: R.profile.id, p_to: p.id }); } catch (e) {} } }
+  async function linksBell() {
+    const me = R.profile.id;
+    try { LINKS = await api(`page_links?or=(team_id.eq.${me},driver_id.eq.${me})&select=*,team:team_id(id,slug,display_name,photo_url),driver:driver_id(id,slug,display_name,photo_url)&order=created_at.desc`); } catch (e) { return; }
+    const other = l => R.profile.kind === "team" ? l.driver : l.team;
+    LINKS = LINKS.filter(other);
+    if (!LINKS.length) return;
+    const waiting = LINKS.filter(l => l.status === "pending" && l.requested_by !== me).length;
+    const bar = $(".rx-tabs"); if (!bar) return;
+    bar.querySelector("#rx-bell")?.remove();
+    const b = document.createElement("button"); b.type = "button"; b.id = "rx-bell"; b.className = "rx-bell";
+    b.setAttribute("aria-label", waiting ? `Requests: ${waiting} waiting` : "Requests and linked pages");
+    b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5a6 6 0 0 1 12 0c0 4.6 1.6 6.3 2.3 7H3.7c.7-.7 2.3-2.4 2.3-7z"/><path d="M10 19.5a2 2 0 0 0 4 0"/></svg>${waiting ? `<i class="rx-tdot" aria-hidden="true"></i>` : ""}`;
+    b.onclick = requestsSheet;
+    const sep = bar.querySelector(".rx-tsep"); bar.insertBefore(b, sep);
+  }
+  async function requestsSheet() {
+    const me = R.profile.id, TEAMP = R.profile.kind === "team", other = l => TEAMP ? l.driver : l.team;
     const av = o => o?.photo_url ? `<img src="${esc(o.photo_url)}" alt="">` : `<span>${esc((o?.display_name || "?").slice(0, 1))}</span>`;
-    const chip = l => l.status === "approved" ? `<em class="ok">Linked</em>` : l.status === "declined" ? `<em class="no">Declined</em>` : l.requested_by === me ? `<em>Waiting for approval</em>` : `<em class="ask">Wants to link</em>`;
-    const acts = l => l.status === "pending" && l.requested_by !== me
-      ? `<button type="button" class="rx-b" data-lno="${l.id}">Decline</button><button type="button" class="rx-b pri" data-lok="${l.id}">Approve</button>`
-      : l.status === "declined" && l.requested_by !== me ? "" : `<button type="button" class="rx-b" data-lrm="${l.id}">${l.status === "approved" ? "Remove" : "Cancel"}</button>`;
-    const shown = rows.filter(l => other(l));
-    card.innerHTML = `<div class="rx-season-h"><div><b>${TEAMP ? "Drivers' pages" : "Team pages"}</b><span>${incoming.length ? `${incoming.length} request${incoming.length > 1 ? "s" : ""} to review` : TEAMP ? "Link your drivers' pages: their names open them" : "Link your team's page: its name opens it"}</span></div><button class="rx-b" id="rx-ladd">${PLUS} Link</button></div>
-      ${shown.length ? `<div class="rx-rows">${shown.map(l => `<div class="rx-lrow${l.status === "pending" && l.requested_by !== me ? " two" : ""}"><span class="rx-lav">${av(other(l))}</span><span class="rx-lt"><b>${esc(other(l).display_name)}</b>${chip(l)}</span><span class="rx-la">${acts(l)}</span></div>`).join("")}</div>` : ""}`;
-    after.insertAdjacentElement("afterend", card);
-    const rpc = (fn, body) => api("rpc/" + fn, { method: "POST", body: JSON.stringify(body) });
-    card.querySelectorAll("[data-lok]").forEach(b => b.onclick = () => save(() => rpc("link_answer", { p_link: b.dataset.lok, p_ok: true }), "Linked"));
-    card.querySelectorAll("[data-lno]").forEach(b => b.onclick = async () => { const l = rows.find(x => x.id === b.dataset.lno); if (await rnxConfirm({ title: "Decline this link?", text: `${other(l).display_name} won't be linked to your page.`, yes: "Decline", no: "Keep it", danger: true })) save(() => rpc("link_answer", { p_link: l.id, p_ok: false }), "Declined"); });
-    card.querySelectorAll("[data-lrm]").forEach(b => b.onclick = async () => { const l = rows.find(x => x.id === b.dataset.lrm); if (await rnxConfirm({ title: l.status === "approved" ? "Remove this link?" : "Cancel this request?", text: l.status === "approved" ? `${other(l).display_name}'s name won't open their page any more. You can link again later.` : `${other(l).display_name} won't see your request any more.`, yes: l.status === "approved" ? "Remove" : "Cancel request", no: "Keep it", danger: true })) save(() => rpc("link_remove", { p_link: l.id }), "Removed"); });
-    $("#rx-ladd").onclick = () => linkSearch(rows.map(l => other(l)?.id).filter(Boolean));
-    // a request waiting: a bar at the top of the editor, so it isn't missed
-    if (incoming.length && !$("#rx-lbar")) {
-      const n = incoming.length, first = other(incoming[0])?.display_name || "";
-      const bar = document.createElement("button"); bar.type = "button"; bar.id = "rx-lbar"; bar.className = "rx-lbar rx-only";
-      bar.innerHTML = `<i aria-hidden="true"></i><span><b>${esc(n > 1 ? `${n} link requests` : first)}</b> ${n > 1 ? "want to link with your page" : TEAMP ? "wants to link their page to your team" : "wants to feature your page"}</span><u>Review</u>`;
-      bar.onclick = () => card.scrollIntoView({ behavior: "smooth", block: "center" });
-      ($("#rx-share") || after).insertAdjacentElement("beforebegin", bar);
-    }
-  }
-  async function linkSearch(have) {
-    const TEAMP = R.profile.kind === "team";
-    const r = await sheet(TEAMP ? "Link a driver's page" : "Link your team's page", `<div><label class="rx-f" for="rx-lq">${TEAMP ? "Driver's name" : "Team name"}</label><input id="rx-lq" type="search" autocomplete="off" data-form-type="other"></div>
-      <div id="rx-lres" class="rx-lres"></div><div class="rx-help">${TEAMP ? "The driver gets a request and approves it before their name links to their page." : "The team gets a request and approves it before its name links to its page."} Only pages on whatsthelink can be linked.</div>`, { footer: false, after() {
-        let tmr;
-        const find = async () => {
-          const q = $("#rx-lq").value.trim().replace(/[%*,()]/g, " ");
-          if (q.length < 2) { $("#rx-lres").innerHTML = ""; return; }
-          let list = []; try { list = await api(`profiles?published=eq.true&kind=${TEAMP ? "neq" : "eq"}.team&id=neq.${R.profile.id}&display_name=ilike.*${encodeURIComponent(q)}*&select=id,slug,display_name,photo_url&order=display_name&limit=12`); } catch (e) {}
-          $("#rx-lres").innerHTML = list.length ? list.map(p => `<button type="button" class="rx-lpick" data-lp="${p.id}"${have.includes(p.id) ? " disabled" : ""}><span class="rx-lav">${p.photo_url ? `<img src="${esc(p.photo_url)}" alt="">` : `<span>${esc(p.display_name.slice(0, 1))}</span>`}</span><span class="rx-lt"><b>${esc(p.display_name)}</b><small>louisdeletraz.app/${esc(p.slug)}</small></span>${have.includes(p.id) ? "<em>Already added</em>" : ""}</button>`).join("") : `<div class="rx-help" style="padding:10px 2px">No page found. They need their own whatsthelink page first.</div>`;
-          $$("#rx-lres [data-lp]").forEach(b => b.onclick = () => closeSheet(list.find(p => p.id === b.dataset.lp)));
-        };
-        $("#rx-lq").oninput = () => { clearTimeout(tmr); tmr = setTimeout(find, 250); };
-        setTimeout(() => $("#rx-lq").focus(), 60);
-      } });
-    if (!r) return;
-    save(async () => { const st = await api("rpc/link_request", { method: "POST", body: JSON.stringify({ p_from: R.profile.id, p_to: r.id }) }); if (st === "declined") throw new Error(`${r.display_name} declined this link before.`); }, "Request sent");
+    const inc = LINKS.filter(l => l.status === "pending" && l.requested_by !== me);
+    const linked = LINKS.filter(l => l.status === "approved");
+    const sent = LINKS.filter(l => l.requested_by === me && l.status !== "approved");
+    const row = (l, line, acts) => `<div class="rx-lrow${acts.includes("data-lok") ? " two" : ""}"><span class="rx-lav">${av(other(l))}</span><span class="rx-lt"><b>${esc(other(l).display_name)}</b>${line}</span><span class="rx-la">${acts}</span></div>`;
+    const sec = (h, rows) => rows.length ? `<div class="rx-lsec"><div class="rx-lsh">${h}</div>${rows.join("")}</div>` : "";
+    const html = sec("Waiting for you", inc.map(l => row(l, `<em class="ask">${TEAMP ? "Added your team to their page" : "Added you as a driver on their page"}</em>`, `<button type="button" class="rx-b" data-lno="${l.id}">Decline</button><button type="button" class="rx-b pri" data-lok="${l.id}">Approve</button>`)))
+      + sec("Linked", linked.map(l => row(l, `<em class="ok">Their name opens their page, and yours opens yours</em>`, `<button type="button" class="rx-b" data-lrm="${l.id}">Remove</button>`)))
+      + sec("Sent", sent.map(l => row(l, l.status === "declined" ? `<em class="no">Declined</em>` : `<em>Waiting for their approval</em>`, l.status === "declined" ? "" : `<button type="button" class="rx-b" data-lrm="${l.id}">Cancel</button>`)))
+      + `<div class="rx-help">${TEAMP ? "To link a driver, start typing their name in Drivers when you add or edit a car, and pick their page." : "To link your team, start typing its name in Team when you add or edit a championship, and pick its page."} Nothing shows on either page until the other side approves.</div>`;
+    await sheet("Requests", html, { footer: false, after() {
+      $$("#rx-sheet [data-lok], .rx-sheet [data-lok]").forEach(b => b.onclick = () => { closeSheet(null); save(() => linkRpc("link_answer", { p_link: b.dataset.lok, p_ok: true }), "Approved"); });
+      $$("#rx-sheet [data-lno], .rx-sheet [data-lno]").forEach(b => b.onclick = async () => { const l = LINKS.find(x => x.id === b.dataset.lno); if (await rnxConfirm({ title: "Decline this request?", text: `${other(l).display_name} won't be linked to your page.`, yes: "Decline", no: "Keep it", danger: true })) { closeSheet(null); save(() => linkRpc("link_answer", { p_link: l.id, p_ok: false }), "Declined"); } });
+      $$("#rx-sheet [data-lrm], .rx-sheet [data-lrm]").forEach(b => b.onclick = async () => { const l = LINKS.find(x => x.id === b.dataset.lrm); const ap = l.status === "approved"; if (await rnxConfirm({ title: ap ? "Remove this link?" : "Cancel this request?", text: ap ? `${other(l).display_name}'s name won't open their page any more.` : `${other(l).display_name} won't see your request any more.`, yes: ap ? "Remove" : "Cancel request", no: "Keep it", danger: true })) { closeSheet(null); save(() => linkRpc("link_remove", { p_link: l.id }), "Removed"); } });
+    } });
   }
   // ---------- vehicle picker: one search box, names only (A→Z), create it if it isn't there; your vehicles below ----------
   // vehPicker(host, { mine:[{v, photo, from}], onPick(v, photo) })
@@ -1103,7 +1104,6 @@
     spCard.innerHTML = `<div class="rx-season-h"><div><b>Partners</b><span>${sps.length ? (sps.length > 6 ? "The first 6 show at the top, all at the bottom" : `${sps.length} logo${sps.length > 1 ? "s" : ""} on your page`) : "Add your partners' logos"}</span></div><button class="rx-b" id="rx-padd">${PLUS} Add</button></div>
       ${sps.length ? `<div class="rx-rows">${sps.map((x, i) => `${i === 6 ? `<div class="rx-pcut">Below: bottom of the page only</div>` : ""}<div class="rx-prow"><button class="rx-prow-main" data-sp="${x.id}"><span class="rx-plogo"><img src="${esc(spLogo(x))}" alt=""></span><span class="rx-row-t"><b>${esc(x.name)}</b><small>${x.link_url ? esc(x.link_url.replace(/^https?:\/\/(www\.)?/, "")) : "No link"}</small></span></button><span class="rx-ord"><button aria-label="Move up" data-up="${x.id}"${i ? "" : " disabled"}>▲</button><button aria-label="Move down" data-dn="${x.id}"${i < sps.length - 1 ? "" : " disabled"}>▼</button></span></div>`).join("")}</div>` : ""}`;
     evCard.insertAdjacentElement("afterend", spCard);
-    linksCard(strip);
     $("#rx-padd").onclick = () => editPartner();
     spCard.querySelectorAll("[data-sp]").forEach(b => b.onclick = () => editPartner(sps.find(x => x.id === b.dataset.sp)));
     spCard.querySelectorAll("[data-up]").forEach(b => b.onclick = () => movePartner(b.dataset.up, -1));
@@ -1129,6 +1129,7 @@
     function closeMenu() { $(".rx-menu")?.remove(); $("#rx-me")?.setAttribute("aria-expanded", "false"); }
     window.__rxCloseMenu = closeMenu;
     X.mountTabs({ preview });
+    linksBell();
     try { if (sessionStorage.getItem("rnx_view:" + p.id) === "fan") preview(true); } catch (e) {}
     let tourDue = false; try { tourDue = localStorage.getItem("rnx_tour") === p.id; } catch (e) {}
     // right after sign-up: the tutorial, which ends on their page as fans see it, with "Make your page live".

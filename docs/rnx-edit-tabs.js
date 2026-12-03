@@ -79,6 +79,7 @@
   .wt-slide.on{transform:none;opacity:1}
   .wt-slide.clear,.wt-adj.clear .wt-adj-prev canvas{background:#2a2c33 repeating-conic-gradient(#1d1f24 0 25%,#2a2c33 0 50%) 0 0/22px 22px}
   .wt-slide.clear canvas{object-fit:contain;height:100%;cursor:default}
+  html.wt-ink-dark .wt-slide.clear,html.wt-ink-dark .wt-adj.clear .wt-adj-prev canvas{background:#e9e9e6 repeating-conic-gradient(#d4d4d0 0 25%,#ececea 0 50%) 0 0/22px 22px}
   .wt-adj.clear .wt-adj-prev canvas{aspect-ratio:auto;height:auto;max-height:100%;top:50%;transform:translate(-50%,-50%)}
   .wt-slide canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
   .wt-slide canvas:active{cursor:grabbing}
@@ -428,6 +429,7 @@
 
     // state
     const S2 = { ev: upcoming[0], kind: null, imgs: {}, blobs: {}, photo: null, adj: false };
+    document.documentElement.classList.toggle("wt-ink-dark", saved.ink === "dark");
     const canv = Object.fromEntries([...el.querySelectorAll(".wt-slide")].map(s => [s.dataset.k, s.querySelector("canvas")]));
     const adjC = adj.querySelector("#wt-adj-c");
     const loadImg = src => S2.imgs[src] || (S2.imgs[src] = new Promise(res => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }));
@@ -488,6 +490,7 @@
       adj.querySelectorAll("[data-sw]").forEach(b => b.setAttribute("aria-checked", String(saved.show[b.dataset.sw] !== false)));
       adj.querySelectorAll("[data-sched]").forEach(b => b.setAttribute("aria-checked", String(saved.show.sched === b.dataset.sched)));
       adj.querySelectorAll("[data-ink]").forEach(b => b.setAttribute("aria-checked", String((saved.ink || "light") === b.dataset.ink)));
+      document.documentElement.classList.toggle("wt-ink-dark", saved.ink === "dark");   // black text: a light checkerboard behind it
       const chips = adj.querySelector("#wt-sh-sp"); if (chips) chips.hidden = saved.show.sponsors === false;
       X.$("#wt-sh-tz").querySelector("span").textContent = saved.tz2 ? `${saved.tz2city || saved.tz2.split("/").pop().replace(/_/g, " ")} · ${window.rnxCards ? rnxCards.zab(saved.tz2) : tzOffset(saved.tz2)}` : "Off";
     }
@@ -526,7 +529,7 @@
       adj.querySelector("#wt-adj-sched").hidden = S2.kind !== "weekend" && !CL;   // the full schedule: This weekend and Schedule only
       adj.querySelector("#wt-adj-ink").hidden = !CL;
       adj.classList.toggle("clear", CL);   // no photo, logo or partners on Schedule only
-      adj.querySelectorAll(".wt-adj-zoom, [data-sw], #wt-sh-sp").forEach(x => { const row = x.closest(".wt-adj-row") || x; row.hidden = CL || (x.id === "wt-sh-sp" && saved.show.sponsors === false); });
+      adj.querySelectorAll(".wt-adj-zoom, [data-sw], #wt-sh-sp").forEach(x => { const row = x.closest(".wt-adj-row") || x; row.style.display = CL || (x.id === "wt-sh-sp" && saved.show.sponsors === false) ? "none" : ""; });
       adj.classList.add("on"); document.body.classList.add("rx-notabs");
       render(true); setTimeout(() => X.$("#wt-adj-done").focus({ preventScroll: true }), 50);
     }

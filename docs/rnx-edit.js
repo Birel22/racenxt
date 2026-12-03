@@ -209,7 +209,9 @@
   .rx-tfix{height:34px;padding:0 14px;font-weight:600}
   .rx-tcount{float:right;letter-spacing:.04em;text-transform:none;font-weight:600;color:#a9abb2}
   .rx-tdone{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 -4px 14px;padding:14px 16px;border:1px solid #2a2c33;border-radius:14px;font-size:15px} .rx-tdone b{font-weight:600;color:#5fd38d}
-  .rx-flash{outline:2px solid #FF5A1F;outline-offset:4px;border-radius:12px;transition:outline-color .4s}
+  .rx-flash{border-radius:12px;animation:rxFlash 2.2s ease-out}
+  @keyframes rxFlash{0%,100%{box-shadow:0 0 0 0 rgba(255,90,31,0);outline:2px solid rgba(255,90,31,0);outline-offset:6px}15%,55%{box-shadow:0 0 0 6px rgba(255,90,31,.22);outline:2px solid #FF5A1F;outline-offset:4px}}
+  @media (prefers-reduced-motion:reduce){.rx-flash{animation:none;outline:2px solid #FF5A1F;outline-offset:4px}}
   .rx-lbar{display:flex;align-items:center;gap:12px;width:100%;margin:14px 0 4px;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,90,31,.5);background:rgba(255,90,31,.08);color:#f4f4f2;font:15px Barlow,system-ui,sans-serif;text-align:left;cursor:pointer}
   .rx-lbar i{flex:none;width:9px;height:9px;border-radius:50%;background:#ff5a1f;box-shadow:0 0 0 4px rgba(255,90,31,.2)} .rx-lbar span{flex:1;min-width:0} .rx-lbar u{flex:none;color:#ff9d6b;font-weight:600;text-decoration:none}
   .rx-row-d{font:700 15px 'Barlow Condensed';color:#f4f4f2;display:grid;line-height:1.1}
@@ -811,18 +813,28 @@
     if (!Object.values(so).some(Boolean)) add("links", "Add your social links", "So fans can follow you.", () => openProfileAt("#rx-s-instagram"), true);
     for (const e of R.entries) {
       const where = `${sname(e)}${e.car_number ? " · #" + e.car_number : ""}`;
-      if (!e.car_number) add("num:" + e.id, "Add the car number", `${sname(e)}${TEAMP ? " · results can't be updated without it, shown as #?" : ""}`, () => editEntry(e));
-      if (!e.vehicle_id) add("car:" + e.id, "Choose the car", where, () => editEntry(e));
-      if (TEAMP && !(e.teammates || []).length) add("drv:" + e.id, "Add the drivers", where, () => editEntry(e));
-      if (e.vehicle_id && !e.car_photo_url) add("carphoto:" + e.id, "Add a photo of the car", `${where} · your livery, shown when fans tap Car`, () => editEntry(e), true);
+      if (!e.car_number) add("num:" + e.id, "Add the car number", `${sname(e)}${TEAMP ? " · results can't be updated without it, shown as #?" : ""}`, () => { editEntry(e); flashAt("#rx-num"); });
+      if (!e.vehicle_id) add("car:" + e.id, "Choose the car", where, () => { editEntry(e); flashAt("#rx-vbox"); });
+      if (TEAMP && !(e.teammates || []).length) add("drv:" + e.id, "Add the drivers", where, () => { editEntry(e); flashAt("#rx-mates"); });
+      if (e.vehicle_id && !e.car_photo_url) add("carphoto:" + e.id, "Add a photo of the car", `${where} · your livery, shown when fans tap Car`, () => { editEntry(e); flashAt("#rx-phbox"); }, true);
     }
-    if (!(R.sponsors || []).length) add("partners", "Add your partners' logos", "Shown on your page, for the brands that support you.", () => editPartner(), true);
+    if (!(R.sponsors || []).length) add("partners", "Add your partners' logos", "Shown on your page, for the brands that support you.", () => { editPartner(); flashAt("#rx-plw"); }, true);
     return L;
   }
   // Edit profile, scrolled to the part to fill in
-  function openProfileAt(sel) {
-    editProfile();
-    setTimeout(() => { const el = $(sel); if (!el) return; el.scrollIntoView({ block: "center", behavior: "smooth" }); el.classList.add("rx-flash"); if (el.matches("input")) el.focus({ preventScroll: true }); setTimeout(() => el.classList.remove("rx-flash"), 1800); }, 450);
+  function openProfileAt(sel) { editProfile(); flashAt(sel); }
+  // the sheet that just opened: scroll to the thing to fill in and light it up for a moment
+  function flashAt(sel) {
+    let n = 0;
+    const go = () => {
+      const el = $(sel);
+      if (!el) { if (n++ < 12) setTimeout(go, 120); return; }
+      const sc = el.closest(".rx-sb, .rx-sheet-b, [data-scroll]") || $("#rx-sheet .rx-body") || null;
+      el.scrollIntoView({ block: "center", behavior: "smooth" });
+      setTimeout(() => { el.classList.remove("rx-flash"); void el.offsetWidth; el.classList.add("rx-flash"); if (el.matches("input")) el.focus({ preventScroll: true }); }, 380);
+      setTimeout(() => el.classList.remove("rx-flash"), 2600);
+    };
+    setTimeout(go, 380);
   }
   async function linksBell() {
     const me = R.profile.id;

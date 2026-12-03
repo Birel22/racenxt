@@ -237,7 +237,7 @@
       } else photo.style.display = "none";
     }
     const lg = document.getElementById("rnx-logo");
-    if (lg && p.logo_url) { lg.src = p.logo_url; lg.alt = p.display_name; lg.hidden = false; const ls = +(p.photo_pos && p.photo_pos.lg); if (ls >= .5 && ls <= 2) lg.style.setProperty("--lgs", ls); }
+    if (lg && p.logo_url) { lg.src = p.logo_url; lg.alt = p.display_name; lg.hidden = false; lg.classList.toggle("w", p.logo_style === "white"); const ls = +(p.photo_pos && p.photo_pos.lg); if (ls >= .5 && ls <= 2) lg.style.setProperty("--lgs", ls); }
     const href = k => k === "email" ? (p.contact_email ? "mailto:" + p.contact_email : "") : (p.socials && p.socials[k]) || "";
     const soc = Object.keys(ICONS).filter(k => href(k));
     document.querySelectorAll(".rnx-socials").forEach(n => {
@@ -250,7 +250,7 @@
     // Every logo gets the same visual weight: wide logos are lower, square ones taller (equal area), all centred in equal slots.
     const spSrc = s => s.logo_url || (s.display === "white" ? (s.logo_white_url || s.logo_original_url) : (s.logo_original_url || s.logo_white_url)) || "";
     const slot = s => {
-      const img = `<img class="rnx-sp${!s.logo_url && s.display === "white" && !s.logo_white_url ? " to-white" : ""}" src="${esc(spSrc(s))}" alt="${esc(s.name)}" loading="lazy">`;
+      const img = `<img class="rnx-sp${s.display === "white" ? " w" : ""}${!s.logo_url && s.display === "white" && !s.logo_white_url ? " to-white" : ""}" src="${esc(spSrc(s))}" alt="${esc(s.name)}" loading="lazy">`;
       return s.link_url ? `<a class="pt-slot" href="${esc(s.link_url)}" target="_blank" rel="noopener" data-sp="${s.id}">${img}</a>` : `<div class="pt-slot">${img}</div>`;
     };
     const ps = R.sponsors.filter(s => spSrc(s));

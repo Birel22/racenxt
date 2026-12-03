@@ -29,10 +29,15 @@ const esc0 = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">"
 const L = v => (v && typeof v === "object") ? v[LANG] : v;
 
 // ===== Courses / Races (from the database) =====
-const P = RNX.profile, FIRST = RNX.first, SEASON = RNX.season;
+const P = RNX.profile, FIRST = RNX.first, SEASON = RNX.season, IS_TEAM = P.kind === "team";
+const VBADGE = `<svg class="vbadge" viewBox="0 0 24 24" role="img" aria-label="Verified"><title>Verified</title><path fill="#1D9BF0" d="M22.5 12.5c0-1.58-.88-2.95-2.18-3.65.16-.43.25-.9.25-1.4 0-2.2-1.7-3.98-3.8-3.98-.47 0-.92.08-1.33.25C14.82 2.42 13.47 1.5 12 1.5s-2.82.92-3.43 2.22c-.42-.17-.87-.25-1.34-.25-2.1 0-3.8 1.78-3.8 3.98 0 .5.08.97.24 1.4-1.3.7-2.17 2.07-2.17 3.65 0 1.5.8 2.8 1.97 3.48-.03.24-.05.48-.05.73 0 2.2 1.7 3.98 3.8 3.98.48 0 .93-.09 1.35-.26.6 1.31 1.96 2.23 3.43 2.23 1.48 0 2.83-.92 3.43-2.23.42.17.87.26 1.35.26 2.1 0 3.8-1.78 3.8-3.98 0-.25-.02-.49-.05-.73 1.17-.68 1.97-1.98 1.97-3.48z"/><path fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M8 12.4l2.7 2.7L16.2 9.4"/></svg>`;
 for (const lg of ["en", "fr"]) {
   const t = I18N[lg], fn = esc0(FIRST);
-  t.docTitle = `${FIRST} Race Hub`; t.title = P.verified ? `${fn} <em>Race <span class="hero-nw">Hub<svg class="vbadge" viewBox="0 0 24 24" role="img" aria-label="Verified"><title>Verified</title><path fill="#1D9BF0" d="M22.5 12.5c0-1.58-.88-2.95-2.18-3.65.16-.43.25-.9.25-1.4 0-2.2-1.7-3.98-3.8-3.98-.47 0-.92.08-1.33.25C14.82 2.42 13.47 1.5 12 1.5s-2.82.92-3.43 2.22c-.42-.17-.87-.25-1.34-.25-2.1 0-3.8 1.78-3.8 3.98 0 .5.08.97.24 1.4-1.3.7-2.17 2.07-2.17 3.65 0 1.5.8 2.8 1.97 3.48-.03.24-.05.48-.05.73 0 2.2 1.7 3.98 3.8 3.98.48 0 .93-.09 1.35-.26.6 1.31 1.96 2.23 3.43 2.23 1.48 0 2.83-.92 3.43-2.23.42.17.87.26 1.35.26 2.1 0 3.8-1.78 3.8-3.98 0-.25-.02-.49-.05-.73 1.17-.68 1.97-1.98 1.97-3.48z"/><path fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M8 12.4l2.7 2.7L16.2 9.4"/></svg></span></em>` : `${fn} <em>Race Hub</em>`; t.photoAlt = P.display_name;
+  t.docTitle = IS_TEAM ? P.display_name : `${FIRST} Race Hub`;
+  // teams: the team name alone, its last word in the accent colour (like "Race Hub" for drivers)
+  const tw = String(P.display_name || "").trim().split(/\s+/), tl = esc0(tw.pop() || "");
+  t.title = IS_TEAM ? (tw.length ? `${esc0(tw.join(" "))} <em><span class="hero-nw">${tl}${P.verified ? VBADGE : ""}</span></em>` : `<span class="hero-nw">${tl}${P.verified ? VBADGE : ""}</span>`)
+    : P.verified ? `${fn} <em>Race <span class="hero-nw">Hub${VBADGE}</span></em>` : `${fn} <em>Race Hub</em>`;
   t.eyebrow = `${P.display_name} · ${lg === "en" ? "Season" : "Saison"} ${SEASON}`;
   t.season = `${lg === "en" ? "Season" : "Saison"} ${SEASON}`;
   t.subTitle = lg === "en" ? `Subscribe to ${FIRST}’s calendar` : `S’abonner au calendrier de ${FIRST}`;
@@ -500,6 +505,18 @@ function tickOne(cd, ev, now, second){
 setInterval(() => { if (typeof ttOpenIdx === "number" && !document.getElementById("tt").hidden){ const keep=[...document.querySelectorAll("#tt-body .tt-pick:checked")].map(c=>c.dataset.k); const st=document.getElementById("tt-body").scrollTop; fillTT(ttOpenIdx); keep.forEach(k=>{const c=document.querySelector(`#tt-body .tt-pick[data-k="${k}"]`); if(c) c.checked=true;}); document.getElementById("tt-body").scrollTop=st; updatePickUI(); } }, 60000);
 if (DEMO_BASE){ const b = document.createElement("div"); b.className = "demo-badge"; b.textContent = "DEMO · " + DEMO; document.body.appendChild(b); }
 
+// team names: start big, shrink until the name fits on two lines at most (never cut, never three lines)
+function fitTitle(){
+  if (!IS_TEAM) return;
+  const h = document.querySelector(".hero h1"); if (!h) return;
+  h.classList.add("team-title"); h.style.fontSize = "";
+  let size = parseFloat(getComputedStyle(h).fontSize);
+  const fits = () => { const lh = parseFloat(getComputedStyle(h).lineHeight) || size * .95; return h.scrollWidth <= h.clientWidth + 1 && h.getBoundingClientRect().height <= lh * 2 + 2; };
+  while (!fits() && size > 18) { size -= 1; h.style.fontSize = size + "px"; }
+}
+window.addEventListener("resize", () => { clearTimeout(window.__ftT); window.__ftT = setTimeout(fitTitle, 120); });
+document.fonts && document.fonts.ready.then(fitTitle);
+
 // Apply language
 function applyLang(lang){
   LANG = lang;
@@ -507,6 +524,7 @@ function applyLang(lang){
   document.title = T("docTitle");
   document.querySelectorAll("[data-i18n]").forEach(el => el.textContent = T(el.dataset.i18n));
   document.querySelectorAll("[data-i18n-html]").forEach(el => el.innerHTML = T(el.dataset.i18nHtml));
+  fitTitle();
   document.querySelectorAll("[data-i18n-aria]").forEach(el => { el.setAttribute("aria-label", T(el.dataset.i18nAria)); if (el.hasAttribute("title")) el.title = T(el.dataset.i18nAria); });
   document.querySelectorAll("[data-i18n-alt]").forEach(el => el.alt = T(el.dataset.i18nAlt));
   document.querySelectorAll(".lang button").forEach(b => b.setAttribute("aria-pressed", b.dataset.lang===lang ? "true" : "false"));

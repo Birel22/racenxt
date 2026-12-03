@@ -106,7 +106,7 @@
         };
       }
     }
-    const first = prof.first_name || prof.display_name.split(" ")[0];
+    const first = prof.kind === "team" ? prof.display_name : (prof.first_name || prof.display_name.split(" ")[0]);
     const season = Math.max(...entries.map(e => e.year), ...events.map(e => e.year), new Date().getFullYear());
     // championship colours chosen by the athlete
     const css = Object.entries(color).map(([k, c]) => `.ev.${k},.tt-head.${k},.countdown.${k}{--c:${c}}`).join("\n");

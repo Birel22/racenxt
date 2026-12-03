@@ -81,7 +81,7 @@
   .wt-slide.clear canvas{object-fit:contain;height:100%;cursor:default}
   html.wt-ink-dark .wt-slide.clear,html.wt-ink-dark .wt-adj.clear .wt-adj-prev canvas{background:#e9e9e6 repeating-conic-gradient(#d4d4d0 0 25%,#ececea 0 50%) 0 0/22px 22px}
   .wt-adj.clear .wt-adj-prev canvas{aspect-ratio:auto;height:auto;max-height:100%;top:50%;transform:translate(-50%,-50%)}
-  .wt-slide canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+  .wt-slide canvas{display:block;width:100%;height:100%;touch-action:pan-x pan-y;cursor:pointer}
   .wt-slide canvas:active{cursor:grabbing}
   .wt-slide .wt-drag{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);padding:8px 14px;border-radius:999px;background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;font:600 13px Barlow,system-ui,sans-serif;pointer-events:none;opacity:0;transition:opacity .3s;white-space:nowrap}
   .wt-slide.on .wt-drag.show{opacity:1}
@@ -189,7 +189,28 @@
   #rx-pane-share .wt-sh-acts{margin:12px 0 6px;align-items:center}
   #rx-pane-share .wt-sh-acts .wt-sh-copy{height:44px;padding:0 18px;border-radius:14px}
   #rx-pane-share .wt-sh-tip{font-size:12.5px;line-height:1.4;margin:0 auto;max-width:330px}
-  #rx-pane-share .wt-ph-t{font-size:26px;margin:0 0 12px}
+  #rx-pane-share .wt-ph-t{font-size:24px;margin:0;white-space:nowrap}
+  .wt-sh-head{display:flex;align-items:flex-end;gap:12px;margin:0 0 10px}
+  .wt-sh-head .wt-sh-pick{flex:1;min-width:0;margin:0 !important}
+  .wt-sh-head .wt-sh-pick select{height:42px;font-size:14px;padding:0 34px 0 12px;text-overflow:ellipsis}
+  .wt-sh-head .wt-sh-pick::after{right:14px}
+  #rx-pane-share .wt-sh-phw{display:flex;justify-content:center;margin:0 0 10px}
+  #rx-pane-share .wt-sh-phw .wt-pill{display:inline-flex;align-items:center;gap:7px}
+  #rx-pane-share .wt-sh-phw .wt-pill svg{width:16px;height:16px}
+  #rx-pane-share .wt-sh-menu{left:50%;right:auto;transform:translateX(-50%)}
+  #rx-pane-share .wt-car{padding-bottom:10px}
+  #rx-pane-share .wt-slide{outline:2px solid transparent;outline-offset:4px;transition:transform .35s cubic-bezier(.2,.85,.25,1),opacity .35s,outline-color .3s}
+  #rx-pane-share .wt-slide.on{outline-color:rgba(255,255,255,.92)}
+  .wt-abs{display:flex;justify-content:center;gap:18px;margin:12px 0 8px}
+  .wt-ab{display:flex;flex-direction:column;align-items:center;gap:6px;width:68px;padding:0;border:0;background:none;color:#f2f2ef;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .wt-ab-c{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:#2b2e35;transition:background .15s,transform .15s}
+  .wt-ab-c svg{width:25px;height:25px}
+  .wt-ab:hover .wt-ab-c{background:#353840} .wt-ab:active .wt-ab-c{transform:scale(.93)}
+  .wt-ab:focus-visible{outline:none} .wt-ab:focus-visible .wt-ab-c{outline:2px solid #FF5A1F;outline-offset:3px}
+  .wt-ab-l{font:500 12.5px/1.15 Barlow,system-ui,sans-serif;color:#d9dade;white-space:nowrap}
+  .wt-ab.done .wt-ab-c{background:#1f3a29;color:#7fe0a0}
+  .wt-ab-ig .wt-ab-c{background:radial-gradient(circle at 30% 107%,#fdf497 0%,#fdf497 5%,#fd5949 45%,#d6249f 60%,#285AEB 90%);color:#fff}
+  .wt-ab-ig .wt-ab-c svg{width:27px;height:27px}
 
   /* Adjust page: preview + all options, one screen, no scrolling */
   .wt-adj *,.wt-pane *{box-sizing:border-box}
@@ -433,16 +454,25 @@
     const SLID = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>';
     const PHOTO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 15.5l-4.5-4.5-8 8"/></svg>';
     const DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg>';
-    const IG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6" fill="currentColor"/></svg>';
-    // one screen: race + photo on one line, swipe between the designs (small title above each), icon buttons at the bottom
-    const el = pane("rx-pane-share", `${HEAD}
-      <div class="wt-sh-top"><label class="wt-sh-pick"><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Race</span><select id="wt-sh-ev">${upcoming.map(e => `<option value="${e.uuid || e.id}">${X.esc(nmOf(e.name))} · ${fmtR(e.s, e.e)}</option>`).join("")}</select></label>
-        <div class="wt-sh-phw"><button type="button" class="wt-ico" id="wt-sh-phm" aria-haspopup="menu" aria-expanded="false" aria-label="Photo" title="Photo">${PHOTO}</button>
-          <div class="wt-sh-menu" id="wt-sh-menu" role="menu" hidden><button type="button" role="menuitem" id="wt-sh-ph">${PHOTO}<span>Choose a photo</span></button><button type="button" role="menuitem" id="wt-sh-reset" hidden><span class="wt-mi-av"></span><span>Use profile photo</span></button></div></div></div>
+    // one icon set (rounded, 2px lines), Strava-style: round button, small label below
+    const ic = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+    const I_LINK = ic('<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>');
+    const I_DL = ic('<path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M6 20h12"/>');
+    const I_SHARE = ic('<path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/>');
+    const I_OK = ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>');
+    const I_IG = ic('<rect x="3" y="3" width="18" height="18" rx="5.2"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r=".9" fill="currentColor" stroke="none"/>');
+    const AB = (id, icon, label, cls = "") => `<button type="button" class="wt-ab${cls}" id="${id}"><span class="wt-ab-c">${icon}</span><span class="wt-ab-l">${label}</span></button>`;
+    const el = pane("rx-pane-share", `
+      <div class="wt-sh-head"><div><div class="wt-eyebrow">Share</div><h1 class="wt-ph-t">Social media</h1></div>
+        <label class="wt-sh-pick"><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Race</span><select id="wt-sh-ev">${upcoming.map(e => `<option value="${e.uuid || e.id}">${X.esc(nmOf(e.name))} · ${fmtR(e.s, e.e)}</option>`).join("")}</select></label></div>
+      <div class="wt-sh-phw"><button type="button" class="wt-pill" id="wt-sh-phm" aria-haspopup="menu" aria-expanded="false">${PHOTO}<span>Change photo</span></button>
+        <div class="wt-sh-menu" id="wt-sh-menu" role="menu" hidden><button type="button" role="menuitem" id="wt-sh-ph">${PHOTO}<span>Choose a photo</span></button><button type="button" role="menuitem" id="wt-sh-reset" hidden><span class="wt-mi-av"></span><span>Use profile photo</span></button></div></div>
       <div class="wt-car" id="wt-car">${KINDS4.map(k => `<div class="wt-sw2" data-k="${k}"><div class="wt-slab">${NAMES[k]}</div><div class="wt-slide${k === "clear" ? " clear" : ""}" data-k="${k}"><canvas aria-label="${NAMES[k]} card preview"></canvas><button type="button" class="wt-adj-b" data-adj="${k}">${SLID}<span>Adjust</span></button></div></div>`).join("")}</div>
       <div class="wt-dots" aria-hidden="true">${KINDS4.map(k => `<i data-k="${k}"></i>`).join("")}</div>
-      <div class="wt-sh-acts"><button type="button" class="wt-sh-copy" id="wt-sh-copy">${X.COPY}<span>Copy my link</span></button><button type="button" class="wt-ico" id="wt-sh-save" aria-label="${canFiles ? "Save to camera roll" : "Download image"}" title="${canFiles ? "Save to camera roll" : "Download image"}">${DL}</button>${canFiles ? `<button type="button" class="wt-ico" id="wt-sh-go" aria-label="Share" title="Share">${X.SHARE}</button><button type="button" class="wt-ico wt-ig" id="wt-sh-ig" aria-label="Post on Instagram" title="Post on Instagram">${IG}</button>` : ""}</div>
+      <div class="wt-abs">${AB("wt-sh-copy", I_LINK, "Copy link")}${AB("wt-sh-save", I_DL, canFiles ? "Save" : "Download")}${canFiles ? AB("wt-sh-go", I_SHARE, "Share to…") + AB("wt-sh-ig", I_IG, "Instagram", " wt-ab-ig") : ""}</div>
       <p class="wt-sh-tip" id="wt-sh-tip"></p>`);
+    const abSet = (id, icon, label, ms) => { const b = X.$("#" + id); if (!b) return; const c = b.querySelector(".wt-ab-c"), l = b.querySelector(".wt-ab-l"), i0 = c.innerHTML, l0 = l.textContent;
+      b.classList.add("done"); c.innerHTML = icon; l.textContent = label; clearTimeout(b._t); b._t = setTimeout(() => { b.classList.remove("done"); c.innerHTML = i0; l.textContent = l0; }, ms); };
 
     // the Adjust page: small preview + every option on one screen
     const adj = document.createElement("div"); adj.className = "wt-adj"; adj.setAttribute("role", "dialog"); adj.setAttribute("aria-modal", "true"); adj.setAttribute("aria-labelledby", "wt-adj-t");
@@ -681,20 +711,18 @@
     menu.addEventListener("click", () => menuOpen(false));
     X.$("#wt-sh-ph").onclick = async () => {
       const f = await X.pickFile(); if (!f) return;
-      const btn = X.$("#wt-sh-ph"), lab = btn.querySelector("span"); btn.disabled = true; lab.textContent = "Uploading…"; mb.classList.add("busy");
+      const btn = X.$("#wt-sh-ph"), lab = btn.querySelector("span"); btn.disabled = true; lab.textContent = "Uploading…"; mb.classList.add("busy"); mb.querySelector("span").textContent = "Uploading…";
       try {
         const u = await X.upload(await X.safePicture(f, false, 1800), `share/${p.id}-${Date.now()}.jpg`);
         saved.photos[evKey()] = u; saved.frames[u] = { z: 1 }; keep(); S2.layout = null; await refreshPhoto(); render(); await analyse(); redrawAll();
       } catch (e) { alert("Couldn't upload the photo: " + e.message); }
-      btn.disabled = false; lab.textContent = "Choose a photo"; mb.classList.remove("busy");
+      btn.disabled = false; lab.textContent = "Choose a photo"; mb.classList.remove("busy"); mb.querySelector("span").textContent = "Change photo";
     };
     X.$("#wt-sh-reset").onclick = async () => { delete saved.photos[evKey()]; keep(); S2.layout = null; await refreshPhoto(); render(); await analyse(); redrawAll(); };
 
     X.$("#wt-sh-copy").onclick = async () => {
-      const b = X.$("#wt-sh-copy");
       try { await navigator.clipboard.writeText(X.R.pageUrl); } catch (e) { prompt("Your page link:", X.R.pageUrl); return; }
-      b.classList.add("done"); b.innerHTML = `${X.CHECK}<span>Link copied</span>`; clearTimeout(b._t);
-      b._t = setTimeout(() => { b.classList.remove("done"); b.innerHTML = `${X.COPY}<span>Copy my link</span>`; }, 2400);
+      abSet("wt-sh-copy", I_OK, "Copied", 2400);
       X.afterShare();
     };
     // Save to camera roll: iPhone saves pictures through its share menu ("Save Image"); other phones and computers download it
@@ -704,7 +732,7 @@
       const file = fileOf(); if (!file) { X.busy(true); setTimeout(() => X.busy(false), 600); return; }
       if (isIOS && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).catch(() => {}); return; }
       const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-      const b = X.$("#wt-sh-save"); b.classList.add("done"); b.innerHTML = X.CHECK; clearTimeout(b._t); b._t = setTimeout(() => { b.classList.remove("done"); b.innerHTML = DL; }, 2000);
+      abSet("wt-sh-save", I_OK, canFiles ? "Saved" : "Downloaded", 2000);
     };
     // the image is made in advance, so the phone's share menu opens straight from the tap
     // Instagram: a web page can't put a picture straight into Instagram, so: copy the page link (for the link sticker),

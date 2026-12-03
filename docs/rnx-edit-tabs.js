@@ -165,9 +165,9 @@
   .wt-sh-acts .wt-sh-save.done{border-color:#3b8a54;color:#7fe0a0}
   .wt-sh-acts .wt-sh-save{padding:0 14px}
   .wt-sh-tip{font-size:13px;color:#73767f}
-  .wt-car{position:relative;--cw:max(170px,min(64vw,300px,calc((100vh - 372px) * .5625)))}
-  @supports (height:100dvh){.wt-car{--cw:max(170px,min(64vw,300px,calc((100dvh - 372px) * .5625)))}}
-  @media (min-width:900px){.wt-car,.wt-car[class]{--cw:max(200px,min(300px,calc((100vh - 372px) * .5625)))}}
+  .wt-car{position:relative;--cw:max(170px,min(70vw,320px,calc((100vh - 330px) * .5625)))}
+  @supports (height:100dvh){.wt-car{--cw:max(170px,min(70vw,320px,calc((100dvh - 330px) * .5625)))}}
+  @media (min-width:900px){.wt-car,.wt-car[class]{--cw:max(200px,min(320px,calc((100vh - 330px) * .5625)))}}
   .wt-sw2{flex:none;width:var(--cw);scroll-snap-align:center;display:flex;flex-direction:column;gap:7px}
   .wt-sw2 .wt-slide{scroll-snap-align:none}
   .wt-slab{text-align:center;font:600 11.5px Barlow,system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#6b6e78;transition:color .25s}
@@ -201,13 +201,13 @@
   #rx-pane-share .wt-car{padding-bottom:10px}
   #rx-pane-share .wt-slide{outline:2px solid transparent;outline-offset:4px;transition:transform .35s cubic-bezier(.2,.85,.25,1),opacity .35s,outline-color .3s}
   #rx-pane-share .wt-slide.on{outline-color:rgba(255,255,255,.92)}
-  .wt-abs{display:flex;justify-content:center;gap:18px;margin:12px 0 8px}
-  .wt-ab{display:flex;flex-direction:column;align-items:center;gap:6px;width:68px;padding:0;border:0;background:none;color:#f2f2ef;cursor:pointer;-webkit-tap-highlight-color:transparent}
-  .wt-ab-c{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:#2b2e35;transition:background .15s,transform .15s}
-  .wt-ab-c svg{width:25px;height:25px}
+  .wt-abs{display:flex;justify-content:center;gap:22px;margin:10px 0 6px}
+  .wt-ab{display:flex;flex-direction:column;align-items:center;gap:5px;width:64px;padding:0;border:0;background:none;color:#f2f2ef;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .wt-ab-c{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:#2b2e35;transition:background .15s,transform .15s}
+  .wt-ab-c svg{width:21px;height:21px}
   .wt-ab:hover .wt-ab-c{background:#353840} .wt-ab:active .wt-ab-c{transform:scale(.93)}
   .wt-ab:focus-visible{outline:none} .wt-ab:focus-visible .wt-ab-c{outline:2px solid #FF5A1F;outline-offset:3px}
-  .wt-ab-l{font:500 12.5px/1.15 Barlow,system-ui,sans-serif;color:#d9dade;white-space:nowrap}
+  .wt-ab-l{font:500 12px/1.15 Barlow,system-ui,sans-serif;color:#d9dade;white-space:nowrap}
   .wt-ab.done .wt-ab-c{background:#1f3a29;color:#7fe0a0}
   .wt-ab-ig .wt-ab-c{background:radial-gradient(circle at 30% 107%,#fdf497 0%,#fdf497 5%,#fd5949 45%,#d6249f 60%,#285AEB 90%);color:#fff}
   .wt-ab-ig .wt-ab-c svg{width:27px;height:27px}
@@ -434,6 +434,9 @@
     const keep = () => { try { localStorage.setItem(KEYS, JSON.stringify(saved)); } catch (e) {} };
     saved.photos = saved.photos || {}; saved.frames = saved.frames || {};
     saved.show = Object.assign({ logo: true, sponsors: true, sched: "all" }, saved.show || {});
+    // sessions shown: chosen per card; Race week starts with the race(s) only, the others with everything
+    saved.schedK = Object.assign({ week: "r" }, saved.schedK || {});
+    const schedOf = k => saved.schedK[k] || saved.show.sched || "all";
     const nmOf = x => typeof x === "object" && x ? (x.en || "") : (x || "");
     const seriesName = sl => ((X.R.series || []).find(s => s.slug === sl) || {}).name || (X.R.label || {})[sl] || "";
     const upcoming = (X.R.events || []).filter(e => e.e >= X.TODAY).sort((a, b) => a.s.localeCompare(b.s)).slice(0, 12);
@@ -469,7 +472,7 @@
         <div class="wt-sh-menu" id="wt-sh-menu" role="menu" hidden><button type="button" role="menuitem" id="wt-sh-ph">${PHOTO}<span>Choose a photo</span></button><button type="button" role="menuitem" id="wt-sh-reset" hidden><span class="wt-mi-av"></span><span>Use profile photo</span></button></div></div>
       <div class="wt-car" id="wt-car">${KINDS4.map(k => `<div class="wt-sw2" data-k="${k}"><div class="wt-slab">${NAMES[k]}</div><div class="wt-slide${k === "clear" ? " clear" : ""}" data-k="${k}"><canvas aria-label="${NAMES[k]} card preview"></canvas><button type="button" class="wt-adj-b" data-adj="${k}">${SLID}<span>Adjust</span></button></div></div>`).join("")}</div>
       <div class="wt-dots" aria-hidden="true">${KINDS4.map(k => `<i data-k="${k}"></i>`).join("")}</div>
-      <div class="wt-abs">${AB("wt-sh-copy", I_LINK, "Copy link")}${AB("wt-sh-save", I_DL, canFiles ? "Save" : "Download")}${canFiles ? AB("wt-sh-go", I_SHARE, "Share to…") + AB("wt-sh-ig", I_IG, "Instagram", " wt-ab-ig") : ""}</div>
+      <div class="wt-abs">${AB("wt-sh-copy", I_LINK, "Copy link")}${AB("wt-sh-save", I_DL, canFiles ? "Save" : "Download")}${canFiles ? AB("wt-sh-go", I_SHARE, "Share to…") : ""}</div>
       <p class="wt-sh-tip" id="wt-sh-tip"></p>`);
     const abSet = (id, icon, label, ms) => { const b = X.$("#" + id); if (!b) return; const c = b.querySelector(".wt-ab-c"), l = b.querySelector(".wt-ab-l"), i0 = c.innerHTML, l0 = l.textContent;
       b.classList.add("done"); c.innerHTML = icon; l.textContent = label; clearTimeout(b._t); b._t = setTimeout(() => { b.classList.remove("done"); c.innerHTML = i0; l.textContent = l0; }, ms); };
@@ -518,13 +521,13 @@
         sessions: t ? t.sessions.map(s => ({ date: s.date, time: X.HM(s.time), utc: s.utc, label: nmOf(s.label), type: s.type })) : [] };
     };
     let logos = [], athLogo = null, serLogo = null;
-    const opts = ghost => ({ photo: S2.photo, logo: athLogo, seriesLogo: serLogo, focal: focal(), frame: frame(), tz2: saved.tz2 ? { zone: saved.tz2, city: saved.tz2city || (TZS.find(z => z[1] === saved.tz2) || [""])[0] || saved.tz2.split("/").pop().replace(/_/g, " ") } : null, logos, ghost, layout: S2.layout, show: saved.show, custom: customOf() });
+    const opts = (ghost, k = S2.kind) => ({ photo: S2.photo, logo: athLogo, seriesLogo: serLogo, focal: focal(), frame: frame(), tz2: saved.tz2 ? { zone: saved.tz2, city: saved.tz2city || (TZS.find(z => z[1] === saved.tz2) || [""])[0] || saved.tz2.split("/").pop().replace(/_/g, " ") } : null, logos, ghost, layout: S2.layout, show: Object.assign({}, saved.show, { sched: schedOf(k) }), custom: customOf() });
 
     // draw: the card being looked at first (and its image, ready for sharing), the others right after
     let raf = 0;
-    const blobOf = k => { S2.blobs[k] = null; const c = document.createElement("canvas"); drawK(c, k, data(), opts(false)); c.toBlob(b => { S2.blobs[k] = b; }, k === "clear" ? "image/png" : "image/jpeg", .92); };
+    const blobOf = k => { S2.blobs[k] = null; const c = document.createElement("canvas"); drawK(c, k, data(), opts(false, k)); c.toBlob(b => { S2.blobs[k] = b; }, k === "clear" ? "image/png" : "image/jpeg", .92); };
     // every card drawn again right now (not waiting for the next frame): used once the AI has placed the text
-    function redrawAll() { cancelAnimationFrame(raf); const d = data(); KINDS4.forEach(k => { drawK(canv[k], k, d, opts(true)); blobOf(k); }); if (S2.adj) drawK(adjC, S2.kind, d, opts(true)); }
+    function redrawAll() { cancelAnimationFrame(raf); const d = data(); KINDS4.forEach(k => { drawK(canv[k], k, d, opts(true, k)); blobOf(k); }); if (S2.adj) drawK(adjC, S2.kind, d, opts(true)); }
     function render(quick) {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
@@ -532,7 +535,7 @@
         if (S2.adj) drawK(adjC, S2.kind, d, opts(true));
         if (quick) return;
         drawK(canv[S2.kind], S2.kind, d, opts(true)); blobOf(S2.kind);
-        setTimeout(() => KINDS4.filter(k => k !== S2.kind).forEach(k => { drawK(canv[k], k, d, opts(true)); blobOf(k); }), 60);
+        setTimeout(() => KINDS4.filter(k => k !== S2.kind).forEach(k => { drawK(canv[k], k, d, opts(true, k)); blobOf(k); }), 60);
       });
     }
     async function refreshPhoto() {
@@ -566,11 +569,11 @@
     }
     function syncControls() {
       adj.querySelectorAll("[data-sw]").forEach(b => b.setAttribute("aria-checked", String(saved.show[b.dataset.sw] !== false)));
-      adj.querySelectorAll("[data-sched]").forEach(b => b.setAttribute("aria-checked", String(saved.show.sched === b.dataset.sched)));
+      adj.querySelectorAll("[data-sched]").forEach(b => b.setAttribute("aria-checked", String(schedOf(S2.kind) === b.dataset.sched)));
       // "Race" when the weekend has a single race
       const nr = data().sessions.filter(rnxCards.isRace).length, rb = adj.querySelector('[data-sched="r"]'), qb = adj.querySelector('[data-sched="qr"]');
       if (rb) rb.textContent = nr === 1 ? "Race" : "Races"; if (qb) qb.textContent = nr === 1 ? "Q + Race" : "Q + Races";
-      const cus = saved.show.sched === "custom"; adj.querySelector("#wt-cus-row").hidden = !cus;
+      const cus = schedOf(S2.kind) === "custom"; adj.querySelector("#wt-cus-row").hidden = !cus;
       if (cus) { const n = customOf().length, t = data().sessions.length; adj.querySelector("#wt-cus-sum").textContent = n === t ? "All sessions" : `${n} session${n === 1 ? "" : "s"} of ${t}`; }
       adj.querySelectorAll("[data-ink]").forEach(b => b.setAttribute("aria-checked", String((saved.ink || "light") === b.dataset.ink)));
       document.documentElement.classList.toggle("wt-ink-dark", saved.ink === "dark");   // black text: a light checkerboard behind it
@@ -587,15 +590,16 @@
       if (scroll) { const s = el.querySelector(`.wt-slide[data-k="${k}"]`); car.scrollTo({ left: s.offsetLeft - (car.clientWidth - s.offsetWidth) / 2, behavior: scroll === "instant" ? "auto" : "smooth" }); }
       if (!S2.blobs[k]) blobOf(k);
       const ph = el.querySelector(".wt-sh-phw"); if (ph) ph.style.visibility = k === "clear" ? "hidden" : "";   // no photo on the PNG
-      const tip = X.$("#wt-sh-tip"); if (tip) tip.innerHTML = (k === "clear" ? "No background: place it on your own photo. " : "Swipe for other designs. ") + "<b>Adjust</b> sets sessions, logos and time zone. Don't forget your page link.";
+      const tip = X.$("#wt-sh-tip"); if (tip) tip.innerHTML = (k === "clear" ? "No background: place it on your own photo. " : "") + "Use <b>Adjust</b> to choose sessions, logo and time zone. Don't forget your page link when posting.";
     }
     kinds.forEach(b => b.onclick = () => setKind(b.dataset.k, true));
     let st0 = 0;
-    car.addEventListener("scroll", () => { clearTimeout(st0); st0 = setTimeout(() => {
+    // the card nearest the middle becomes selected as you swipe, not after the scroll stops
+    car.addEventListener("scroll", () => { if (st0) return; st0 = requestAnimationFrame(() => { st0 = 0;
       const mid = car.scrollLeft + car.clientWidth / 2; let best = null;
-      el.querySelectorAll(".wt-slide").forEach(s => { const d = Math.abs(s.offsetLeft + s.offsetWidth / 2 - mid); if (!best || d < best.d) best = { d, k: s.dataset.k }; });
+      el.querySelectorAll(".wt-sw2").forEach(s => { const d = Math.abs(s.offsetLeft + s.offsetWidth / 2 - mid); if (!best || d < best.d) best = { d, k: s.dataset.k }; });
       if (best && best.k !== S2.kind) setKind(best.k);
-    }, 90); }, { passive: true });
+    }); }, { passive: true });
     function suggest() {
       const k = rnxCards.suggest(data(), X.TODAY);
       kinds.forEach(b => { b.querySelector("i")?.remove(); if (b.dataset.k === k) b.insertAdjacentHTML("beforeend", `<i aria-label="suggested today"></i>`); });
@@ -653,7 +657,7 @@
       if (k === "sponsors" && saved.show.sponsors && !(saved.sp || []).length) { saved.sp = sps.slice(0, 4).map(x => x.id); await refreshLogos(); }
       syncControls(); keep(); render(true);
     });
-    adj.querySelectorAll("[data-sched]").forEach(b => b.onclick = () => { saved.show.sched = b.dataset.sched; syncControls(); keep(); render(true); if (b.dataset.sched === "custom") openCus(); });
+    adj.querySelectorAll("[data-sched]").forEach(b => b.onclick = () => { saved.schedK[S2.kind] = b.dataset.sched; syncControls(); keep(); render(true); if (b.dataset.sched === "custom") openCus(); });
     // the Custom picker: every session of this race, grouped by day, tap to include / leave out
     function openCus() {
       const ss = data().sessions, on = new Set(customOf()), byDay = {};

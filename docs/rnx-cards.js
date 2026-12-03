@@ -235,8 +235,44 @@
   }
 
   // ---------- A: race week ----------
+  // more than 3 sessions on Race week: one column per day, times stacked inside
+  function weekCols(ctx, d, o, ss) {
+    const tz2 = o.tz2 ? o.tz2.zone : "";
+    const byDay = l => { const m = new Map(); l.forEach(s => { if (!m.has(s.date)) m.set(s.date, []); m.get(s.date).push(s); }); return [...m.entries()].slice(-5); };
+    const th = titleBlock(ctx, d, o, 0, 120, true);
+    const room = contentBottom(o) - (HEAD + 90) - th - 36 - 220;   // leave some photo visible
+    const HDR = 84; let eh = tz2 ? 124 : 96;
+    const need = l => HDR + Math.max(1, ...byDay(l).map(x => x[1].length)) * eh + 10;
+    let list = ss.slice();
+    if (need(list) > room) eh = tz2 ? 108 : 82;
+    if (need(list) > room && want(o).sched === "all") list = list.filter(s => isRace(s) || isQuali(s));
+    while (list.length > 1 && need(list) > room) { const k = list.findIndex(s => !isRace(s)); list.splice(k >= 0 ? k : 0, 1); }
+    const cols = byDay(list), n = cols.length, tileH = need(list), blockH = th + 36 + tileH;
+    const top = frame(ctx, d, o, "RACE WEEK", false, blockH);
+    titleBlock(ctx, d, o, top, 120);
+    const py = top + th + 36, px = 50, pw = W - 100, gap = 14, tw = (pw - gap * (n - 1)) / n;
+    const tf = hf(800, eh >= 96 ? 50 : 44, true), lf = bf(600, n >= 5 ? 20 : 22);
+    cols.forEach(([date, items], i) => {
+      const x = px + i * (tw + gap);
+      glass(ctx, x, py, tw, tileH, 24);
+      txt(ctx, wd(date), x + 26, py + 50, hf(800, 32, true), TXT);
+      txt(ctx, dm(date), x + tw - 22, py + 48, hf(600, n >= 5 ? 19 : 22), MUT, "right", 1.5);
+      hair(ctx, x + 22, x + tw - 22, py + HDR - 12);
+      items.forEach((s, j) => {
+        const y = py + HDR + j * eh, race = isRace(s);
+        if (race) { rr(ctx, x + 14, y + 6, 4, eh - 18, 2); ctx.fillStyle = OR; ctx.fill(); }
+        txt(ctx, s.time, x + 26, y + 46, tf, race ? OR : TXT);
+        if (n <= 3) txt(ctx, zab(d.tz, s.utc), x + 34 + width(ctx, s.time, tf), y + 40, hf(600, 20), MUT, "left", 2);
+        txt(ctx, clip(ctx, (s.label || "").toUpperCase(), lf, tw - 44), x + 27, y + 76, lf, race ? TXT : SOFT, "left", .5);
+        if (tz2) txt(ctx, clip(ctx, `${t2(s, tz2)} ${zab(tz2, s.utc)}`, hf(600, 21), tw - 44), x + 27, y + 104, hf(600, 21), MUT, "left", 1.5);
+      });
+    });
+    cta(ctx, "LIVE STREAM & FULL SCHEDULE", o);
+  }
   function week(ctx, d, o) {
-    const races = (want(o).sched === "all" ? (d.sessions || []).filter(isRace) : pick(d, o)).slice(0, 3), n = races.length;
+    const sel = pick(d, o);
+    if (sel.length > 3) return weekCols(ctx, d, o, sel);
+    const races = sel, n = races.length;
     const tileH = n ? (o.tz2 ? 196 : 166) : 140, th = titleBlock(ctx, d, o, 0, 120, true);
     const blockH = th + 36 + tileH;
     const top = frame(ctx, d, o, "RACE WEEK", false, blockH);
@@ -251,7 +287,7 @@
       const x = px + i * (tw + gap), big = n === 1 ? 96 : n === 2 ? 88 : 72;
       glass(ctx, x, py, tw, tileH, 26);
       rr(ctx, x + 22, py + 26, 4, tileH - 52, 2); ctx.fillStyle = OR; ctx.fill();
-      txt(ctx, clip(ctx, n === 1 && isRace(s) && want(o).sched === "all" ? "RACE" : (s.label || "RACE").toUpperCase(), hf(700, 26), tw - 190), x + 44, py + 48, hf(700, 26), OR, "left", 2.5);
+      txt(ctx, clip(ctx, n === 1 && isRace(s) && want(o).sched !== "custom" ? "RACE" : (s.label || "RACE").toUpperCase(), hf(700, 26), tw - 190), x + 44, py + 48, hf(700, 26), OR, "left", 2.5);
       txt(ctx, `${wd(s.date)} ${dm(s.date)}`, x + tw - 26, py + 48, hf(600, 26), SOFT, "right", 1.5);
       txt(ctx, s.time, x + 40, py + 134, hf(800, big, true), TXT);
       txt(ctx, zab(d.tz, s.utc), x + 50 + width(ctx, s.time, hf(800, big, true)), py + 124, hf(600, 24), MUT, "left", 2);

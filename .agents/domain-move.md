@@ -9,7 +9,7 @@ SEO work tied to the address until then.
 - docs/index.html: canonical, og:url, og:image, twitter:image, the app structured data (url)
 - docs/sitemap.xml: every URL
 - docs/robots.txt: the Sitemap line
-- docs/fan.js: the "by whatsthelink" link in the page header
+- docs/404.html: the whatsthelink link next to the language button and "Get your own Race Hub" in the footer
 - docs/rnx-data.js: comments and the "Open an athlete's page" example
 - docs/admin/index.html: the help text "louisdeletraz.app/…" for the page address
 - tools/previews.py: the SITE default (or set RNX_SITE in the workflow)
@@ -17,6 +17,11 @@ SEO work tied to the address until then.
 - The generated page previews (docs/<slug>/index.html): rebuild them after the change
 
 ## Outside the code
+- Email (Resend), to do once the real domain is connected: create a free Resend account, add the domain
+  there and paste the DNS lines it gives into the domain's settings, choose the sender (e.g. invites@<domain>),
+  then put the Resend API key in Supabase secrets (never in chat or the repo). Then build: collaborator
+  invite emails (Account → People → Invite, Editor = full access to the page) and the
+  "Your championship is live" email.
 - DNS for the new domain, pointing at GitHub Pages; turn on HTTPS in the repo's Pages settings
 - Supabase Auth: Site URL and redirect URLs (sign-in emails and links)
 - Stripe: checkout success and cancel URLs, customer portal return URL, business website on the account

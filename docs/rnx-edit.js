@@ -702,7 +702,7 @@
     const html = `
       <div style="display:flex;align-items:center;gap:14px"><div class="rx-lg" style="width:76px">${s?.logo_url ? `<img src="${esc(s.logo_url)}" alt="">` : `<span>${esc(s?.short_name || "")}</span>`}</div><div style="display:grid"><b style="font-size:17px">${esc(s?.name || "")}</b><small style="color:#8e919b">${year} season${(s?.classes || []).length > 1 && en.category ? " · " + esc(en.category) : ""}</small></div></div>
       ${isNew ? "" : `<button type="button" class="rx-full" id="rx-rounds"><span><b>${(s?.classes || []).length > 1 ? "Class and races" : "Races"}</b><small>${(s?.classes || []).length > 1 ? (en.category ? esc(en.category) + " · choose the rounds you do" : "Choose your class") : "Choose the rounds you do"}</small></span>${CHEV}</button>`}
-      <div class="rx-two" style="grid-template-columns:120px 1fr"><div><label class="rx-f" for="rx-num">Car number${R.profile.kind === "team" ? ` <span style="color:var(--accent,#ff5a1f)">*</span>` : ""}</label><input id="rx-num" value="${esc(en.car_number || "")}" inputmode="numeric" autocomplete="off"></div>${R.profile.kind === "team" ? `<input type="hidden" id="rx-team" value="${esc(en.team || "")}">` : `<div><label class="rx-f" for="rx-team">Team</label><input id="rx-team" value="${esc(en.team || "")}" autocomplete="off"></div>`}</div>
+      <div class="rx-two" style="grid-template-columns:120px 1fr"><div><label class="rx-f" for="rx-num">Car number</label><input id="rx-num" value="${esc(en.car_number || "")}" inputmode="numeric" autocomplete="off"></div>${R.profile.kind === "team" ? `<input type="hidden" id="rx-team" value="${esc(en.team || "")}">` : `<div><label class="rx-f" for="rx-team">Team</label><input id="rx-team" value="${esc(en.team || "")}" autocomplete="off"></div>`}</div>
       <div><label class="rx-f" for="rx-mates">${R.profile.kind === "team" ? "Drivers" : "Teammates"}</label><input id="rx-mates" value="${esc((en.teammates || []).join(", "))}" autocomplete="off"><div class="rx-help">Separate names with commas.</div></div>
       <div><label class="rx-f">Vehicle</label><div id="rx-vbox">${vbox()}</div></div>
       <div><label class="rx-f">Vehicle photo</label><div id="rx-phbox">${phbox()}</div></div>
@@ -727,16 +727,21 @@
         $("#rx-cc").oninput = e => { color = e.target.value.toUpperCase(); $$("#rx-cs button").forEach(x => x.setAttribute("aria-checked", "false")); };
         bindV(); bindPh();
         if ($("#rx-another")) $("#rx-another").onclick = () => { sheetResolve = null; editEntry({ series_id: en.series_id, series: s, year, category: en.category || null, color }); };
-        $("#rx-res").onclick = e => { const b = e.currentTarget; b.setAttribute("aria-checked", b.getAttribute("aria-checked") !== "true"); };
+        // teams: results need the car number, so "Show our results" can't be switched on without one
+        $("#rx-res").onclick = e => { const b = e.currentTarget; if (R.profile.kind === "team" && b.getAttribute("aria-checked") !== "true" && !$("#rx-num").value.trim()) { $("#rx-num").focus(); alert("Add the car number to show this car's results."); return; } b.setAttribute("aria-checked", b.getAttribute("aria-checked") !== "true"); };
         if ($("#rx-vnew")) $("#rx-vnew").onclick = async () => { const draft = { show_results: $("#rx-res").getAttribute("aria-checked") === "true", car_number: $("#rx-num").value, team: $("#rx-team").value, teammates: $("#rx-mates").value.split(",").map(x => x.trim()).filter(Boolean) };
           sheetResolve = null; const v = await newVehicle(); editEntry({ ...en, ...draft, year, color, hide: rounds?.hide, vehicles: v || vehicle, vehicle_id: (v || vehicle)?.id || null }); };
       },
       collect() {
-        // teams: the car number finds the car's results, and each car in a championship has its own
+        // teams: each car in a championship has its own number
         if (R.profile.kind === "team") {
           const n = $("#rx-num").value.trim().replace(/^#/, "");
-          if (!n) { $("#rx-num").focus(); alert("Add the car number: it's how we find this car's results."); return null; }
-          if (R.entries.some(x => x.id !== en.id && x.series_id === en.series_id && x.year === year && String(x.car_number || "") === n)) { $("#rx-num").focus(); alert(`#${n} is already one of your cars in ${s?.name || "this championship"}.`); return null; }
+          if (n && R.entries.some(x => x.id !== en.id && x.series_id === en.series_id && x.year === year && String(x.car_number || "") === n)) { $("#rx-num").focus(); alert(`#${n} is already one of your cars in ${s?.name || "this championship"}.`); return null; }
+          // no number but results on: ask, then save with results off (or go back to the car)
+          if (!n && $("#rx-res").getAttribute("aria-checked") === "true") {
+            rnxConfirm({ title: "No car number?", text: "Without the number we can't add this car's results.", yes: "Yes, continue", no: "No, go back" }).then(ok => { if (!ok) return $("#rx-num").focus(); $("#rx-res").setAttribute("aria-checked", "false"); $("#rx-ok").click(); });
+            return null;
+          }
           $("#rx-num").value = n;
         }
         return { year, show_results: $("#rx-res").getAttribute("aria-checked") === "true", color: /^#[0-9A-F]{6}$/i.test(color) ? color : COLORS[0], car_number: $("#rx-num").value.trim() || null, team: $("#rx-team").value.trim() || null, teammates: $("#rx-mates").value.split(",").map(x => x.trim()).filter(Boolean), vehicle_id: vehicle?.id || null }; } });

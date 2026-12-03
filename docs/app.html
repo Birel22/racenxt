@@ -7,10 +7,10 @@
 <title>whatsthelink · Your Race Hub</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
-<script src="config.js?v=20261203-131136"></script>
-<script src="rnx-social.js?v=20261203-131136"></script>
-<script src="rnx-auth.js?v=20261203-131136"></script>
-<script src="rnx-ui.js?v=20261203-131136"></script>
+<script src="config.js?v=20261203-132049"></script>
+<script src="rnx-social.js?v=20261203-132049"></script>
+<script src="rnx-auth.js?v=20261203-132049"></script>
+<script src="rnx-ui.js?v=20261203-132049"></script>
 <style>
   :root{--bg:#0b0c0f;--panel:#15161b;--panel2:#1b1c22;--field:#0d0e11;--line:#2a2c33;--line2:#3b3e47;--text:#f4f4f2;--dim:#a9abb2;--mute:#7d808a;--acc:#FF5A1F;--good:#5fcf6e;--warn:#f2b20f;--bad:#e8352f}
   *{box-sizing:border-box}
@@ -228,7 +228,7 @@
   .tc-card{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 10px 10px 12px;border-radius:14px;border:1px solid #2a2d35;background:#1d2026}
   .tc-n{flex:none;min-width:52px;height:44px;padding:0 8px;display:grid;place-items:center;border-radius:10px;background:#0f1013;border:1px solid #2c2f37;font:800 22px 'Barlow Condensed',Barlow,sans-serif;letter-spacing:.01em;color:var(--text)}
   .tc-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px} .tc-t b{font-size:15.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .tc-t small{color:var(--dim);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .tc-card .btn{height:36px;flex:none}
+  .tc-card .btn{height:36px;flex:none} .tc-nn{color:var(--dim);border-style:dashed}
   .tc-add{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:56px;margin:10px 0 6px;border-radius:14px;border:1.5px dashed #3a3e48;background:none;color:var(--text);font:600 15.5px inherit;font-family:inherit;cursor:pointer;transition:border-color .15s,background .15s}
   .tc-add span{color:var(--acc);font-size:20px;line-height:1} .tc-add:hover{border-color:var(--acc);background:rgba(255,90,31,.05)}
   .cls-k{font:700 12px 'Barlow Condensed',Barlow,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--acc)}
@@ -250,7 +250,7 @@
   .oc-adding{color:#FFB08C !important}
   /* whatsthelink logo: whats[the]link, brackets in orange */
 </style>
-<link rel="stylesheet" href="brand.css?v=20261203-131136">
+<link rel="stylesheet" href="brand.css?v=20261203-132049">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -541,8 +541,8 @@ function obStep(){
       for (const sid of picked){
         let yr = YEAR; try { const up = await api(`events?series_id=eq.${sid}&end_date=gte.${TODAY}&select=year&order=start_date&limit=1`); if (up[0]) yr = up[0].year; } catch(e){}
         const list = Array.isArray(OB.det[sid]) ? OB.det[sid] : [OB.det[sid] || {}], col = COLORS[ci++ % COLORS.length];
-        for (const d of list) {
-        const key = sid + (Array.isArray(OB.det[sid]) ? "#" + d.car_number : "");
+        for (const [di, d] of list.entries()) {
+        const key = sid + (Array.isArray(OB.det[sid]) ? "#" + (d.car_number || "car" + di) : "");
         if (OB.savedEntries.has(key)) continue;
         let vehicle_id = d.vehicle?.id || null;
         if (!vehicle_id && d.newCarId) vehicle_id = d.newCarId;
@@ -577,7 +577,7 @@ let POP = null, VEHS = null;
 const nextLabel = () => { const n = OB.picked.size + (OB.requests || []).length; return n ? `Create my Race Hub<span class="ob-cnt" aria-label="${n} championship${n > 1 ? "s" : ""}">${n}</span>` : "Create my Race Hub"; };
 const lgMini = s => `<span class="oc-lg">${s.logo_url ? `<img src="${esc(s.logo_url)}" alt="">` : `<span>${esc((s.short_name || s.name).slice(0, 5))}</span>`}</span>`;
 function detLine(id){
-  if (Array.isArray(OB.det[id])) { const c = OB.det[id]; return c.length ? `${c.length} car${c.length > 1 ? "s" : ""} · ${c.map(x => "#" + x.car_number).join(", ")}` : ""; }
+  if (Array.isArray(OB.det[id])) { const c = OB.det[id]; const nums = c.filter(x => x.car_number).map(x => "#" + x.car_number); return c.length ? [`${c.length} car${c.length > 1 ? "s" : ""}`, nums.join(", ")].filter(Boolean).join(" · ") : ""; }
   const d = OB.det[id] || {}, bits = [d.category, d.vehicle?.name || d.newCar, d.car_number ? "#" + d.car_number : "", d.team].filter(Boolean);
   return bits.join(" · ");
 }
@@ -639,7 +639,7 @@ async function obChamps(){
 // resolves with the list of cars, [] if every car was removed, or null if the first car was never finished
 async function teamCars(ser, cars0){
   const cars = [...cars0];
-  const taken = skip => cars.filter((_, i) => i !== skip).map(c => c.car_number);
+  const taken = skip => cars.filter((_, i) => i !== skip).map(c => c.car_number).filter(Boolean);
   if (!cars.length) { const d = await champSetup(ser, {}, { n: 1, taken: [] }); if (!d) return null; cars.push(d); }
   while (true) {
     const act = await carsSummary(ser, cars);
@@ -655,7 +655,8 @@ function carsSummary(ser, cars){
     const card = (c, i) => {
       const car = c.vehicle?.name || c.newCar || "Car to add";
       const sub = [c.category, (c.teammates || []).join(", ")].filter(Boolean).join(" · ");
-      return `<div class="tc-card"><span class="tc-n">#${esc(c.car_number)}</span><span class="tc-t"><b>${esc(car)}</b><small>${esc(sub || "No drivers yet")}</small></span><button type="button" class="btn sm" data-ce="${i}" aria-label="Edit car #${esc(c.car_number)}">Edit</button><button type="button" class="oc-x" data-cr="${i}" aria-label="Remove car #${esc(c.car_number)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
+      const nm = c.car_number ? "#" + c.car_number : "without a number";
+      return `<div class="tc-card"><span class="tc-n${c.car_number ? "" : " tc-nn"}">${c.car_number ? "#" + esc(c.car_number) : "#?"}</span><span class="tc-t"><b>${esc(car)}</b><small>${esc(c.car_number ? sub || "No drivers yet" : ["No number · no results", sub].filter(Boolean).join(" · "))}</small></span><button type="button" class="btn sm" data-ce="${i}" aria-label="Edit car ${esc(nm)}">Edit</button><button type="button" class="oc-x" data-cr="${i}" aria-label="Remove car ${esc(nm)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
     };
     ov.innerHTML = `<div class="cls-box" role="dialog" aria-modal="true" aria-labelledby="cls-h"><div class="cls-top"><div><div class="cls-k">${esc(ser.name)}</div><h2 id="cls-h">${cars.length > 1 ? `Your ${cars.length} cars` : "Your car"}</h2></div><button type="button" class="cls-x" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <div id="cs-b" data-scroll><div class="tc-list">${cars.map(card).join("")}</div><button type="button" class="tc-add" id="tc-add"><span aria-hidden="true">+</span> Add another car</button></div>
@@ -687,7 +688,18 @@ function champSetup(ser, d0, o = {}){
     const key = e => { if (e.key === "Escape") quit(); if (e.key === "Tab"){ const f = [...ov.querySelectorAll("button:not([disabled]),input")]; const i = f.indexOf(document.activeElement); if (e.shiftKey && i <= 0){ e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1){ e.preventDefault(); f[0].focus(); } } };
     // closing after a first answer keeps what's chosen (adding), closing right away adds nothing
     // a team car needs its number, so closing a team car halfway adds nothing (editing keeps the car as it was)
-    const quit = () => close(TM ? (Object.keys(d0).length ? d0 : null) : at > 0 || Object.keys(d0).length ? d : null);
+    // teams: leaving a car after a first answer asks first (nothing is added, an edited car stays as it was)
+    let asking = false;
+    const quit = async () => {
+      if (!TM) return close(at > 0 || Object.keys(d0).length ? d : null);
+      const editing = Object.keys(d0).length > 0;
+      if (at > 0 || editing) {
+        if (asking) return; asking = true;
+        const ok = await rnxConfirm(editing ? { title: "Discard your changes?", text: "This car stays as it was.", yes: "Discard", no: "Keep editing" } : { title: "Cancel this car?", text: "Your car won't be added. You can add it later.", yes: "Yes, cancel", no: "Keep editing" });
+        asking = false; if (!ok) return;
+      }
+      close(editing ? d0 : null);
+    };
     ov.onclick = e => { if (e.target === ov) quit(); };
     ov.querySelector(".cls-x").onclick = quit;
     const next = () => { at++; if (at >= steps.length) close(d); else draw(); };
@@ -735,7 +747,7 @@ function champSetup(ser, d0, o = {}){
         const specsOpen = d.specsOpen || Object.values(sp).some(Boolean);
         b.innerHTML = `${d.newCar ? `<div class="field"><label class="f" for="cs-name">Car name <span class="cs-req">*</span></label><input id="cs-name" autocomplete="off" data-form-type="other" maxlength="80" value="${esc(d.newCar)}" enterkeyhint="next"><div class="help cs-err" id="cs-name-err" hidden>Give your car a name.</div></div>`
             : `<p class="muted cs-p">${car ? esc(car) : "Your car"}${d.category ? " · " + esc(d.category) : ""}</p>`}
-          <div class="cs-two"><div class="field"><label class="f" for="cs-num">Car number${TM ? ` <span class="cs-req">*</span>` : ""}</label><input id="cs-num" inputmode="numeric" autocomplete="off" value="${esc(d.car_number || "")}" enterkeyhint="next"${TM ? ` aria-describedby="cs-num-err"` : ""}><div class="help cs-err" id="cs-num-err" hidden></div></div>
+          <div class="cs-two"><div class="field"><label class="f" for="cs-num">Car number</label><input id="cs-num" inputmode="numeric" autocomplete="off" value="${esc(d.car_number || "")}" enterkeyhint="next"${TM ? ` aria-describedby="cs-num-err"` : ""}><div class="help cs-err" id="cs-num-err" hidden></div></div>
           ${OB.kind === "team" ? `<input type="hidden" id="cs-team" value="">` : `<div class="field"><label class="f" for="cs-team">Team name</label><input id="cs-team" autocomplete="off" data-form-type="other" value="${esc(d.team || "")}" enterkeyhint="next"></div>`}</div>
           <button type="button" class="cs-more" id="cs-mates-btn"${(d.teammates || []).length || d.matesOpen ? " hidden" : ""}>${OB.kind === "team" ? "+ Add drivers" : "+ Add teammates"}</button>
           <div class="field" id="cs-mates-f"${(d.teammates || []).length || d.matesOpen ? "" : " hidden"}><label class="f" for="cs-mates">${OB.kind === "team" ? "Drivers" : "Teammates"}</label><input id="cs-mates" autocomplete="off" data-form-type="other" value="${esc((d.teammates || []).join(", "))}" enterkeyhint="done"><div class="help">Separate names with commas.</div></div>
@@ -745,7 +757,8 @@ function champSetup(ser, d0, o = {}){
             <div id="cs-specs-f" class="cs-specs-f"${specsOpen ? "" : " hidden"}>${VFIELDS.map(x => `<div class="field"><label class="f" for="cs-sp-${x.k}">${esc(x.l)}</label><input id="cs-sp-${x.k}" autocomplete="off" data-form-type="other" placeholder="${esc(x.ph || "")}" value="${esc(sp[x.k] || "")}"></div>`).join("")}
               <div class="field"><label class="f" for="cs-sp-drivetrain">Drivetrain</label><select id="cs-sp-drivetrain"><option value="">–</option>${[["rwd","RWD"],["awd","AWD"],["fwd","FWD"]].map(([k, l]) => `<option value="${k}"${sp.drivetrain === k ? " selected" : ""}>${l}</option>`).join("")}</select></div></div></div>
           <label class="cs-sug cs-sug-s"><input type="checkbox" id="cs-sug"${d.suggest ? " checked" : ""}><span><b>Suggest this car for our library</b><small>We'll review it and add it for everyone.</small></span></label>` : ""}`;
-        f.innerHTML = foot(TM ? "" : "Skip, do it later", TM ? "Save car" : "Done");
+        f.innerHTML = TM ? `<button type="button" class="btn" id="cs-cancel">Cancel</button><button type="button" class="btn pri" id="cs-ok">Save car</button>` : foot("Skip, do it later", "Done");
+        if (TM) f.querySelector("#cs-cancel").onclick = quit;
         const save = () => {
           if (b.querySelector("#cs-name")) d.newCar = b.querySelector("#cs-name").value.trim();
           if (b.querySelector("#cs-specs-f")) { d.specs = {}; VFIELDS.forEach(x => { const v = b.querySelector("#cs-sp-" + x.k).value.trim(); if (v) d.specs[x.k] = v; }); const dt = b.querySelector("#cs-sp-drivetrain").value; if (dt) d.specs.drivetrain = dt; }
@@ -754,23 +767,35 @@ function champSetup(ser, d0, o = {}){
         b.querySelector("#cs-picbox").onclick = () => b.querySelector("#cs-pic").click();
         if (b.querySelector("#cs-picx")) b.querySelector("#cs-picx").onclick = () => { save(); delete d.photo; delete d.photoUrl; draw(); };
         // a new car needs a name (everything else can wait)
+        const numV = () => b.querySelector("#cs-num").value.trim().replace(/^#/, "");
         const numOk = () => {
           if (!TM) return true;
-          const n = b.querySelector("#cs-num"), v = n.value.trim().replace(/^#/, ""), er = b.querySelector("#cs-num-err");
-          const msg = !v ? "Add the car number: it's how we find this car's results." : (o.taken || []).includes(v) ? `#${v} is already one of your cars here.` : "";
-          if (!msg) return true;
-          er.textContent = msg; er.hidden = false; n.setAttribute("aria-invalid", "true"); n.focus(); return false;
+          const n = b.querySelector("#cs-num"), v = numV(), er = b.querySelector("#cs-num-err");
+          if (!v || !(o.taken || []).includes(v)) return true;
+          er.textContent = `#${v} is already one of your cars here.`; er.hidden = false; n.setAttribute("aria-invalid", "true"); n.focus(); return false;
         };
         b.querySelector("#cs-num").oninput = e => { b.querySelector("#cs-num-err").hidden = true; e.target.removeAttribute("aria-invalid"); };
+        // teams: results need the car number, so "Show our results" can't be ticked without one
+        if (TM) b.querySelector("#cs-res").onclick = e => { if (e.target.checked && !numV()) { e.preventDefault(); const er = b.querySelector("#cs-num-err"); er.textContent = "Add the car number to show this car's results."; er.hidden = false; b.querySelector("#cs-num").focus(); } };
         const named = () => { if (!numOk()) return false; const n = b.querySelector("#cs-name"); if (!n || n.value.trim()) return true; b.querySelector("#cs-name-err").hidden = false; n.setAttribute("aria-invalid", "true"); n.focus(); return false; };
         if (b.querySelector("#cs-name")) b.querySelector("#cs-name").oninput = e => { b.querySelector("#cs-name-err").hidden = true; e.target.removeAttribute("aria-invalid"); };
         b.querySelector("#cs-mates-btn").onclick = e => { d.matesOpen = true; e.currentTarget.hidden = true; b.querySelector("#cs-mates-f").hidden = false; b.querySelector("#cs-mates").focus(); };
         if (b.querySelector("#cs-specs-btn")) b.querySelector("#cs-specs-btn").onclick = e => { d.specsOpen = true; e.currentTarget.hidden = true; b.querySelector("#cs-specs-f").hidden = false; b.querySelector("#cs-sp-engine")?.focus(); };
-        f.querySelector("#cs-ok").onclick = () => { if (!named()) return; save(); next(); };
+        // teams: saving without a number is allowed, but then the car has no results (asked first)
+        const finish = async () => {
+          if (!named()) return;
+          if (TM && !numV() && b.querySelector("#cs-res").checked) {
+            const ok = await rnxConfirm({ title: "No car number?", text: "Without the number we can't add this car's results.", yes: "Yes, continue", no: "No, go back" });
+            if (!ok) { b.querySelector("#cs-num").focus(); return; }
+            b.querySelector("#cs-res").checked = false;
+          }
+          save(); next();
+        };
+        f.querySelector("#cs-ok").onclick = finish;
         if (f.querySelector("#cs-skip")) f.querySelector("#cs-skip").onclick = () => next();
-        b.querySelector("#cs-num").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); b.querySelector("#cs-team").focus(); } };
+        b.querySelector("#cs-num").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); if (TM) { const m = b.querySelector("#cs-mates"); if (!b.querySelector("#cs-mates-f").hidden) m.focus(); else e.target.blur(); } else b.querySelector("#cs-team").focus(); } };
         b.querySelector("#cs-team").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); if (!b.querySelector("#cs-mates-f").hidden) b.querySelector("#cs-mates").focus(); else e.target.blur(); } };
-        b.querySelector("#cs-mates").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); if (!named()) return; save(); next(); } };
+        b.querySelector("#cs-mates").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); finish(); } };
         if (b.querySelector("#cs-name")) b.querySelector("#cs-name").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); b.querySelector("#cs-num").focus(); } };
       }
       const bk = f.querySelector("#cs-back"); if (bk) bk.onclick = prev;

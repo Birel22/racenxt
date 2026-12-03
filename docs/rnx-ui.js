@@ -619,3 +619,31 @@
     return 0;
   };
 })();
+
+// ---------- a small yes / no question, on top of any sheet ----------
+// rnxConfirm({ title, text, yes, no, danger }) → Promise<boolean>
+window.rnxConfirm = function (o) {
+  if (!document.getElementById("rxq-css")) {
+    const st = document.createElement("style"); st.id = "rxq-css";
+    st.textContent = `.rxq{position:fixed;inset:0;z-index:5000;display:grid;place-items:center;padding:20px;background:rgba(5,6,8,.66);backdrop-filter:blur(3px);animation:rxqF .18s ease}
+.rxq-b{width:100%;max-width:380px;background:#17191e;border:1px solid #2c2f37;border-radius:20px;padding:22px 20px 18px;color:#f4f4f2;font-family:Barlow,system-ui,sans-serif;box-shadow:0 24px 60px rgba(0,0,0,.5);animation:rxqU .22s cubic-bezier(.2,.85,.25,1)}
+.rxq-b h3{margin:0 0 8px;font:800 22px/1.1 'Barlow Condensed',Barlow,sans-serif;letter-spacing:.01em;text-transform:uppercase}
+.rxq-b p{margin:0 0 18px;color:#a9acb4;font-size:15px;line-height:1.45}
+.rxq-f{display:flex;gap:8px}.rxq-f button{flex:1;min-height:48px;border-radius:12px;font:600 15.5px Barlow,system-ui,sans-serif;cursor:pointer;border:1px solid #33363f;background:#1f2228;color:#f4f4f2}
+.rxq-f .y{background:#ff5a1f;border-color:#ff5a1f;color:#fff}.rxq-f .y.d{background:#e5483b;border-color:#e5483b}
+.rxq-f button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@keyframes rxqF{from{opacity:0}}@keyframes rxqU{from{opacity:0;transform:translateY(10px) scale(.98)}}
+@media (prefers-reduced-motion:reduce){.rxq,.rxq-b{animation:none}}`;
+    document.head.appendChild(st);
+  }
+  return new Promise(res => {
+    const back = document.activeElement, ov = document.createElement("div"); ov.className = "rxq";
+    const e = s => String(s || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    ov.innerHTML = `<div class="rxq-b" role="alertdialog" aria-modal="true" aria-labelledby="rxq-h" aria-describedby="rxq-p"><h3 id="rxq-h">${e(o.title)}</h3>${o.text ? `<p id="rxq-p">${e(o.text)}</p>` : ""}<div class="rxq-f"><button type="button" class="n">${e(o.no || "Cancel")}</button><button type="button" class="y${o.danger ? " d" : ""}">${e(o.yes || "Yes")}</button></div></div>`;
+    const done = v => { ov.remove(); document.removeEventListener("keydown", key, true); back?.focus?.({ preventScroll: true }); res(v); };
+    const key = ev => { if (ev.key === "Escape") { ev.stopPropagation(); ev.preventDefault(); done(false); } if (ev.key === "Tab") { ev.preventDefault(); (document.activeElement === ov.querySelector(".y") ? ov.querySelector(".n") : ov.querySelector(".y")).focus(); } };
+    ov.querySelector(".n").onclick = () => done(false); ov.querySelector(".y").onclick = () => done(true);
+    ov.onclick = ev => { if (ev.target === ov) done(false); };
+    document.addEventListener("keydown", key, true); document.body.appendChild(ov); ov.querySelector(".n").focus({ preventScroll: true });
+  });
+};

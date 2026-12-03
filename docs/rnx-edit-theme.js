@@ -71,7 +71,7 @@
       const logoUrl = p.logo_src_url || p.logo_url;
       let logoC = cur.logo ? cur.accent : null, frameWin = null;
       const acc = () => (cur.accent || T[cur.id].accent).toLowerCase();
-      const src = X.R.pageUrl + "?embed=1&style=" + encodeURIComponent(JSON.stringify(cur));
+      const src = X.R.pageUrl + "?embed=1&t=" + Date.now() + "&style=" + encodeURIComponent(JSON.stringify(cur));   // t: always the latest page, never a cached copy
       const ids = Object.keys(T);
       const tiles = ids.map((k, n) => { const t = T[k], gap = n && T[ids[n - 1]].group !== t.group ? `<i class="sty-gap" aria-hidden="true"></i>` : "";
         return `${gap}<button type="button" class="sty-t" role="radio" data-th="${k}" title="${t.group} · ${t.name}" style="--b:${t.bg};--p:${t.panel};--a:${t.accent}"><span></span>${t.name}</button>`; }).join("");

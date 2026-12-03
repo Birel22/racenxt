@@ -186,6 +186,16 @@
   .rx-menu hr{border:0;border-top:1px solid #2a2c33;margin:6px 4px}
   .rx-menu-l{font:700 11px Barlow;letter-spacing:.12em;text-transform:uppercase;color:#7d808a;padding:8px 10px 4px}
   .rx-season + .rx-season{margin-top:10px}
+  .rx-links.has-req{border-color:rgba(255,90,31,.55)}
+  .rx-lrow,.rx-lpick{display:flex;align-items:center;gap:12px;width:100%;padding:12px 16px;border:0;border-top:1px solid #23252b;background:none;color:inherit;font:inherit;text-align:left}
+  .rx-lpick{border:1px solid #2a2c33;border-radius:12px;margin-top:8px;cursor:pointer} .rx-lpick:hover:not([disabled]){border-color:#ff5a1f} .rx-lpick[disabled]{opacity:.5;cursor:default}
+  .rx-lav{flex:none;width:40px;height:40px;border-radius:50%;overflow:hidden;background:#22242b;display:grid;place-items:center;font:700 16px Barlow,sans-serif;color:#9a9ca3} .rx-lav img{width:100%;height:100%;object-fit:cover}
+  .rx-lt{flex:1;min-width:0;display:grid;gap:2px} .rx-lt b{font-size:15.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .rx-lt small{color:#8e919b;font-size:12.5px}
+  .rx-lt em,.rx-lpick em{font-style:normal;font-size:12.5px;color:#8e919b} .rx-lt em.ok{color:#5fd38d} .rx-lt em.no{color:#ff8a7a} .rx-lt em.ask{color:#ff9d6b}
+  .rx-la{display:flex;gap:6px;flex:none} .rx-la .rx-b{height:34px;padding:0 12px}
+  .rx-lres{display:grid}
+  .rx-lbar{display:flex;align-items:center;gap:12px;width:100%;margin:14px 0 4px;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,90,31,.5);background:rgba(255,90,31,.08);color:#f4f4f2;font:15px Barlow,system-ui,sans-serif;text-align:left;cursor:pointer}
+  .rx-lbar i{flex:none;width:9px;height:9px;border-radius:50%;background:#ff5a1f;box-shadow:0 0 0 4px rgba(255,90,31,.2)} .rx-lbar span{flex:1;min-width:0} .rx-lbar u{flex:none;color:#ff9d6b;font-weight:600;text-decoration:none}
   .rx-row-d{font:700 15px 'Barlow Condensed';color:#f4f4f2;display:grid;line-height:1.1}
   .rx-row-d small{font-size:12px;color:#7d808a}
   .rx-prow{display:flex;align-items:center;border-bottom:1px solid #23252b}
@@ -755,6 +765,55 @@
       else await upd("entries", en.id, r);
     }, isNew ? "Added to your season" : "Saved");
   }
+  // ---------- team ↔ driver page links: one side asks, the other approves; fans only see approved links ----------
+  async function linksCard(after) {
+    const TEAMP = R.profile.kind === "team", me = R.profile.id;
+    let rows = [];
+    try { rows = await api(`page_links?or=(team_id.eq.${me},driver_id.eq.${me})&select=*,team:team_id(id,slug,display_name,photo_url),driver:driver_id(id,slug,display_name,photo_url)&order=created_at`); } catch (e) { return; }
+    const other = l => TEAMP ? l.driver : l.team;
+    const incoming = rows.filter(l => l.status === "pending" && l.requested_by !== me);
+    const card = document.createElement("section"); card.className = "rx-season rx-only rx-links" + (incoming.length ? " has-req" : ""); card.id = "rx-links";
+    const av = o => o?.photo_url ? `<img src="${esc(o.photo_url)}" alt="">` : `<span>${esc((o?.display_name || "?").slice(0, 1))}</span>`;
+    const chip = l => l.status === "approved" ? `<em class="ok">Linked</em>` : l.status === "declined" ? `<em class="no">Declined</em>` : l.requested_by === me ? `<em>Waiting for approval</em>` : `<em class="ask">Wants to link</em>`;
+    const acts = l => l.status === "pending" && l.requested_by !== me
+      ? `<button type="button" class="rx-b" data-lno="${l.id}">Decline</button><button type="button" class="rx-b pri" data-lok="${l.id}">Approve</button>`
+      : l.status === "declined" && l.requested_by !== me ? "" : `<button type="button" class="rx-b" data-lrm="${l.id}">${l.status === "approved" ? "Remove" : "Cancel"}</button>`;
+    const shown = rows.filter(l => other(l));
+    card.innerHTML = `<div class="rx-season-h"><div><b>${TEAMP ? "Drivers' pages" : "Team pages"}</b><span>${incoming.length ? `${incoming.length} request${incoming.length > 1 ? "s" : ""} to review` : TEAMP ? "Link your drivers' pages: their names open them" : "Link your team's page: its name opens it"}</span></div><button class="rx-b" id="rx-ladd">${PLUS} Link</button></div>
+      ${shown.length ? `<div class="rx-rows">${shown.map(l => `<div class="rx-lrow"><span class="rx-lav">${av(other(l))}</span><span class="rx-lt"><b>${esc(other(l).display_name)}</b>${chip(l)}</span><span class="rx-la">${acts(l)}</span></div>`).join("")}</div>` : ""}`;
+    after.insertAdjacentElement("afterend", card);
+    const rpc = (fn, body) => api("rpc/" + fn, { method: "POST", body: JSON.stringify(body) });
+    card.querySelectorAll("[data-lok]").forEach(b => b.onclick = () => save(() => rpc("link_answer", { p_link: b.dataset.lok, p_ok: true }), "Linked"));
+    card.querySelectorAll("[data-lno]").forEach(b => b.onclick = async () => { const l = rows.find(x => x.id === b.dataset.lno); if (await rnxConfirm({ title: "Decline this link?", text: `${other(l).display_name} won't be linked to your page.`, yes: "Decline", no: "Keep it", danger: true })) save(() => rpc("link_answer", { p_link: l.id, p_ok: false }), "Declined"); });
+    card.querySelectorAll("[data-lrm]").forEach(b => b.onclick = async () => { const l = rows.find(x => x.id === b.dataset.lrm); if (await rnxConfirm({ title: l.status === "approved" ? "Remove this link?" : "Cancel this request?", text: l.status === "approved" ? `${other(l).display_name}'s name won't open their page any more. You can link again later.` : `${other(l).display_name} won't see your request any more.`, yes: l.status === "approved" ? "Remove" : "Cancel request", no: "Keep it", danger: true })) save(() => rpc("link_remove", { p_link: l.id }), "Removed"); });
+    $("#rx-ladd").onclick = () => linkSearch(rows.map(l => other(l)?.id).filter(Boolean));
+    // a request waiting: a bar at the top of the editor, so it isn't missed
+    if (incoming.length && !$("#rx-lbar")) {
+      const n = incoming.length, first = other(incoming[0])?.display_name || "";
+      const bar = document.createElement("button"); bar.type = "button"; bar.id = "rx-lbar"; bar.className = "rx-lbar rx-only";
+      bar.innerHTML = `<i aria-hidden="true"></i><span><b>${esc(n > 1 ? `${n} link requests` : first)}</b> ${n > 1 ? "want to link with your page" : TEAMP ? "wants to link their page to your team" : "wants to feature your page"}</span><u>Review</u>`;
+      bar.onclick = () => card.scrollIntoView({ behavior: "smooth", block: "center" });
+      ($("#rx-share") || after).insertAdjacentElement("beforebegin", bar);
+    }
+  }
+  async function linkSearch(have) {
+    const TEAMP = R.profile.kind === "team";
+    const r = await sheet(TEAMP ? "Link a driver's page" : "Link your team's page", `<div><label class="rx-f" for="rx-lq">${TEAMP ? "Driver's name" : "Team name"}</label><input id="rx-lq" type="search" autocomplete="off" data-form-type="other"></div>
+      <div id="rx-lres" class="rx-lres"></div><div class="rx-help">${TEAMP ? "The driver gets a request and approves it before their name links to their page." : "The team gets a request and approves it before its name links to its page."} Only pages on whatsthelink can be linked.</div>`, { footer: false, after() {
+        let tmr;
+        const find = async () => {
+          const q = $("#rx-lq").value.trim().replace(/[%*,()]/g, " ");
+          if (q.length < 2) { $("#rx-lres").innerHTML = ""; return; }
+          let list = []; try { list = await api(`profiles?published=eq.true&kind=${TEAMP ? "neq" : "eq"}.team&id=neq.${R.profile.id}&display_name=ilike.*${encodeURIComponent(q)}*&select=id,slug,display_name,photo_url&order=display_name&limit=12`); } catch (e) {}
+          $("#rx-lres").innerHTML = list.length ? list.map(p => `<button type="button" class="rx-lpick" data-lp="${p.id}"${have.includes(p.id) ? " disabled" : ""}><span class="rx-lav">${p.photo_url ? `<img src="${esc(p.photo_url)}" alt="">` : `<span>${esc(p.display_name.slice(0, 1))}</span>`}</span><span class="rx-lt"><b>${esc(p.display_name)}</b><small>louisdeletraz.app/${esc(p.slug)}</small></span>${have.includes(p.id) ? "<em>Already added</em>" : ""}</button>`).join("") : `<div class="rx-help" style="padding:10px 2px">No page found. They need their own whatsthelink page first.</div>`;
+          $$("#rx-lres [data-lp]").forEach(b => b.onclick = () => closeSheet(list.find(p => p.id === b.dataset.lp)));
+        };
+        $("#rx-lq").oninput = () => { clearTimeout(tmr); tmr = setTimeout(find, 250); };
+        setTimeout(() => $("#rx-lq").focus(), 60);
+      } });
+    if (!r) return;
+    save(async () => { const st = await api("rpc/link_request", { method: "POST", body: JSON.stringify({ p_from: R.profile.id, p_to: r.id }) }); if (st === "declined") throw new Error(`${r.display_name} declined this link before.`); }, "Request sent");
+  }
   // ---------- vehicle picker: one search box, names only (A→Z), create it if it isn't there; your vehicles below ----------
   // vehPicker(host, { mine:[{v, photo, from}], onPick(v, photo) })
   const clsKey = t => (t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "").replace(/^lmgt3/, "gt3");
@@ -1043,6 +1102,7 @@
     spCard.innerHTML = `<div class="rx-season-h"><div><b>Partners</b><span>${sps.length ? (sps.length > 6 ? "The first 6 show at the top, all at the bottom" : `${sps.length} logo${sps.length > 1 ? "s" : ""} on your page`) : "Add your partners' logos"}</span></div><button class="rx-b" id="rx-padd">${PLUS} Add</button></div>
       ${sps.length ? `<div class="rx-rows">${sps.map((x, i) => `${i === 6 ? `<div class="rx-pcut">Below: bottom of the page only</div>` : ""}<div class="rx-prow"><button class="rx-prow-main" data-sp="${x.id}"><span class="rx-plogo"><img src="${esc(spLogo(x))}" alt=""></span><span class="rx-row-t"><b>${esc(x.name)}</b><small>${x.link_url ? esc(x.link_url.replace(/^https?:\/\/(www\.)?/, "")) : "No link"}</small></span></button><span class="rx-ord"><button aria-label="Move up" data-up="${x.id}"${i ? "" : " disabled"}>▲</button><button aria-label="Move down" data-dn="${x.id}"${i < sps.length - 1 ? "" : " disabled"}>▼</button></span></div>`).join("")}</div>` : ""}`;
     evCard.insertAdjacentElement("afterend", spCard);
+    linksCard(strip);
     $("#rx-padd").onclick = () => editPartner();
     spCard.querySelectorAll("[data-sp]").forEach(b => b.onclick = () => editPartner(sps.find(x => x.id === b.dataset.sp)));
     spCard.querySelectorAll("[data-up]").forEach(b => b.onclick = () => movePartner(b.dataset.up, -1));

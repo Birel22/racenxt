@@ -275,10 +275,19 @@ const CARICON = '<svg class="car-ic" viewBox="-0.6 0.1 23.4 6.6" aria-hidden="tr
 const CAR_OF = RNX.carOf;
 const TEAM = RNX.team;
 const CARS = RNX.cars;
+// a name on this page that matches a linked page (accents, case and spacing ignored; "Wayne Taylor Racing" finds "Cadillac Wayne Taylor Racing")
+const nKey = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+function linkFor(name){
+  const k = nKey(name); if (!k) return null;
+  const L = RNX.links || [];
+  return L.find(l => nKey(l.name) === k) || (IS_TEAM ? null : L.find(l => { const x = nKey(l.name); return x.length > 3 && (x.includes(k) || k.includes(x)); })) || null;
+}
 function fillCar(series){
   const c = CARS[CAR_OF[series]], tm = TEAM[series]; if (!c) return;
   // a team page: the team's name, its drivers (the team itself isn't a driver)
-  const box = t => `<div class="team-box"><span class="team-num">#${esc(t.num)}</span><div><b>${esc(IS_TEAM ? P.display_name : t.team)}</b>${(IS_TEAM ? t.mates : [P.display_name, ...t.mates]).length ? `<span>${T("drivers")}: ${(IS_TEAM ? t.mates : [P.display_name, ...t.mates]).map(esc).join(", ")}</span>` : ""}</div></div>`;
+  // names with a linked page (approved by both sides) open that page
+  const nm = n => { const l = linkFor(n); return l ? `<a class="pg-link" href="${esc(RNX_BASE + l.slug)}">${esc(n)}</a>` : esc(n); };
+  const box = t => `<div class="team-box"><span class="team-num">#${esc(t.num)}</span><div><b>${IS_TEAM ? esc(P.display_name) : nm(t.team)}</b>${(IS_TEAM ? t.mates : [P.display_name, ...t.mates]).length ? `<span>${T("drivers")}: ${(IS_TEAM ? t.mates.map(nm) : [esc(P.display_name), ...t.mates.map(nm)]).join(", ")}</span>` : ""}</div></div>`;
   if (multiCar(series)) {
     // several cars: a square per car number on top (class below it), one car shown at a time, lowest number first
     const L2 = [...tm.list].sort((a, b) => (parseInt(a.num, 10) || 1e9) - (parseInt(b.num, 10) || 1e9) || String(a.num).localeCompare(String(b.num)));

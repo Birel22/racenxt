@@ -595,7 +595,8 @@
       S2.kind = k;
       kinds.forEach(b => { const on = b.dataset.k === k; b.setAttribute("aria-selected", String(on)); if (on) { kind_ind.style.width = b.offsetWidth + "px"; kind_ind.style.transform = `translateX(${b.offsetLeft - 3}px)`; } });
       el.querySelectorAll(".wt-slide, .wt-sw2, .wt-dots i").forEach(s => s.classList.toggle("on", s.dataset.k === k));
-      if (scroll) { const s = el.querySelector(`.wt-slide[data-k="${k}"]`); car.scrollTo({ left: s.offsetLeft - (car.clientWidth - s.offsetWidth) / 2, behavior: scroll === "instant" ? "auto" : "smooth" }); }
+      if (scroll) { S2.goTo = k; clearTimeout(S2.goT); S2.goT = setTimeout(() => { S2.goTo = null; }, 900);   // tapped a card: ignore the cards passed on the way
+        const s = el.querySelector(`.wt-slide[data-k="${k}"]`); car.scrollTo({ left: s.offsetLeft - (car.clientWidth - s.offsetWidth) / 2, behavior: scroll === "instant" ? "auto" : "smooth" }); }
       if (!S2.blobs[k]) blobOf(k);
       const ph = el.querySelector(".wt-sh-phw"); if (ph) ph.classList.toggle("off", k === "clear");   // no photo on the PNG: fades, never jumps
       const tip = X.$("#wt-sh-tip"); if (tip) tip.innerHTML = (k === "clear" ? "No background: place it on your own photo. " : "") + "Use <b>Adjust</b> to choose sessions, logo and time zone. Don't forget your page link when posting.";
@@ -608,6 +609,7 @@
       el.querySelectorAll(".wt-sw2").forEach(s => { const d = Math.abs(s.offsetLeft + s.offsetWidth / 2 - mid); if (!best || d < best.d) best = { d, k: s.dataset.k }; });
       // switch only once a card is clearly in the middle, so it doesn't flicker between two cards
       const cw = car.querySelector(".wt-sw2")?.offsetWidth || 200;
+      if (S2.goTo) { if (best && best.k === S2.goTo && best.d < 4) S2.goTo = null; return; }
       if (best && best.k !== S2.kind && best.d < cw * .3) setKind(best.k);
     }); }, { passive: true });
     function suggest() {

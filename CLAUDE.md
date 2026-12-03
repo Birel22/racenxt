@@ -72,7 +72,7 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 - Designs always high-end and modern. Use full championship names; never invent short names.
 - Race dates and schedules only from the championship's own official website.
 - Never put keys or secrets in chat or in the repo (they live in Supabase). Stripe stays in test mode until Louis says otherwise.
-- The site is served by GitHub Pages from /docs. Every push bumps the ?v= cache number in docs/*.html and docs/*/index.html.
+- The site is served by GitHub Pages from /docs. Before every push run `python3 tools/stamp.py`: each script/style link gets ?v=<hash of that file>, so visitors only re-download files that changed. Don't bump all versions by hand.
 - If a push is rejected, the "Link previews" bot has committed: fetch, rebase onto origin/main, push again. On conflicts in docs/<slug>/index.html, keep the bot's version.
 - Edge functions (agent, billing, ics, results…) are deployed as small stubs importing the file from GitHub at a pinned commit, verify_jwt off. To update: push, then redeploy the stub with the new commit hash.
 - Database changes: a numbered file in supabase/migrations.

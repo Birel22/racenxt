@@ -31,7 +31,10 @@ const L = v => (v && typeof v === "object") ? v[LANG] : v;
 // ===== Courses / Races (from the database) =====
 const P = RNX.profile, FIRST = RNX.first, SEASON = RNX.season, IS_TEAM = P.kind === "team";
 const VBADGE = `<svg class="vbadge" viewBox="0 0 24 24" role="img" aria-label="Verified"><title>Verified</title><path fill="#1D9BF0" d="M22.5 12.5c0-1.58-.88-2.95-2.18-3.65.16-.43.25-.9.25-1.4 0-2.2-1.7-3.98-3.8-3.98-.47 0-.92.08-1.33.25C14.82 2.42 13.47 1.5 12 1.5s-2.82.92-3.43 2.22c-.42-.17-.87-.25-1.34-.25-2.1 0-3.8 1.78-3.8 3.98 0 .5.08.97.24 1.4-1.3.7-2.17 2.07-2.17 3.65 0 1.5.8 2.8 1.97 3.48-.03.24-.05.48-.05.73 0 2.2 1.7 3.98 3.8 3.98.48 0 .93-.09 1.35-.26.6 1.31 1.96 2.23 3.43 2.23 1.48 0 2.83-.92 3.43-2.23.42.17.87.26 1.35.26 2.1 0 3.8-1.78 3.8-3.98 0-.25-.02-.49-.05-.73 1.17-.68 1.97-1.98 1.97-3.48z"/><path fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M8 12.4l2.7 2.7L16.2 9.4"/></svg>`;
+// the page's texts that hold the name and season (built again after a save in the editor)
+function buildI18n(){
 for (const lg of ["en", "fr"]) {
+  const FIRST = RNX.first, SEASON = RNX.season;
   const t = I18N[lg], fn = esc0(FIRST);
   t.docTitle = IS_TEAM ? P.display_name : `${P.display_name} · Race Hub`;
   // the title: a small label (Race Hub / Team), then the name (drivers: first name, surname in bold)
@@ -42,6 +45,8 @@ for (const lg of ["en", "fr"]) {
   t.shareText = lg === "en" ? `Follow ${FIRST} at {race}, {dates} 🏁` : `Suis ${FIRST} à {race}, {dates} 🏁`;
   for (const se of RNX.series) t["n_" + se.slug] = se.name;
 }
+}
+buildI18n();
 const EVENTS = RNX.events;
 const CLOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9.5 2.5h5"/></g></svg>';
 const RESICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8 4h8v4a4 4 0 0 1-8 0z"/><path d="M16 5h3v1.5A3.5 3.5 0 0 1 15.5 10M8 5H5v1.5A3.5 3.5 0 0 0 8.5 10M12 12v4M8.5 20h7M10 16h4l.5 4h-5z"/></g></svg>';
@@ -592,6 +597,14 @@ fitHero(true);
 window.addEventListener("scroll", pageCue, {passive:true});
 window.addEventListener("resize", pageCue);
 pageCue();
+// after a save in the editor (the data was refilled in place): draw the page again, keeping the scroll position
+window.__fanRerender = () => {
+  const y = window.scrollY;
+  rnxDecorate(RNX); buildI18n();
+  if (filter !== "all" && !RNX.series.some(s => s.slug === filter)) filter = "all";
+  applyLang(LANG);
+  window.scrollTo(0, y);
+};
 })();
 
 /* language menu */

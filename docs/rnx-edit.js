@@ -95,10 +95,21 @@
   });
   // resize when the browser can read the picture; otherwise send it as it is
   const safePicture = async (f, sq, max) => { try { return await picture(f, sq, max); } catch (e) { return f; } };
+  // save, then update the page in place: fetch it again (one request), redraw the page and the editor's parts.
+  // No reload, the scroll position stays. If anything goes wrong, a normal reload as before.
   async function save(fn, msg) {
     busy(true);
-    try { await fn(); busy(false, msg || "Saved"); setTimeout(() => location.reload(), 500); return true; }
+    try { await fn(); }
     catch (e) { busy(false); alert("Couldn't save: " + e.message); return false; }
+    try { await refresh(); busy(false, msg || "Saved"); }
+    catch (e) { console.warn("refresh failed, reloading", e); busy(false, msg || "Saved"); setTimeout(() => location.reload(), 500); }
+    return true;
+  }
+  async function refresh() {
+    await window.rnxRefetch(R);
+    window.__fanRerender && window.__fanRerender();
+    window.__rxDraw && window.__rxDraw();
+    linksBell();
   }
 
   // ---------- styles (prefixed so they never touch the page's own) ----------
@@ -877,7 +888,7 @@
     bar.insertBefore(b, bar.querySelector("#rx-tab-acct") || bar.querySelector(".rx-tsep")); bar.dispatchEvent(new Event("rx-relayout"));
     // back from a Fix (the page reloads after saving): the list again, the item ticking off if it's done now
     let back = null; try { back = JSON.parse(sessionStorage.getItem(BACK_K()) || "null"); sessionStorage.removeItem(BACK_K()); } catch (e) {}
-    if (back && Date.now() - back.at < 10 * 60e3 && !window.__rxBackShown) { window.__rxBackShown = true; const t = todos().find(x => x.key === back.k); if (t && t.done) setTimeout(() => requestsSheet({ tab: "todo", just: t.key }), 1100); }
+    if (back && Date.now() - back.at < 10 * 60e3) { const t = todos().find(x => x.key === back.k); if (t && t.done) setTimeout(() => requestsSheet({ tab: "todo", just: t.key }), 700); }
   }
   // the Notifications sheet: two tabs, "To do" (what's left on your page) and "Requests" (links with teams / drivers).
   // Opens on To do, unless a request is waiting. o.just: the item just done (after a Fix), shown ticking off.
@@ -1095,6 +1106,15 @@
     };
     exit.onclick = () => preview(false);
 
+    // ---------- the editor's parts on the page: drawn again after each save (no page reload) ----------
+    // listeners and watchers added here are removed before drawing again
+    let regs = [];
+    const on = (t, type, fn, opt) => { t.addEventListener(type, fn, opt); regs.push(() => t.removeEventListener(type, fn, opt)); };
+    const watch = (t, fn, opt) => { const o = new MutationObserver(fn); o.observe(t, opt); regs.push(() => o.disconnect()); };
+    function draw() {
+    regs.forEach(f => f()); regs = [];
+    const photo = p.hero_url || p.photo_url;
+    document.querySelectorAll("#rx-season, #rx-share, #rx-events, #rx-partners, .rx-photo-ph, .rx-edit-b, .rx-status, .rx-evpen, .rx-cust, .rx-clash, .rx-rep").forEach(x => x.remove());
     // one edit button on the hero
     const hero = $(".hero");
     if (hero) {
@@ -1149,7 +1169,7 @@
       b.innerHTML = PEN; b.onclick = e => { e.stopPropagation(); X.editEvent(ce); };
       a.querySelector(".ev-name")?.appendChild(b);
     });
-    pens(); const lst = $("#list"); if (lst) new MutationObserver(pens).observe(lst, { childList: true });
+    pens(); const lst = $("#list"); if (lst) watch(lst, pens, { childList: true });
 
     // championship races: "Customize" on the card and on the next-race card (own times, hidden sessions, own links)
     const SLIDERS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>';
@@ -1187,10 +1207,10 @@
       const b = document.createElement("button"); b.type = "button"; b.className = "rx-rep rx-only"; b.textContent = "Report a wrong time";
       b.onclick = () => reportTime(ev); body.appendChild(b);
     };
-    { const body = document.getElementById("tt-body"); if (body) new MutationObserver(ttRep).observe(body, { childList: true }); }
-    if (lst) new MutationObserver(custCards).observe(lst, { childList: true, subtree: true });
-    ["cd", "cd2"].forEach(id => { const box = document.getElementById(id); if (box) new MutationObserver(custCd).observe(box, { childList: true }); });
-    { const host = document.getElementById("cd")?.parentNode; if (host) new MutationObserver(custCd).observe(host, { childList: true }); }
+    { const body = document.getElementById("tt-body"); if (body) watch(body, ttRep, { childList: true }); }
+    if (lst) watch(lst, custCards, { childList: true, subtree: true });
+    ["cd", "cd2"].forEach(id => { const box = document.getElementById(id); if (box) watch(box, custCd, { childList: true }); });
+    { const host = document.getElementById("cd")?.parentNode; if (host) watch(host, custCd, { childList: true }); }
 
     // ---------- clashes: two of your races on the same weekend (different championships) ----------
     // You pick the one you're doing (the other is hidden from fans) or keep both (then it's no longer flagged).
@@ -1223,7 +1243,7 @@
       a.querySelector(".ev-name")?.appendChild(b);
     });
     if (clashed.length) {
-      clashBadges(); if (lst) new MutationObserver(clashBadges).observe(lst, { childList: true, subtree: true });
+      clashBadges(); if (lst) watch(lst, clashBadges, { childList: true, subtree: true });
       // in Your season: how many weekends need a choice, one tap to the first
       const pairs = new Set(); clashed.forEach(ev => clashOf(ev).forEach(o => pairs.add([ev.uuid, o.uuid].sort().join("|"))));
       const n = document.createElement("button"); n.type = "button"; n.className = "rx-clashnote";
@@ -1251,13 +1271,16 @@
     });
 
     // car window: your car photo + entry
-    document.addEventListener("click", e => {
+    on(document, "click", e => {
       const b = e.target.closest(".car-btn, .cd-car"); if (!b || document.body.classList.contains("rx-view")) return;
       setTimeout(() => { const en = entryOf(b.dataset.series), body = $("#tt-body"); if (!en || !body || R.entries.filter(x => x.series?.slug === b.dataset.series).length > 1) return; body.insertAdjacentHTML("afterbegin", `<div class="rx-only" style="display:flex;gap:8px;justify-content:center;margin:0 0 14px;flex-wrap:wrap"><button class="rx-b pri" id="rx-carph">${CAM.replace("<svg", '<svg width="16" height="16"')} ${en.car_photo_url ? "Change car photo" : "Add your car photo"}</button><button class="rx-b" id="rx-caredit">${PEN.replace("<svg", '<svg width="15" height="15"')} Edit entry</button></div>`);
         $("#rx-caredit").onclick = () => { $("#tt-close")?.click(); editEntry(en); };
         $("#rx-carph").onclick = async () => { const f = await pickFile(); if (!f) return; save(async () => { const u = await upload(await safePicture(f, false, 1600), `cars/${R.profile.id}-${Date.now()}.jpg`); await upd("entries", en.id, { car_photo_url: u }); }, "Car photo saved"); }; }, 0);
     }, true);
 
+    }
+    draw();
+    window.__rxDraw = draw;
     // account menu
     const url = R.pageUrl;   // the fan address: the one to share
     function closeMenu() { $(".rx-menu")?.remove(); $("#rx-me")?.setAttribute("aria-expanded", "false"); }

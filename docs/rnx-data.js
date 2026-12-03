@@ -122,6 +122,32 @@
     };
   }
 
+  // the whole page in one request
+  const bundle = slug => fetch(C.url + "/rest/v1/rpc/page_bundle", { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ p_slug: slug }) })
+    .then(r => r.ok ? r.json() : Promise.reject(new Error("page " + r.status)));
+  const make = raw => {
+    const R = build(raw);
+    // approved team ↔ driver links: the other page of each link (fans follow them from names on this page)
+    R.links = (raw.plinks || []).map(l => raw.prof.kind === "team" ? l.driver : l.team).filter(x => x && x.published && x.slug).map(x => ({ slug: x.slug, name: x.display_name }));
+    return R;
+  };
+  // after a save in the editor: fetch the page again and update everything in place (no reload)
+  window.rnxRefetch = async function (R0) {
+    if (window.rnxToken) { const t = await window.rnxToken().catch(() => null); if (t) H.Authorization = "Bearer " + t; }
+    const b = await bundle(slugFromUrl());
+    if (!b || !b.prof) throw new Error("page not found");
+    const R = make({ prof: b.prof, entries: b.entries, overrides: b.overrides, sponsors: b.sponsors, events: b.events, sessions: b.sessions, mine: b.mine, results: b.results, plinks: b.links });
+    // the page's code keeps references to these lists and maps: refill them instead of replacing them
+    const plain = v => v && typeof v === "object" && !Array.isArray(v);
+    for (const k of Object.keys(R)) {
+      const a = R0[k], n = R[k];
+      if (Array.isArray(a) && Array.isArray(n)) a.splice(0, a.length, ...n);
+      else if (plain(a) && plain(n)) { Object.keys(a).forEach(x => delete a[x]); Object.assign(a, n); }
+      else R0[k] = n;
+    }
+    return R0;
+  };
+
   window.rnxLoad = async function () {
     const slug = slugFromUrl();
     if (!slug) { message("Race Hub", "Open an athlete's page, for example louisdeletraz.app/louis"); return null; }
@@ -132,10 +158,13 @@
       H.Authorization = "Bearer " + t; signed = true;
     }
     try {
-      const [prof] = await get(`profiles?slug=eq.${encodeURIComponent(slug)}&select=*`);
+      // everything in one request (page_bundle); the older step-by-step requests stay as a fallback
+      const b = await bundle(slug).catch(() => undefined);
+      if (b === null) { message("Page not found", "This Race Hub doesn’t exist."); return null; }
+      const [prof] = b ? [b.prof] : await get(`profiles?slug=eq.${encodeURIComponent(slug)}&select=*`);
       if (!prof) { message("Page not found", "This Race Hub doesn’t exist."); return null; }
       // no subscription yet: fans see a short notice; the athlete and their team still open the page (the editor asks them to subscribe)
-      const active = await fetch(C.url + "/rest/v1/rpc/page_active", { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ p: prof.id }) }).then(r => r.ok ? r.json() : true).catch(() => true);
+      const active = b ? b.active : await fetch(C.url + "/rest/v1/rpc/page_active", { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ p: prof.id }) }).then(r => r.ok ? r.json() : true).catch(() => true);
       if (active === false) {
         const mine = signed ? await get(`profile_members?profile_id=eq.${prof.id}&select=role`).catch(() => []) : [];
         if (!mine.length) { message("This page isn’t active yet", `${String(prof.display_name || "This athlete").replace(/[&<>"']/g, "")}’s Race Hub will be online soon.`); return null; }
@@ -147,7 +176,7 @@
         b.style.cssText = "position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:9999;background:#FF5A1F;color:#fff;font:600 13px Barlow,system-ui,sans-serif;padding:7px 14px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.4);white-space:nowrap";
         document.addEventListener("DOMContentLoaded", () => document.body.appendChild(b)); if (document.body) document.body.appendChild(b);
       }
-      const [entries, plinks, overrides, sponsors] = await Promise.all([
+      const [entries, plinks, overrides, sponsors] = b ? [b.entries, b.links, b.overrides, b.sponsors] : await Promise.all([
         get(`entries?profile_id=eq.${prof.id}&select=*,series(*),vehicles(*)`),
         get(`page_links?status=eq.approved&or=(team_id.eq.${prof.id},driver_id.eq.${prof.id})&select=team:team_id(slug,display_name,published),driver:driver_id(slug,display_name,published)`).catch(() => []),
         get(`event_overrides?profile_id=eq.${prof.id}&select=*`),
@@ -155,17 +184,15 @@
       ]);
       const ors = entries.map(e => `and(series_id.eq.${e.series_id},year.eq.${e.year})`);
       ors.push(`owner_profile_id.eq.${prof.id}`);
-      const events = await get(`events?or=(${ors.join(",")})&select=*,venues(*),vehicles(*)&order=start_date`);
+      const events = b ? b.events : await get(`events?or=(${ors.join(",")})&select=*,venues(*),vehicles(*)&order=start_date`);
       const ids = events.map(e => e.id);
-      const [sessions, mine, results] = ids.length ? await Promise.all([
+      const [sessions, mine, results] = b ? [b.sessions, b.mine, b.results] : ids.length ? await Promise.all([
         get(`session_times?event_id=in.(${ids.join(",")})&select=*&order=local_start`),
         get(`profile_session_times?profile_id=eq.${prof.id}&select=*`).catch(() => []),
         get(`results?profile_id=eq.${prof.id}&select=*`).catch(() => [])
       ]) : [[], [], []];
       fetch(C.url + "/rest/v1/rpc/track_view", { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ p_slug: slug }) }).catch(() => {});
-      const R = build({ prof, entries, overrides, sponsors, events, sessions, mine, results });
-      // approved team ↔ driver links: the other page of each link (fans follow them from names on this page)
-      R.links = (plinks || []).map(l => prof.kind === "team" ? l.driver : l.team).filter(x => x && x.published && x.slug).map(x => ({ slug: x.slug, name: x.display_name }));
+      const R = make({ prof, entries, overrides, sponsors, events, sessions, mine, results, plinks });
       if (window.rnxEditInit) window.rnxEditInit(R, EDIT);   // editor address: edit controls; fan address: just an "Edit my page" shortcut for the owner
       return R;
     } catch (err) {
@@ -244,8 +271,10 @@
         const fp = p.photo_pos;
         if (fp && isFinite(fp.x) && isFinite(fp.y)) { photo.style.objectPosition = `${fp.x}% ${fp.y}%`; if (fp.z > 1) { photo.style.transform = `scale(${fp.z})`; photo.style.transformOrigin = `${fp.x}% ${fp.y}%`; } }
       } else photo.style.display = "none";
+      if (p.hero_url || p.photo_url) photo.style.display = "";
     }
     const lg = document.getElementById("rnx-logo");
+    if (lg && !p.logo_url) lg.hidden = true;
     if (lg && p.logo_url) { lg.src = p.logo_url; lg.alt = p.display_name; lg.hidden = false; lg.classList.toggle("w", p.logo_style === "white"); const ls = +(p.photo_pos && p.photo_pos.lg); if (ls >= .5 && ls <= 2) lg.style.setProperty("--lgs", ls); }
     const href = k => k === "email" ? (p.contact_email ? "mailto:" + p.contact_email : "") : (p.socials && p.socials[k]) || "";
     const soc = Object.keys(ICONS).filter(k => href(k));
@@ -265,6 +294,7 @@
     const ps = R.sponsors.filter(s => spSrc(s));
     document.querySelectorAll(".partners").forEach(n => {
       const list = n.classList.contains("partners-foot") ? ps : ps.slice(0, 6);
+      n.style.display = "";
       if (!list.length) { n.style.display = "none"; return; }
       n.classList.add("pt"); n.style.setProperty("--n", list.length);
       n.innerHTML = `<div class="pt-grid">${list.map(slot).join("")}</div>`;
@@ -291,15 +321,17 @@
       probe.onerror = () => { if (img.complete) fit(w0()); else img.addEventListener("load", () => fit(w0()), { once: true }); };
       probe.src = img.getAttribute("src");
     });
-    document.addEventListener("click", e => {
+    if (!window.__rnxSpClick) { window.__rnxSpClick = 1; document.addEventListener("click", e => {
       const a = e.target.closest("a[data-sp]"); if (!a) return;
       fetch(window.RNX_CONFIG.url + "/rest/v1/rpc/track_sponsor_click", { method: "POST", keepalive: true, headers: { apikey: window.RNX_CONFIG.key, Authorization: "Bearer " + window.RNX_CONFIG.key, "Content-Type": "application/json" }, body: JSON.stringify({ p_sponsor: a.dataset.sp }) }).catch(() => {});
-    });
+    }); }
     const menu = document.getElementById("ff-menu");
+    if (menu) menu.querySelectorAll('li[data-f]:not([data-f="all"])').forEach(li => li.remove());
     if (menu) menu.insertAdjacentHTML("beforeend", R.series.map(s => `<li role="option" tabindex="-1" data-f="${s.slug}" aria-selected="false"><span class="ff-logo">${R.logo[s.slug] ? `<img src="${esc(R.logo[s.slug])}" alt="">` : `<i class="ff-dot" style="background:${R.color[s.slug]}"></i>`}</span><span class="ff-name" data-i18n="n_${s.slug}"></span></li>`).join(""));
     const leg = document.getElementById("rnx-legend");
     if (leg) leg.innerHTML = R.series.map(s => `<span><i style="background:${R.color[s.slug]}"></i>${esc(s.name)}</span>`).join("");
-    const extra = document.createElement("style");
+    document.getElementById("rnx-pt-css")?.remove();
+    const extra = document.createElement("style"); extra.id = "rnx-pt-css";
     extra.textContent = `.partners.pt{display:block;padding:14px 12px}.partners.pt .pt-grid{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;row-gap:6px}.partners.pt .pt-slot{flex:0 0 calc(100% / min(var(--n),3));display:flex;align-items:center;justify-content:center;height:52px;min-width:0;padding:4px 8px;border-radius:8px;box-sizing:border-box}.partners.pt .pt-slot img.rnx-sp{display:block;width:auto;height:clamp(16px,calc(38px / var(--sr,2)),40px);max-width:100%;object-fit:contain;opacity:.88;transition:opacity .15s}.partners.pt a.pt-slot:hover img.rnx-sp{opacity:1}.partners.pt a.pt-slot:focus-visible{outline:2px solid var(--lm,#FF5A1F);outline-offset:1px}@media (min-width:700px){.partners.pt .pt-slot{flex-basis:calc(100% / min(var(--n),6));height:60px;padding:4px 14px}.partners.pt .pt-slot img.rnx-sp{height:clamp(16px,calc(40px / var(--sr,2)),46px)}}.partners img.to-white{filter:brightness(0) invert(1)}.ff-dot{display:block;width:12px;height:12px;border-radius:50%;margin:auto}.ev-logo-txt{display:block;max-width:64px;margin-top:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 12px 'Barlow Condensed',sans-serif;letter-spacing:.08em;color:var(--c,#a9abb2)}.ev.ev2 .ev-logo{max-width:64px}.ff-logo{overflow:hidden}.ff-logo img{max-width:100%;max-height:100%}`;
     document.head.appendChild(extra);
   };

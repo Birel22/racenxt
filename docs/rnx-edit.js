@@ -223,6 +223,7 @@
   .rx-tog{width:46px;height:28px;border-radius:999px;background:#3b3e47;position:relative;flex:none;transition:background .15s}
   .rx-tog::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}
   .rx-full.rx-mini{display:inline-flex;align-items:center;gap:10px;width:auto;height:48px;padding:0;border:0;background:none;color:#a9abb2;font:14px Barlow,system-ui,sans-serif;cursor:pointer}
+  span.rx-f{display:block}
   .rx-mini .on{display:none} .rx-mini[aria-checked="true"] .on{display:inline} .rx-mini[aria-checked="true"] .off{display:none}
   .rx-full[aria-checked="true"] .rx-tog{background:#FF5A1F} .rx-full[aria-checked="true"] .rx-tog::after{transform:translateX(18px)}
   .rx-rds{display:grid;border:1px solid #2a2c33;border-radius:14px;overflow:hidden}

@@ -7,10 +7,10 @@
 <title>whatsthelink · Your Race Hub</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
-<script src="config.js?v=20261203-165542"></script>
-<script src="rnx-social.js?v=20261203-165542"></script>
-<script src="rnx-auth.js?v=20261203-165542"></script>
-<script src="rnx-ui.js?v=20261203-165542"></script>
+<script src="config.js?v=20261203-165921"></script>
+<script src="rnx-social.js?v=20261203-165921"></script>
+<script src="rnx-auth.js?v=20261203-165921"></script>
+<script src="rnx-ui.js?v=20261203-165921"></script>
 <style>
   :root{--bg:#0b0c0f;--panel:#15161b;--panel2:#1b1c22;--field:#0d0e11;--line:#2a2c33;--line2:#3b3e47;--text:#f4f4f2;--dim:#a9abb2;--mute:#7d808a;--acc:#FF5A1F;--good:#5fcf6e;--warn:#f2b20f;--bad:#e8352f}
   *{box-sizing:border-box}
@@ -265,7 +265,7 @@
   .oc-adding{color:#FFB08C !important}
   /* whatsthelink logo: whats[the]link, brackets in orange */
 </style>
-<link rel="stylesheet" href="brand.css?v=20261203-165542">
+<link rel="stylesheet" href="brand.css?v=20261203-165921">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -567,11 +567,11 @@ function obStep(){
         if (!vehicle_id && d.newCar) { try { const [v] = await ins("vehicles", { name: d.newCar, ...(d.specs || {}), status: "pending", suggested: !!d.suggest, created_by_profile: id }); vehicle_id = d.newCarId = v.id; } catch(e){} }
         let car_photo_url = null;
         if (d.photo) { try { car_photo_url = await upload(await carPic(d.photo), `cars/${id}-${Date.now()}.jpg`); } catch(e){} }
-        await ins("entries", { profile_id:id, series_id:sid, year:yr, category: d.category || null, vehicle_id, car_number: d.car_number || null, team: d.team || null, teammates: d.teammates || [], show_results: d.show_results !== false, car_photo_url, color: col }); OB.savedEntries.add(key);
+        await ins("entries", { profile_id:id, series_id:sid, year:yr, category: d.category || null, vehicle_id, car_number: d.car_number || null, team: d.team || null, teammates: d.teammates || [], show_results: d.show_results !== false, car_photo_url, color: col }).then(x => { d.entryId = x?.[0]?.id || null; }); OB.savedEntries.add(key);
         }
       }
       // pages picked in Drivers / Team: a link request to each (they approve it on their side)
-      if (!OB.linksSent) { const seen = new Set(); for (const v of Object.values(OB.det)) for (const d of (Array.isArray(v) ? v : [v])) for (const l of (d && d.links) || []) { if (seen.has(l.id)) continue; seen.add(l.id); try { await rpc("link_request", { p_from: id, p_to: l.id }); } catch(e){} } OB.linksSent = true; }
+      if (!OB.linksSent) { const seen = new Set(); for (const v of Object.values(OB.det)) for (const d of (Array.isArray(v) ? v : [v])) for (const l of (d && d.links) || []) { if (seen.has(l.id)) continue; seen.add(l.id); try { await rpc("link_request_car", { p_from: id, p_to: l.id, p_entry: d.entryId || null }); } catch(e){} } OB.linksSent = true; }
       for (const r of OB.requests || []){ if (r.saved) continue; const [x] = await ins("championship_requests", { profile_id:id, name:r.name, website_url:r.website_url, notes:r.notes }); r.saved = x?.id || true; }
       localStorage.setItem(CUR, id);
       try { localStorage.setItem("rnx_tour", id); } catch(e){}

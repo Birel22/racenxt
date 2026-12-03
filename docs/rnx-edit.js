@@ -192,6 +192,7 @@
   .rx-lav{flex:none;width:40px;height:40px;border-radius:50%;overflow:hidden;background:#22242b;display:grid;place-items:center;font:700 16px Barlow,sans-serif;color:#9a9ca3} .rx-lav img{width:100%;height:100%;object-fit:cover}
   .rx-lt{flex:1;min-width:0;display:grid;gap:2px} .rx-lt b{font-size:15.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .rx-lt small{color:#8e919b;font-size:12.5px}
   .rx-lt em,.rx-lpick em{font-style:normal;font-size:12.5px;color:#8e919b} .rx-lt em.ok{color:#5fd38d} .rx-lt em.no{color:#ff8a7a} .rx-lt em.ask{color:#ff9d6b}
+  .rx-lt .rx-lcar{font:600 12.5px Barlow,sans-serif;color:#d5d6d9;letter-spacing:.01em}
   .rx-la{display:flex;gap:6px;flex:none} .rx-la .rx-b{height:34px;padding:0 12px}
   .rx-lrow.two{flex-wrap:wrap} .rx-lrow.two .rx-la{flex:1 0 100%;padding-left:52px} .rx-lrow.two .rx-la .rx-b{flex:1;height:40px;justify-content:center}
   .rx-lres{display:grid}
@@ -776,19 +777,20 @@
     if (r.__delete) return save(() => api(`entries?id=eq.${en.id}`, { method: "DELETE" }), "Removed");
     save(async () => {
       if (photoFile) r.car_photo_url = await upload(await safePicture(photoFile, false, 1600), `cars/${R.profile.id}-${Date.now()}.jpg`);
-      if (isNew) { await ins("entries", { profile_id: R.profile.id, series_id: en.series_id, ...(en.category ? { category: en.category } : {}), ...r }); if (rounds) await saveRounds(rounds); }
+      let eid = en.id;
+      if (isNew) { const made = await ins("entries", { profile_id: R.profile.id, series_id: en.series_id, ...(en.category ? { category: en.category } : {}), ...r }); eid = made?.[0]?.id || null; if (rounds) await saveRounds(rounds); }
       else await upd("entries", en.id, r);
-      await sendLinks(linkPicks);
+      await sendLinks(linkPicks, eid);
     }, isNew ? "Added to your season" : linkPicks.length ? "Saved · request sent" : "Saved");
   }
   // ---------- team ↔ driver page links: one side asks (by picking the page in a Drivers / Team field), the other approves ----------
   // a bell in the bottom menu bar (orange dot when a request waits) opens the Requests screen
   let LINKS = [];
   const linkRpc = (fn, body) => api("rpc/" + fn, { method: "POST", body: JSON.stringify(body) });
-  async function sendLinks(picks) { for (const p of picks || []) { try { await linkRpc("link_request", { p_from: R.profile.id, p_to: p.id }); } catch (e) {} } }
+  async function sendLinks(picks, entryId) { for (const p of picks || []) { try { await linkRpc("link_request_car", { p_from: R.profile.id, p_to: p.id, p_entry: entryId || null }); } catch (e) {} } }
   async function linksBell() {
     const me = R.profile.id;
-    try { LINKS = await api(`page_links?or=(team_id.eq.${me},driver_id.eq.${me})&select=*,team:team_id(id,slug,display_name,photo_url),driver:driver_id(id,slug,display_name,photo_url)&order=created_at.desc`); } catch (e) { return; }
+    try { LINKS = await api(`page_links?or=(team_id.eq.${me},driver_id.eq.${me})&select=*,team:team_id(id,slug,display_name,photo_url),driver:driver_id(id,slug,display_name,photo_url),entry:entry_id(car_number,year,series(name))&order=created_at.desc`); } catch (e) { return; }
     const other = l => R.profile.kind === "team" ? l.driver : l.team;
     LINKS = LINKS.filter(other);
     if (!LINKS.length) return;
@@ -807,7 +809,9 @@
     const inc = LINKS.filter(l => l.status === "pending" && l.requested_by !== me);
     const linked = LINKS.filter(l => l.status === "approved");
     const sent = LINKS.filter(l => l.requested_by === me && l.status !== "approved");
-    const row = (l, line, acts) => `<div class="rx-lrow${acts.includes("data-lok") ? " two" : ""}"><span class="rx-lav">${av(other(l))}</span><span class="rx-lt"><b>${esc(other(l).display_name)}</b>${line}</span><span class="rx-la">${acts}</span></div>`;
+    // the car the request was made from: "European Le Mans Series · #34"
+    const car = l => l.entry ? `<small class="rx-lcar">${esc([l.entry.series?.name, l.entry.car_number ? "#" + l.entry.car_number : ""].filter(Boolean).join(" · "))}</small>` : "";
+    const row = (l, line, acts) => `<div class="rx-lrow${acts.includes("data-lok") ? " two" : ""}"><span class="rx-lav">${av(other(l))}</span><span class="rx-lt"><b>${esc(other(l).display_name)}</b>${car(l)}${line}</span><span class="rx-la">${acts}</span></div>`;
     const sec = (h, rows) => rows.length ? `<div class="rx-lsec"><div class="rx-lsh">${h}</div>${rows.join("")}</div>` : "";
     const html = sec("Waiting for you", inc.map(l => row(l, `<em class="ask">${TEAMP ? "Added your team to their page" : "Added you as a driver on their page"}</em>`, `<button type="button" class="rx-b" data-lno="${l.id}">Decline</button><button type="button" class="rx-b pri" data-lok="${l.id}">Approve</button>`)))
       + sec("Linked", linked.map(l => row(l, `<em class="ok">Their name opens their page, and yours opens yours</em>`, `<button type="button" class="rx-b" data-lrm="${l.id}">Remove</button>`)))

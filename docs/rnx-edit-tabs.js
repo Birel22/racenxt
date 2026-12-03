@@ -385,7 +385,7 @@
     const sps = [...(X.R.sponsors || [])].sort((a, b) => (a.sort || 0) - (b.sort || 0));
     if (!saved.sp) saved.sp = sps.slice(0, 4).map(x => x.id);
     const canFiles = (() => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File([new Blob(["x"], { type: "image/jpeg" })], "x.jpg", { type: "image/jpeg" })] })); } catch (e) { return false; } })();
-    const NAMES = { week: "Race week", weekend: "This weekend", day: "Race day", clear: "Schedule only" };
+    const NAMES = { week: "Race week", weekend: "This weekend", day: "Race day", clear: "Schedule" };
     const KINDS4 = ["week", "weekend", "day", "clear"];
     // "Schedule only": no background (a PNG to lay on your own photo), white or black text
     const drawK = (c, k, d, o) => k === "clear" ? rnxCards.drawClear(c, d, { ...o, ink: saved.ink || "light" }) : rnxCards.draw(c, k, d, o);
@@ -500,6 +500,7 @@
       el.querySelectorAll(".wt-slide").forEach(s => s.classList.toggle("on", s.dataset.k === k));
       if (scroll) { const s = el.querySelector(`.wt-slide[data-k="${k}"]`); car.scrollTo({ left: s.offsetLeft - (car.clientWidth - s.offsetWidth) / 2, behavior: scroll === "instant" ? "auto" : "smooth" }); }
       if (!S2.blobs[k]) blobOf(k);
+      const ph = el.querySelector(".wt-sh-photo"); if (ph) ph.style.visibility = k === "clear" ? "hidden" : "";   // no photo on Schedule
       const tip = X.$("#wt-sh-tip"); if (tip) tip.innerHTML = k === "clear" ? "No background: save it, then in your Story add it with the <b>sticker → Photo</b> button and place it on your own picture." : (canFiles ? "Share → Instagram → Story, then add a <b>Link sticker</b> and paste your link." : "Post the image as a Story, then add a <b>Link sticker</b> with your link.");
     }
     kinds.forEach(b => b.onclick = () => setKind(b.dataset.k, true));

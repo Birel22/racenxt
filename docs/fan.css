@@ -618,7 +618,12 @@ html.embed .page-cue,html.embed #rx-gotoedit{display:none!important}
 .hero .socials a{width:4.15cqw;height:4.15cqw}
 .hero .socials svg{width:2.2cqw;height:2.2cqw}
 @media (max-width:620px){
-  .hero{aspect-ratio:5/6;min-height:0 !important}
+  /* the photo is 5:6 when the screen is tall enough; on shorter screens it gets just short enough for
+     "Where to watch" to sit above the browser's bottom bar. svh = the screen with the bars showing: it never
+     changes while scrolling, so nothing jumps. --hb = everything from the top of the page to that button,
+     except the photo, plus a small gap (no partner bar: less). */
+  .hero{aspect-ratio:auto;min-height:0 !important;--hb:345px;height:max(calc((100vw - 24px) * 1.02), min(calc((100vw - 24px) * 1.2), calc(100svh - var(--hb))))}
+  .hero:not(:has(+ .partners:not([hidden]))){--hb:283px}
   .hero-text{padding:0 4.4cqw 3.8cqw}
   .hero h1 .nm-k{font-size:3.9cqw;margin-bottom:1.7cqw}
   .hero h1 .nm-f{font-size:7cqw}

@@ -193,6 +193,7 @@
   .rx-lt{flex:1;min-width:0;display:grid;gap:2px} .rx-lt b{font-size:15.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .rx-lt small{color:#8e919b;font-size:12.5px}
   .rx-lt em,.rx-lpick em{font-style:normal;font-size:12.5px;color:#8e919b} .rx-lt em.ok{color:#5fd38d} .rx-lt em.no{color:#ff8a7a} .rx-lt em.ask{color:#ff9d6b}
   .rx-la{display:flex;gap:6px;flex:none} .rx-la .rx-b{height:34px;padding:0 12px}
+  .rx-lrow.two{flex-wrap:wrap} .rx-lrow.two .rx-la{flex:1 0 100%;padding-left:52px} .rx-lrow.two .rx-la .rx-b{flex:1;height:40px}
   .rx-lres{display:grid}
   .rx-lbar{display:flex;align-items:center;gap:12px;width:100%;margin:14px 0 4px;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,90,31,.5);background:rgba(255,90,31,.08);color:#f4f4f2;font:15px Barlow,system-ui,sans-serif;text-align:left;cursor:pointer}
   .rx-lbar i{flex:none;width:9px;height:9px;border-radius:50%;background:#ff5a1f;box-shadow:0 0 0 4px rgba(255,90,31,.2)} .rx-lbar span{flex:1;min-width:0} .rx-lbar u{flex:none;color:#ff9d6b;font-weight:600;text-decoration:none}
@@ -780,7 +781,7 @@
       : l.status === "declined" && l.requested_by !== me ? "" : `<button type="button" class="rx-b" data-lrm="${l.id}">${l.status === "approved" ? "Remove" : "Cancel"}</button>`;
     const shown = rows.filter(l => other(l));
     card.innerHTML = `<div class="rx-season-h"><div><b>${TEAMP ? "Drivers' pages" : "Team pages"}</b><span>${incoming.length ? `${incoming.length} request${incoming.length > 1 ? "s" : ""} to review` : TEAMP ? "Link your drivers' pages: their names open them" : "Link your team's page: its name opens it"}</span></div><button class="rx-b" id="rx-ladd">${PLUS} Link</button></div>
-      ${shown.length ? `<div class="rx-rows">${shown.map(l => `<div class="rx-lrow"><span class="rx-lav">${av(other(l))}</span><span class="rx-lt"><b>${esc(other(l).display_name)}</b>${chip(l)}</span><span class="rx-la">${acts(l)}</span></div>`).join("")}</div>` : ""}`;
+      ${shown.length ? `<div class="rx-rows">${shown.map(l => `<div class="rx-lrow${l.status === "pending" && l.requested_by !== me ? " two" : ""}"><span class="rx-lav">${av(other(l))}</span><span class="rx-lt"><b>${esc(other(l).display_name)}</b>${chip(l)}</span><span class="rx-la">${acts(l)}</span></div>`).join("")}</div>` : ""}`;
     after.insertAdjacentElement("afterend", card);
     const rpc = (fn, body) => api("rpc/" + fn, { method: "POST", body: JSON.stringify(body) });
     card.querySelectorAll("[data-lok]").forEach(b => b.onclick = () => save(() => rpc("link_answer", { p_link: b.dataset.lok, p_ok: true }), "Linked"));

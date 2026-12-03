@@ -1,4 +1,4 @@
-// whatsthelink editor: the style picker (page styles, accent colour, match my logo).
+// whatsthelink editor: the style picker (page styles and accent colour).
 // Part of the editor (rnx-edit.js loads it). The editor's shared tools come in through X (X.R, X.sheet, X.api…).
 (window.RXF = window.RXF || {}).theme = function (X) {
   // ---------- page theme: one of our dark looks + the accent colour (or the logo's colour) ----------
@@ -38,8 +38,15 @@
       .sty-h button:first-child{justify-self:start}.sty-h button:last-child{justify-self:end;background:#f2f2ef;border-color:#f2f2ef;color:#0d0e11;font-weight:700}
       .sty-h button:focus-visible,.sty-t:focus-visible,.sty-d:focus-visible{outline:2px solid #FF5A1F;outline-offset:2px}
       .sty-stage{flex:1;min-height:0;display:grid;place-items:center;padding:6px 0 10px}
-      .sty-ph{position:relative;border-radius:30px;overflow:hidden;box-shadow:0 0 0 1px #2a2d35,0 0 0 7px #16181d,0 0 0 8px #2a2d35,0 30px 60px rgba(0,0,0,.6);background:#111}
-      .sty-ph iframe{position:absolute;top:0;left:0;width:390px;height:844px;border:0;transform-origin:0 0;background:#111}
+      .sty-ph{position:relative;overflow:hidden;isolation:isolate;background:#0b0c0f;box-shadow:0 0 0 calc(var(--k,1) * 11px) #1a1c21,0 0 0 calc(var(--k,1) * 11px + 1.5px) #3a3d45,0 30px 70px rgba(0,0,0,.65);margin:calc(var(--k,1) * 12px)}
+      .sty-ph iframe{position:absolute;left:0;width:390px;border:0;transform-origin:0 0;background:transparent}
+      .sty-sb{position:absolute;inset:0 0 auto;height:calc(var(--k,1) * 50px);z-index:2;display:flex;align-items:center;justify-content:space-between;padding:0 calc(var(--k,1) * 30px) 0 calc(var(--k,1) * 38px);color:#fff;transition:background .25s}
+      .sty-sb b{font:600 calc(var(--k,1) * 16px) -apple-system,system-ui,sans-serif;letter-spacing:-.01em}
+      .sty-isl{position:absolute;left:50%;top:calc(var(--k,1) * 11px);width:calc(var(--k,1) * 118px);height:calc(var(--k,1) * 34px);transform:translateX(-50%);border-radius:99px;background:#000}
+      .sty-ic{display:flex;align-items:center;gap:calc(var(--k,1) * 6px)} .sty-ic svg{height:calc(var(--k,1) * 12px);width:auto;fill:currentColor}
+      .sty-ic svg:last-child{height:calc(var(--k,1) * 13px)}
+      .sty-home{position:absolute;left:50%;bottom:calc(var(--k,1) * 8px);width:calc(var(--k,1) * 134px);height:calc(var(--k,1) * 5px);transform:translateX(-50%);border-radius:99px;background:rgba(255,255,255,.75);z-index:2;pointer-events:none}
+      .sty-ph.lt .sty-sb{color:#0d0e11} .sty-ph.lt .sty-home{background:rgba(0,0,0,.6)}
       .sty-ph i.ld{position:absolute;inset:0;display:grid;place-items:center;color:#6c6f77;font:500 13px Barlow,system-ui,sans-serif;font-style:normal}
       .sty-ctl{flex:none;padding:4px 14px calc(14px + env(safe-area-inset-bottom));display:grid;gap:12px;max-width:560px;width:100%;margin:0 auto}
       .sty-tiles{display:flex;justify-content:center;gap:8px}
@@ -72,9 +79,8 @@
       window.__rxTab?.("page");
       styleCss();
       const T = window.rnxThemes, A = window.rnxAccents, p = X.R.profile, start = p.theme || null;
-      const cur = { id: start?.id && T[start.id] ? start.id : "carbon", accent: start?.accent || null, logo: !!start?.logo };
-      const logoUrl = p.logo_src_url || p.logo_url;
-      let logoC = cur.logo ? cur.accent : null, frameWin = null;
+      const cur = { id: start?.id && T[start.id] ? start.id : "carbon", accent: start?.accent || null, logo: false };   // a colour once taken from the logo stays as their own colour
+      let frameWin = null;
       const acc = () => (cur.accent || T[cur.id].accent).toLowerCase();
       const src = X.R.pageUrl + "?embed=1&t=" + Date.now() + "&style=" + encodeURIComponent(JSON.stringify(cur));   // t: always the latest page, never a cached copy
       const ids = Object.keys(T);
@@ -83,50 +89,55 @@
       const ov = document.createElement("div"); ov.className = "sty"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "Your style");
       if (o.layoutOnly) ov.classList.add("lay");
       ov.innerHTML = `<div class="sty-h"><button type="button" id="sty-x">${o.layoutOnly ? "Later" : "Cancel"}</button><b>${o.layoutOnly ? "Choose your style" : "Your style"}</b><button type="button" id="sty-ok">${o.layoutOnly ? "Continue" : "Save"}</button></div>
-        <div class="sty-stage"><div class="sty-ph"><i class="ld">Loading your page…</i><iframe title="Preview of your page" src="${X.esc(src)}" tabindex="-1"></iframe></div></div>
+        <div class="sty-stage"><div class="sty-ph"><div class="sty-sb" aria-hidden="true"><b>9:41</b><i class="sty-isl"></i><span class="sty-ic"><svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".45"/><rect x="2.5" y="2.5" width="17" height="8" rx="2"/><rect x="25" y="4.5" width="1.6" height="4" rx=".8" opacity=".45"/></svg></span></div><i class="sty-home" aria-hidden="true"></i><i class="ld">Loading your page…</i><iframe title="Preview of your page" src="${X.esc(src)}" tabindex="-1"></iframe></div></div>
         <div class="sty-ctl">
           <div class="sty-tiles" role="radiogroup" aria-label="Style">${tiles}</div>
-          <div class="sty-acc" role="radiogroup" aria-label="Accent colour">${A.map(([n, c]) => `<button type="button" class="sty-d" role="radio" data-c="${c}" style="--c:${c}" aria-label="${n}" title="${n}"></button>`).join("")}<label class="sty-d rb" id="sty-any" title="Any colour" aria-label="Any colour"><input type="color" id="sty-pick" value="${acc()}"></label><button type="button" class="sty-d lg" role="radio" id="sty-logo"${logoUrl ? "" : " disabled title=\"Add your logo in Edit profile first\""}><i></i>My logo</button></div>
+          <div class="sty-acc" role="radiogroup" aria-label="Accent colour">${A.map(([n, c]) => `<button type="button" class="sty-d" role="radio" data-c="${c}" style="--c:${c}" aria-label="${n}" title="${n}"></button>`).join("")}<label class="sty-d rb" id="sty-any" title="Any colour" aria-label="Any colour"><input type="color" id="sty-pick" value="${acc()}"></label></div>
           <div class="sty-msg" id="sty-msg" aria-live="polite"></div>
         </div>`;
       document.body.appendChild(ov); document.documentElement.style.overflow = "hidden";
       requestAnimationFrame(() => ov.classList.add("on"));
       const ph = ov.querySelector(".sty-ph"), fr = ov.querySelector("iframe"), stage = ov.querySelector(".sty-stage");
       // the phone frame: a 390 × 844 page, scaled to the space left
-      const fit = () => { const k = Math.min((stage.clientHeight - 16) / 844, (stage.clientWidth - 40) / 390, 1); ph.style.width = Math.round(390 * k) + "px"; ph.style.height = Math.round(844 * k) + "px"; fr.style.transform = `scale(${k})`; };
+      // a real phone: status bar on top (the page starts under it, like on an iPhone), screen corners that follow the frame
+      const SB = 50;
+      const fit = () => { const k = Math.min((stage.clientHeight - 24) / 844, (stage.clientWidth - 48) / 390, 1); ph.style.width = Math.round(390 * k) + "px"; ph.style.height = Math.round(844 * k) + "px";
+        ph.style.setProperty("--k", k); ph.style.borderRadius = Math.round(54 * k) + "px"; fr.style.height = (844 - SB) + "px"; fr.style.top = Math.round(SB * k) + "px"; fr.style.transform = `scale(${k})`; };
+      // status bar takes the page's own background, with dark or light text to match
+      const bar = () => { const sb = ov.querySelector(".sty-sb"); let c = "";
+        try { const d = frameWin && frameWin.document; if (d) { const cs = frameWin.getComputedStyle(d.body), ch = frameWin.getComputedStyle(d.documentElement); c = cs.backgroundColor !== "rgba(0, 0, 0, 0)" ? cs.backgroundColor : ch.backgroundColor; } } catch (e) {}
+        if (!c || c === "rgba(0, 0, 0, 0)") c = /^#/.test(T[cur.id].bg) ? T[cur.id].bg : "#0b0c0f";
+        sb.style.background = c; ph.style.background = c;
+        const m = c.match(/\d+(\.\d+)?/g), rgb = m ? m.slice(0, 3).map(Number) : c.length >= 7 ? [1, 3, 5].map(i => parseInt(c.substr(i, 2), 16)) : [0, 0, 0];
+        const light = (rgb[0] * .299 + rgb[1] * .587 + rgb[2] * .114) > 150; ph.classList.toggle("lt", light); };
       fit(); window.addEventListener("resize", fit);
       fr.addEventListener("load", () => { frameWin = fr.contentWindow; ov.querySelector(".ld")?.remove(); paint(); });
       const paint = () => {
         ov.querySelectorAll(".sty-t").forEach(b => b.setAttribute("aria-checked", String(b.dataset.th === cur.id)));
-        ov.querySelectorAll(".sty-d[data-c]").forEach(b => b.setAttribute("aria-checked", String(!cur.logo && acc() === b.dataset.c)));
-        const own = !cur.logo && !!cur.accent && !A.some(([, c]) => c === acc());
+        ov.querySelectorAll(".sty-d[data-c]").forEach(b => b.setAttribute("aria-checked", String(acc() === b.dataset.c)));
+        const own = !!cur.accent && !A.some(([, c]) => c === acc());
         ov.querySelector("#sty-any").setAttribute("aria-checked", String(own)); if (own) ov.querySelector("#sty-any").style.background = acc(); else ov.querySelector("#sty-any").style.background = "";
-        const lg = ov.querySelector("#sty-logo"); lg.setAttribute("aria-checked", String(cur.logo)); if (logoC) lg.style.setProperty("--c", logoC);
         try { frameWin?.rnxApplyTheme?.(cur, false, frameWin.document); } catch (e) {}
+        bar(); setTimeout(bar, 350);
       };
       paint();
       const msg = t => { ov.querySelector("#sty-msg").textContent = t || ""; };
       const pick = ov.querySelector("#sty-pick");
       pick.addEventListener("input", () => { cur.accent = pick.value.toLowerCase(); cur.logo = false; msg(""); paint(); });
       ov.onclick = async e => {
-        const th = e.target.closest("[data-th]"), d = e.target.closest(".sty-d[data-c]"), lg = e.target.closest("#sty-logo");
-        if (th) { cur.id = th.dataset.th; if (!cur.logo) cur.accent = null; msg(""); paint(); }
-        else if (d) { cur.accent = d.dataset.c === T[cur.id].accent ? null : d.dataset.c; cur.logo = false; msg(""); paint(); }
-        else if (lg && logoUrl) {
-          if (!logoC) { lg.disabled = true; msg("Reading your logo's colour…"); try { logoC = await logoColour(logoUrl); } catch (er) { logoC = null; } lg.disabled = false; }
-          if (!logoC) { msg("Your logo has no colour to take (black, white or grey). Pick one above."); return; }
-          cur.accent = logoC; cur.logo = true; msg(""); paint();
-        }
+        const th = e.target.closest("[data-th]"), d = e.target.closest(".sty-d[data-c]");
+        if (th) { cur.id = th.dataset.th; cur.accent = null; msg(""); paint(); }
+        else if (d) { cur.accent = d.dataset.c === T[cur.id].accent ? null : d.dataset.c; msg(""); paint(); }
       };
       // arrow keys move through the styles
-      ov.querySelector(".sty-tiles").addEventListener("keydown", e => { if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return; const n = (ids.indexOf(cur.id) + (e.key === "ArrowRight" ? 1 : ids.length - 1)) % ids.length; cur.id = ids[n]; if (!cur.logo) cur.accent = null; paint(); ov.querySelector(`[data-th="${cur.id}"]`).focus(); });
+      ov.querySelector(".sty-tiles").addEventListener("keydown", e => { if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return; const n = (ids.indexOf(cur.id) + (e.key === "ArrowRight" ? 1 : ids.length - 1)) % ids.length; cur.id = ids[n]; cur.accent = null; paint(); ov.querySelector(`[data-th="${cur.id}"]`).focus(); });
       const close = ok => { window.removeEventListener("resize", fit); document.removeEventListener("keydown", onKey, true); document.documentElement.style.overflow = ""; ov.classList.remove("on"); setTimeout(() => ov.remove(), 220); done(ok); };
       const onKey = e => { if (e.key === "Escape") { e.stopPropagation(); close(false); } };
       document.addEventListener("keydown", onKey, true);
       ov.querySelector("#sty-x").onclick = () => close(false);
       // saved straight away, no reload: the page behind takes the new style
       ov.querySelector("#sty-ok").onclick = async e => {
-        const theme = cur.id === "carbon" && !cur.accent ? null : { id: cur.id, accent: cur.accent || null, logo: !!cur.logo };
+        const theme = cur.id === "carbon" && !cur.accent ? null : { id: cur.id, accent: cur.accent || null, logo: false };
         e.target.disabled = true; e.target.textContent = "Saving…";
         try { await X.upd("profiles", p.id, { theme }); p.theme = theme; rnxApplyTheme(theme); close(true); X.busy(true); X.busy(false, "Style saved"); }
         catch (er) { e.target.disabled = false; e.target.textContent = "Save"; msg("Couldn't save: " + er.message); }

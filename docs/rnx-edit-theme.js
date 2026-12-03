@@ -29,7 +29,7 @@
   function styleCss() {
     if (document.getElementById("rx-sty-css")) return;
     const st = document.createElement("style"); st.id = "rx-sty-css"; st.textContent = `
-      .sty{position:fixed;inset:0;z-index:1200;display:flex;flex-direction:column;background:#0a0b0e;color:#f2f2ef;font-family:Barlow,system-ui,sans-serif;opacity:0;transition:opacity .22s ease}
+      .sty{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;background:#0a0b0e;color:#f2f2ef;font-family:Barlow,system-ui,sans-serif;opacity:0;transition:opacity .22s ease}
       .sty.on{opacity:1}
       .sty-h{flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 8px}
       .sty-h b{font:700 17px 'Barlow Condensed',sans-serif;letter-spacing:.12em;text-transform:uppercase}
@@ -64,6 +64,7 @@
   // opens the picker; resolves true when a style was saved
   function themeSheet() {
     return new Promise(done => {
+      window.__rxTab?.("page");
       styleCss();
       const T = window.rnxThemes, A = window.rnxAccents, p = X.R.profile, start = p.theme || null;
       const cur = { id: start?.id && T[start.id] ? start.id : "carbon", accent: start?.accent || null, logo: !!start?.logo };

@@ -671,7 +671,7 @@ window.rnxPageSuggest = function (input, o) {
   const host = document.createElement("span"); host.className = "rxs-wrap"; input.parentNode.insertBefore(host, input); host.appendChild(input);
   const box = document.createElement("div"); box.className = "rxs"; box.hidden = true; box.setAttribute("role", "listbox"); host.appendChild(box);
   // with the keyboard open: bring the box near the top of what's visible, so the list has room below it
-  const scroller = () => { let el = input.parentElement; while (el && el !== document.body) { const o = getComputedStyle(el).overflowY; if ((o === "auto" || o === "scroll") && el.scrollHeight > el.clientHeight) return el; el = el.parentElement; } return null; };
+  const scroller = () => { let el = input.parentElement; while (el && el !== document.body) { const o = getComputedStyle(el).overflowY; if (o === "auto" || o === "scroll") return el; el = el.parentElement; } return null; };
   const lift = () => {
     const sp = scroller(), r = input.getBoundingClientRect();
     // room to scroll the box up even when it's the last thing in the sheet (taken away on blur)

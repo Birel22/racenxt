@@ -147,7 +147,7 @@
         b.style.cssText = "position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:9999;background:#FF5A1F;color:#fff;font:600 13px Barlow,system-ui,sans-serif;padding:7px 14px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.4);white-space:nowrap";
         document.addEventListener("DOMContentLoaded", () => document.body.appendChild(b)); if (document.body) document.body.appendChild(b);
       }
-      const [entries, overrides, sponsors, plinks] = await Promise.all([
+      const [entries, plinks, overrides, sponsors] = await Promise.all([
         get(`entries?profile_id=eq.${prof.id}&select=*,series(*),vehicles(*)`),
         get(`page_links?status=eq.approved&or=(team_id.eq.${prof.id},driver_id.eq.${prof.id})&select=team:team_id(slug,display_name,published),driver:driver_id(slug,display_name,published)`).catch(() => []),
         get(`event_overrides?profile_id=eq.${prof.id}&select=*`),

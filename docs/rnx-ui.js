@@ -655,7 +655,8 @@ window.rnxPageSuggest = function (input, o) {
   if (!input || input._rnxSug) return; input._rnxSug = true;
   if (!document.getElementById("rxs-css")) {
     const st = document.createElement("style"); st.id = "rxs-css";
-    st.textContent = `.rxs-wrap{position:relative}
+    st.textContent = `.rxs-wrap{position:relative;display:block}
+.rxs.up{top:auto;bottom:calc(100% + 6px)}
 .rxs{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:30;background:#1b1d23;border:1px solid #33363f;border-radius:14px;padding:6px;box-shadow:0 18px 40px rgba(0,0,0,.45);font-family:Barlow,system-ui,sans-serif}
 .rxs-h{padding:6px 8px 4px;font:700 11px Barlow,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#8e919b}
 .rxs-i{display:flex;align-items:center;gap:10px;width:100%;padding:8px;border:0;border-radius:10px;background:none;color:#f4f4f2;font:inherit;text-align:left;cursor:pointer}
@@ -666,8 +667,21 @@ window.rnxPageSuggest = function (input, o) {
     document.head.appendChild(st);
   }
   const C = window.RNX_CONFIG || {}, picks = new Map((o.picks || []).map(p => [p.id, p.name]));
-  const host = input.parentElement; host.classList.add("rxs-wrap");
+  // the list hangs right under the box itself (not under its help text)
+  const host = document.createElement("span"); host.className = "rxs-wrap"; input.parentNode.insertBefore(host, input); host.appendChild(input);
   const box = document.createElement("div"); box.className = "rxs"; box.hidden = true; box.setAttribute("role", "listbox"); host.appendChild(box);
+  // with the keyboard open: bring the box near the top of what's visible, so the list has room below it
+  const scroller = () => { let el = input.parentElement; while (el && el !== document.body) { const o = getComputedStyle(el).overflowY; if ((o === "auto" || o === "scroll") && el.scrollHeight > el.clientHeight) return el; el = el.parentElement; } return null; };
+  const lift = () => {
+    const sp = scroller(), r = input.getBoundingClientRect();
+    // room to scroll the box up even when it's the last thing in the sheet (taken away on blur)
+    if (sp && !sp.dataset.rxsPad) { sp.dataset.rxsPad = sp.style.paddingBottom || "-"; sp.style.paddingBottom = "50vh"; }
+    if (sp) { const top = sp.getBoundingClientRect().top; sp.scrollTo({ top: sp.scrollTop + (r.top - top) - 44, behavior: "smooth" }); }
+    else { const vv = window.visualViewport; window.scrollBy({ top: r.top - (vv ? vv.offsetTop : 0) - 90, behavior: "smooth" }); }
+  };
+  input.addEventListener("focus", () => setTimeout(lift, 350));
+  // not enough room under the box (keyboard): the list opens above it
+  const side = () => { const vv = window.visualViewport, r = input.getBoundingClientRect(), vTop = vv ? vv.offsetTop : 0, vBot = vTop + (vv ? vv.height : innerHeight); const h = box.offsetHeight || 240; box.classList.toggle("up", vBot - r.bottom < h + 12 && r.top - vTop > vBot - r.bottom); };
   input.setAttribute("autocomplete", "off"); input.setAttribute("aria-autocomplete", "list");
   const e = s => String(s || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const seg = () => { const v = input.value; if (!o.multi) return { pre: "", q: v.trim() }; const i = v.lastIndexOf(","); return { pre: i < 0 ? "" : v.slice(0, i + 1) + " ", q: v.slice(i + 1).trim() }; };
@@ -676,7 +690,7 @@ window.rnxPageSuggest = function (input, o) {
   const draw = () => {
     if (!list.length) return close();
     box.innerHTML = `<div class="rxs-h">On whatsthelink</div>` + list.map((p, i) => `<button type="button" class="rxs-i" role="option" data-i="${i}" aria-selected="${i === at}"><span class="rxs-av">${p.photo_url ? `<img src="${e(p.photo_url)}" alt="">` : e((p.display_name || "?")[0])}</span><span class="rxs-t"><b>${e(p.display_name)}</b><small>${e(location.host + "/" + p.slug)}</small></span>${picks.has(p.id) ? `<span class="rxs-ok">Added</span>` : ""}</button>`).join("");
-    box.hidden = false;
+    box.hidden = false; side();
     box.querySelectorAll("[data-i]").forEach(b => b.onmousedown = ev => { ev.preventDefault(); pick(list[+b.dataset.i]); });
   };
   const pick = p => { const s = seg(); input.value = s.pre + p.display_name + (o.multi ? ", " : ""); picks.set(p.id, p.display_name); close(); skip = true; input.dispatchEvent(new Event("input", { bubbles: true })); input.focus(); };
@@ -697,7 +711,7 @@ window.rnxPageSuggest = function (input, o) {
     else if (ev.key === "Enter" && at >= 0) { ev.preventDefault(); ev.stopImmediatePropagation(); pick(list[at]); }
     else if (ev.key === "Escape") { ev.stopPropagation(); close(); }
   }, true);
-  input.addEventListener("blur", () => setTimeout(close, 150));
+  input.addEventListener("blur", () => setTimeout(() => { close(); const sp = host.closest("[data-rxs-pad]"); if (sp && document.activeElement !== input) { sp.style.paddingBottom = sp.dataset.rxsPad === "-" ? "" : sp.dataset.rxsPad; delete sp.dataset.rxsPad; } }, 150));
   // the pages picked whose name is still in the field
   input.rnxPicks = () => { const k = t => String(t || "").toLowerCase().trim(); const names = (o.multi ? input.value.split(",") : [input.value]).map(k); return [...picks].filter(([, n]) => names.includes(k(n))).map(([id, name]) => ({ id, name })); };
 };

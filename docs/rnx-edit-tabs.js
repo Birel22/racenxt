@@ -165,9 +165,9 @@
   .wt-sh-acts .wt-sh-save.done{border-color:#3b8a54;color:#7fe0a0}
   .wt-sh-acts .wt-sh-save{padding:0 14px}
   .wt-sh-tip{font-size:13px;color:#73767f}
-  .wt-car{position:relative;--cw:max(170px,min(70vw,320px,calc((100vh - 330px) * .5625)))}
-  @supports (height:100dvh){.wt-car{--cw:max(170px,min(70vw,320px,calc((100dvh - 330px) * .5625)))}}
-  @media (min-width:900px){.wt-car,.wt-car[class]{--cw:max(200px,min(320px,calc((100vh - 330px) * .5625)))}}
+  .wt-car{position:relative;--cw:max(170px,min(70vw,320px,calc((100vh - 378px) * .5625)))}
+  @supports (height:100dvh){.wt-car{--cw:max(170px,min(70vw,320px,calc((100dvh - 378px) * .5625)))}}
+  @media (min-width:900px){.wt-car,.wt-car[class]{--cw:max(200px,min(320px,calc((100vh - 378px) * .5625)))}}
   .wt-sw2{flex:none;width:var(--cw);scroll-snap-align:center;display:flex;flex-direction:column;gap:7px}
   .wt-sw2 .wt-slide{scroll-snap-align:none}
   .wt-slab{text-align:center;font:600 11.5px Barlow,system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#6b6e78;transition:color .25s}

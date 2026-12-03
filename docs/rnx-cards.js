@@ -165,6 +165,13 @@
   }
 
   // ---------- shared pieces ----------
+  // which sessions a card shows: all, quali + races, races, or the ones picked by hand (o.custom: keys, see skey)
+  const skey = s => `${s.date}|${s.time}|${s.label || ""}`;
+  function pick(d, o) {
+    const all = d.sessions || [], m = want(o).sched;
+    if (m === "custom" && Array.isArray(o.custom)) return all.filter(s => o.custom.includes(skey(s)));
+    return all.filter(s => m === "r" ? isRace(s) : m === "qr" ? (isRace(s) || isQuali(s)) : true);
+  }
   const want = o => ({ logo: !o.show || o.show.logo !== false, sponsors: !o.show || o.show.sponsors !== false, sched: (o.show && o.show.sched) || "all" });
   function partnerBand(ctx, o) {   // always at the bottom, just above "tap the link"
     const ls = (o.logos || []).filter(l => l && l.naturalWidth).slice(0, 5);
@@ -179,10 +186,6 @@
     const g = ctx.createLinearGradient(0, 0, 0, HEAD + 220); g.addColorStop(0, "rgba(0,0,0,.42)"); g.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, HEAD + 220);
     if (want(o).logo && !drawLogo(ctx, o.logo, 72, HEAD, 300, 62)) txt(ctx, (d.name || "").toUpperCase(), 72, HEAD + 14, hf(700, 38), TXT, "left", 2);
-    const tw = width(ctx, label, hf(700, 26), 3) + (live ? 26 : 0), pw = tw + 44, px = W - 72 - pw;
-    rr(ctx, px, HEAD - 25, pw, 50, 25); ctx.fillStyle = OR; ctx.fill();
-    if (live) { ctx.beginPath(); ctx.arc(px + 28, HEAD, 7, 0, 7); ctx.fillStyle = "#fff"; ctx.fill(); }
-    txt(ctx, label, px + 22 + (live ? 26 : 0), HEAD + 9, hf(700, 26), "#fff", "left", 3);
   }
   function cta(ctx, s, o) {
     s = "ALL THE RACE INFO";   // one general line: the athlete's link sticker goes right under it
@@ -234,7 +237,7 @@
 
   // ---------- A: race week ----------
   function week(ctx, d, o) {
-    const races = (d.sessions || []).filter(isRace).slice(0, 3), n = races.length;
+    const races = (want(o).sched === "all" ? (d.sessions || []).filter(isRace) : pick(d, o)).slice(0, 3), n = races.length;
     const tileH = n ? (o.tz2 ? 196 : 166) : 140, th = titleBlock(ctx, d, o, 0, 120, true);
     const blockH = th + 36 + tileH;
     const top = frame(ctx, d, o, "RACE WEEK", false, blockH);
@@ -249,7 +252,7 @@
       const x = px + i * (tw + gap), big = n === 1 ? 96 : n === 2 ? 88 : 72;
       glass(ctx, x, py, tw, tileH, 26);
       rr(ctx, x + 22, py + 26, 4, tileH - 52, 2); ctx.fillStyle = OR; ctx.fill();
-      txt(ctx, clip(ctx, n === 1 ? "RACE" : (s.label || "RACE").toUpperCase(), hf(700, 26), tw - 190), x + 44, py + 48, hf(700, 26), OR, "left", 2.5);
+      txt(ctx, clip(ctx, n === 1 && isRace(s) && want(o).sched === "all" ? "RACE" : (s.label || "RACE").toUpperCase(), hf(700, 26), tw - 190), x + 44, py + 48, hf(700, 26), OR, "left", 2.5);
       txt(ctx, `${wd(s.date)} ${dm(s.date)}`, x + tw - 26, py + 48, hf(600, 26), SOFT, "right", 1.5);
       txt(ctx, s.time, x + 40, py + 134, hf(800, big, true), TXT);
       txt(ctx, zab(d.tz, s.utc), x + 50 + width(ctx, s.time, hf(800, big, true)), py + 124, hf(600, 24), MUT, "left", 2);
@@ -261,7 +264,7 @@
   // ---------- B: this weekend ----------
   function weekend(ctx, d, o) {
     const sched = want(o).sched;
-    let ss = (d.sessions || []).filter(s => sched === "r" ? isRace(s) : sched === "qr" ? (isRace(s) || isQuali(s)) : true);
+    let ss = pick(d, o);
     const days = list => [...new Set(list.map(s => s.date))];
     const HH = 64, HD = 16;
     const need = (list, rh) => HH + list.length * rh + days(list).length * HD + 14;
@@ -306,7 +309,7 @@
 
   // ---------- C: race day ----------
   function day(ctx, d, o) {
-    const races = (d.sessions || []).filter(isRace);
+    const races = want(o).sched === "all" || want(o).sched === "qr" ? (d.sessions || []).filter(isRace) : pick(d, o);
     const s = races.find(x => x.date === d.today) || races.find(x => x.date >= (d.today || "")) || races[0];
     const TZ = 240;
     const blockH = 62 + 30 + 40 + (s ? TZ * .74 + 30 : 110) + 56 + (o.tz2 && s ? 46 : 0);
@@ -329,8 +332,7 @@
   // o.ink: "light" (white text with a soft shadow, for most photos) or "dark" (black text, for bright photos)
   function clear(canvas, d, o) {
     const dark = o.ink === "dark", INK = dark ? "#111214" : "#ffffff", SOFT2 = dark ? "rgba(17,18,20,.72)" : "rgba(255,255,255,.82)", ACC = dark ? "#e2480f" : OR;
-    const sched = want(o).sched;
-    const ss = (d.sessions || []).filter(s => sched === "r" ? isRace(s) : sched === "qr" ? (isRace(s) || isQuali(s)) : true);
+    const ss = pick(d, o);
     const tmp = document.createElement("canvas").getContext("2d");
     const mk = z => hf(800, z, true);
     const t = lines2(tmp, (d.event || "").toUpperCase(), mk, 104, 960, 60);
@@ -373,7 +375,7 @@
   window.rnxCards = {
     W, H, kinds: ["week", "weekend", "day"],
     names: { week: "Race week", weekend: "This weekend", day: "Race day" },
-    isRace,
+    isRace, isQuali, skey,
     suggest(d, today) {
       const races = (d.sessions || []).filter(isRace);
       if (races.some(s => s.date === today)) return "day";

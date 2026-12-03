@@ -634,7 +634,9 @@
     }
     const pick = await pickRounds(r, null);
     if (!pick) return;
-    editEntry({ series_id: r.id, series: r, year: pick.year, hide: pick.hide, category: pick.category || null, color: COLORS.find(c => !R.entries.some(e => (e.color || "").toUpperCase() === c)) || COLORS[0] });
+    // a team's next car in a championship it already runs keeps that championship's colour
+    const same = R.entries.find(e => e.series_id === r.id);
+    editEntry({ series_id: r.id, series: r, year: pick.year, hide: pick.hide, category: pick.category || null, color: same?.color || COLORS.find(c => !R.entries.some(e => (e.color || "").toUpperCase() === c)) || COLORS[0] });
   }
   // which races you do: the whole season is ticked, untick the ones you skip. The season is asked only when two are published.
   async function pickRounds(s, en) {
@@ -646,7 +648,8 @@
     const forCls = e => !CLS.length || !cls || !(e.classes || []).length || e.classes.some(c => ck(c) === ck(cls));
     const clsSeg = () => CLS.length ? `<div><div class="rx-clsh"><label class="rx-f" id="rx-kl">Your class</label><small>Your page shows only its races</small></div><div class="rx-seg rx-cls" role="radiogroup" aria-labelledby="rx-kl" id="rx-ks">${CLS.map(c => `<button type="button" role="radio" data-k="${esc(c)}" aria-checked="${c === cls}">${esc(c)}</button>`).join("")}</div></div>` : "";
     const needCls = () => { if (CLS.length && !cls) { alert("Choose your class."); return true; } return false; };
-    const taken = new Set(R.entries.filter(e => e.series_id === s.id && e.id !== en?.id).map(e => e.year));
+    // a team can run several cars in the same season, so its seasons are never "taken"
+    const taken = new Set(R.profile.kind === "team" ? [] : R.entries.filter(e => e.series_id === s.id && e.id !== en?.id).map(e => e.year));
     const years = [...new Set(evs.map(e => e.year))].filter(y => !taken.has(y));
     let year = en ? en.year : years[0];
     let hidden = new Set();
@@ -699,12 +702,13 @@
     const html = `
       <div style="display:flex;align-items:center;gap:14px"><div class="rx-lg" style="width:76px">${s?.logo_url ? `<img src="${esc(s.logo_url)}" alt="">` : `<span>${esc(s?.short_name || "")}</span>`}</div><div style="display:grid"><b style="font-size:17px">${esc(s?.name || "")}</b><small style="color:#8e919b">${year} season${(s?.classes || []).length > 1 && en.category ? " · " + esc(en.category) : ""}</small></div></div>
       ${isNew ? "" : `<button type="button" class="rx-full" id="rx-rounds"><span><b>${(s?.classes || []).length > 1 ? "Class and races" : "Races"}</b><small>${(s?.classes || []).length > 1 ? (en.category ? esc(en.category) + " · choose the rounds you do" : "Choose your class") : "Choose the rounds you do"}</small></span>${CHEV}</button>`}
-      <div class="rx-two" style="grid-template-columns:120px 1fr"><div><label class="rx-f" for="rx-num">Car number</label><input id="rx-num" value="${esc(en.car_number || "")}" inputmode="numeric" autocomplete="off"></div>${R.profile.kind === "team" ? `<input type="hidden" id="rx-team" value="${esc(en.team || "")}">` : `<div><label class="rx-f" for="rx-team">Team</label><input id="rx-team" value="${esc(en.team || "")}" autocomplete="off"></div>`}</div>
+      <div class="rx-two" style="grid-template-columns:120px 1fr"><div><label class="rx-f" for="rx-num">Car number${R.profile.kind === "team" ? ` <span style="color:var(--accent,#ff5a1f)">*</span>` : ""}</label><input id="rx-num" value="${esc(en.car_number || "")}" inputmode="numeric" autocomplete="off"></div>${R.profile.kind === "team" ? `<input type="hidden" id="rx-team" value="${esc(en.team || "")}">` : `<div><label class="rx-f" for="rx-team">Team</label><input id="rx-team" value="${esc(en.team || "")}" autocomplete="off"></div>`}</div>
       <div><label class="rx-f" for="rx-mates">${R.profile.kind === "team" ? "Drivers" : "Teammates"}</label><input id="rx-mates" value="${esc((en.teammates || []).join(", "))}" autocomplete="off"><div class="rx-help">Separate names with commas.</div></div>
       <div><label class="rx-f">Vehicle</label><div id="rx-vbox">${vbox()}</div></div>
       <div><label class="rx-f">Vehicle photo</label><div id="rx-phbox">${phbox()}</div></div>
       <button type="button" class="rx-full" id="rx-res" role="switch" aria-checked="${en.show_results !== false}"><span><b>${R.profile.kind === "team" ? "Show our results" : "Show my results"}</b><small>${R.profile.kind === "team" ? "The team's results appear on the page during and after each weekend" : "Your results appear on your profile during and after each weekend"}</small></span><i class="rx-tog"></i></button>
-      <div><label class="rx-f" id="rx-cl">Colour</label><div class="rx-sw" role="radiogroup" aria-labelledby="rx-cl" id="rx-cs">${COLORS.filter(c => c === color || !R.entries.some(x => x.id !== en.id && (x.color || "").toUpperCase() === c)).map(c => `<button type="button" role="radio" aria-label="${c}" data-c="${c}" aria-checked="${c === color}" style="background:${c}"></button>`).join("")}<label title="Custom colour"><input type="color" id="rx-cc" value="${esc(color)}" aria-label="Custom colour"></label></div></div>`;
+      ${R.profile.kind === "team" && !isNew ? `<button type="button" class="rx-full" id="rx-another"><span><b>Add another car</b><small>Another car in ${esc(s?.name || "this championship")} ${year}</small></span>${PLUS}</button>` : ""}
+      <div><label class="rx-f" id="rx-cl">Colour</label><div class="rx-sw" role="radiogroup" aria-labelledby="rx-cl" id="rx-cs">${COLORS.filter(c => c === color || !R.entries.some(x => x.id !== en.id && x.series_id !== en.series_id && (x.color || "").toUpperCase() === c)).map(c => `<button type="button" role="radio" aria-label="${c}" data-c="${c}" aria-checked="${c === color}" style="background:${c}"></button>`).join("")}<label title="Custom colour"><input type="color" id="rx-cc" value="${esc(color)}" aria-label="Custom colour"></label></div></div>`;
     const bindV = () => {
       if ($("#rx-vchg")) $("#rx-vchg").onclick = () => { vehicle = null; $("#rx-vbox").innerHTML = vbox(); bindV(); $("#rx-vq2")?.focus(); };
       if ($("#rx-vpk")) vehPicker($("#rx-vpk"), { cls: () => rounds?.category || en.category || "", onPick: v => { vehicle = v; $("#rx-vbox").innerHTML = vbox(); bindV(); } });
@@ -722,11 +726,20 @@
         $$("#rx-cs button").forEach(b => b.onclick = () => { color = b.dataset.c; $$("#rx-cs button").forEach(x => x.setAttribute("aria-checked", x === b)); });
         $("#rx-cc").oninput = e => { color = e.target.value.toUpperCase(); $$("#rx-cs button").forEach(x => x.setAttribute("aria-checked", "false")); };
         bindV(); bindPh();
+        if ($("#rx-another")) $("#rx-another").onclick = () => { sheetResolve = null; editEntry({ series_id: en.series_id, series: s, year, category: en.category || null, color }); };
         $("#rx-res").onclick = e => { const b = e.currentTarget; b.setAttribute("aria-checked", b.getAttribute("aria-checked") !== "true"); };
         if ($("#rx-vnew")) $("#rx-vnew").onclick = async () => { const draft = { show_results: $("#rx-res").getAttribute("aria-checked") === "true", car_number: $("#rx-num").value, team: $("#rx-team").value, teammates: $("#rx-mates").value.split(",").map(x => x.trim()).filter(Boolean) };
           sheetResolve = null; const v = await newVehicle(); editEntry({ ...en, ...draft, year, color, hide: rounds?.hide, vehicles: v || vehicle, vehicle_id: (v || vehicle)?.id || null }); };
       },
-      collect() { return { year, show_results: $("#rx-res").getAttribute("aria-checked") === "true", color: /^#[0-9A-F]{6}$/i.test(color) ? color : COLORS[0], car_number: $("#rx-num").value.trim() || null, team: $("#rx-team").value.trim() || null, teammates: $("#rx-mates").value.split(",").map(x => x.trim()).filter(Boolean), vehicle_id: vehicle?.id || null }; } });
+      collect() {
+        // teams: the car number finds the car's results, and each car in a championship has its own
+        if (R.profile.kind === "team") {
+          const n = $("#rx-num").value.trim().replace(/^#/, "");
+          if (!n) { $("#rx-num").focus(); alert("Add the car number: it's how we find this car's results."); return null; }
+          if (R.entries.some(x => x.id !== en.id && x.series_id === en.series_id && x.year === year && String(x.car_number || "") === n)) { $("#rx-num").focus(); alert(`#${n} is already one of your cars in ${s?.name || "this championship"}.`); return null; }
+          $("#rx-num").value = n;
+        }
+        return { year, show_results: $("#rx-res").getAttribute("aria-checked") === "true", color: /^#[0-9A-F]{6}$/i.test(color) ? color : COLORS[0], car_number: $("#rx-num").value.trim() || null, team: $("#rx-team").value.trim() || null, teammates: $("#rx-mates").value.split(",").map(x => x.trim()).filter(Boolean), vehicle_id: vehicle?.id || null }; } });
     if (!r) return;
     if (r.__delete) return save(() => api(`entries?id=eq.${en.id}`, { method: "DELETE" }), "Removed");
     save(async () => {
@@ -895,7 +908,7 @@
     // your season
     const lg = s => s?.logo_url ? `<img src="${esc(s.logo_url)}" alt="">` : `<span class="rx-lgt">${esc(s?.short_name || "")}</span>`;
     const strip = document.createElement("section"); strip.className = "rx-season rx-only"; strip.id = "rx-season";
-    strip.innerHTML = `<div class="rx-season-h"><div><b>Your season</b><span>${R.entries.length ? `${R.entries.length} championship${R.entries.length > 1 ? "s" : ""}` : "Add the championships you race in"}</span></div><button class="rx-b pri" id="rx-add">${PLUS} Add</button></div>
+    strip.innerHTML = `<div class="rx-season-h"><div><b>Your season</b><span>${(() => { const n = new Set(R.entries.map(e => e.series_id)).size, c = R.entries.length; return !c ? "Add the championships you race in" : `${n} championship${n > 1 ? "s" : ""}${c > n ? ` · ${c} cars` : ""}`; })()}</span></div><button class="rx-b pri" id="rx-add">${PLUS} Add</button></div>
       ${R.entries.length ? `<div class="rx-rows">${R.entries.map(e => { const d = [(e.series?.classes || []).length > 1 && e.category ? esc(e.category) : "", e.car_number ? "#" + esc(e.car_number) : "", esc(e.team || ""), esc(e.vehicles?.name || "")].filter(Boolean); return `<button class="rx-row" data-e="${e.id}" style="--c:${esc(e.color || "#8a8d96")}"><span class="rx-row-lg">${lg(e.series)}</span><span class="rx-row-t"><b>${esc(e.series?.name || "")}</b><small class="${d.length ? "" : "warn"}">${d.length ? d.join(" · ") : "Add your number, team and car"}</small></span><span class="rx-row-y">${e.year}</span>${CHEV}</button>`; }).join("")}</div>` : ""}`;
     const anchor = $("#cd") || $("#ffdd") || $("#list");
     anchor.parentNode.insertBefore(strip, anchor);
@@ -1032,7 +1045,7 @@
     // car window: your car photo + entry
     document.addEventListener("click", e => {
       const b = e.target.closest(".car-btn, .cd-car"); if (!b || document.body.classList.contains("rx-view")) return;
-      setTimeout(() => { const en = entryOf(b.dataset.series), body = $("#tt-body"); if (!en || !body) return; body.insertAdjacentHTML("afterbegin", `<div class="rx-only" style="display:flex;gap:8px;justify-content:center;margin:0 0 14px;flex-wrap:wrap"><button class="rx-b pri" id="rx-carph">${CAM.replace("<svg", '<svg width="16" height="16"')} ${en.car_photo_url ? "Change car photo" : "Add your car photo"}</button><button class="rx-b" id="rx-caredit">${PEN.replace("<svg", '<svg width="15" height="15"')} Edit entry</button></div>`);
+      setTimeout(() => { const en = entryOf(b.dataset.series), body = $("#tt-body"); if (!en || !body || R.entries.filter(x => x.series?.slug === b.dataset.series).length > 1) return; body.insertAdjacentHTML("afterbegin", `<div class="rx-only" style="display:flex;gap:8px;justify-content:center;margin:0 0 14px;flex-wrap:wrap"><button class="rx-b pri" id="rx-carph">${CAM.replace("<svg", '<svg width="16" height="16"')} ${en.car_photo_url ? "Change car photo" : "Add your car photo"}</button><button class="rx-b" id="rx-caredit">${PEN.replace("<svg", '<svg width="15" height="15"')} Edit entry</button></div>`);
         $("#rx-caredit").onclick = () => { $("#tt-close")?.click(); editEntry(en); };
         $("#rx-carph").onclick = async () => { const f = await pickFile(); if (!f) return; save(async () => { const u = await upload(await safePicture(f, false, 1600), `cars/${R.profile.id}-${Date.now()}.jpg`); await upd("entries", en.id, { car_photo_url: u }); }, "Car photo saved"); }; }, 0);
     }, true);

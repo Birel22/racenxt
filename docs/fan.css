@@ -623,3 +623,11 @@ html.embed .page-cue,html.embed #rx-gotoedit{display:none!important}
   .hero .socials a{width:7.65cqw;height:7.65cqw}
   .hero .socials svg{width:4.4cqw;height:4.4cqw}
 }
+
+/* a team with several cars in one championship */
+.tt-multi{justify-self:end;display:flex;flex-direction:column;align-items:flex-end;gap:4px;padding:2px 0}
+.tt-mr{display:inline-flex;align-items:center;gap:7px}
+.tt-mr small{font:700 12px/1 'Barlow Condensed';letter-spacing:.04em;color:var(--muted);min-width:28px;text-align:right}
+.tt-modal.selecting .tt-row .tt-multi{display:none}
+.car-one + .car-one{margin-top:22px;padding-top:20px;border-top:1px solid var(--line)}
+.car-one-h{margin:0 0 10px;font:700 19px/1.1 'Barlow Condensed',Barlow,sans-serif;letter-spacing:.01em}

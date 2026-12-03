@@ -304,7 +304,7 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
   for (const ev of events) {
     const evSess = sessions.filter(s => (s.event_id ? s.event_id === ev.id : s.date >= addDays(ev.start_date, -1) && s.date <= addDays(ev.end_date || ev.start_date, 1)) && s.when <= nowIso);
     const ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(qualifying,race)&select=id,type,label,local_start`);
-    const existing: any[] = await db(`results?event_id=eq.${ev.id}&select=id,profile_id,session_key,official,pos_class,pos_overall,pos_rookie,status`);
+    const existing: any[] = await db(`results?event_id=eq.${ev.id}&select=id,profile_id,session_key,car_key,official,pos_class,pos_overall,pos_rookie,status`);
     for (const s of evSess) {
       let got: any = null;
       try { got = await s.load(); } catch (_) { got = null; }
@@ -324,12 +324,13 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
         // teams: their car number decides (a team owns its numbers)
         const row = a.profiles?.kind === "team" ? byNum : byName.find(r => r.num === num) || (byName.length === 1 ? byName[0] : null) || byName.find(r => sameCls(a.category, r.cls)) || (byNum && !byNum.drivers ? byNum : null);
         if (!row) continue;
-        const rec = { event_id: ev.id, profile_id: a.profile_id, session_id: sessionId, session_key: s.folder, session_type: s.type, session_label: s.label, local_start: s.when, car_number: row.num, class_name: row.cls || null, pos_class: row.pic, pos_overall: row.pos, pos_rookie: row.rookie_pos ?? null, status: row.status, official: pick.official, source_url: pick.url };
+        const ck = a.profiles?.kind === "team" ? String(row.num ?? "") : "";
+        const rec = { event_id: ev.id, profile_id: a.profile_id, car_key: ck, session_id: sessionId, session_key: s.folder, session_type: s.type, session_label: s.label, local_start: s.when, car_number: row.num, class_name: row.cls || null, pos_class: row.pic, pos_overall: row.pos, pos_rookie: row.rookie_pos ?? null, status: row.status, official: pick.official, source_url: pick.url };
         if (opt.dry) { out.found.push({ athlete: a.profiles.display_name, race: ev.name, session: s.label, car: row.num, cls: row.cls, pos_class: row.pic, pos_overall: row.pos, pos_rookie: row.rookie_pos ?? null, status: row.status, official: pick.official, file: pick.url.split('/').slice(-2).join('/') }); continue; }
-        const old = existing.find(x => x.profile_id === a.profile_id && x.session_key === s.folder);
+        const old = existing.find(x => x.profile_id === a.profile_id && x.session_key === s.folder && (x.car_key || "") === ck);
         if (old && old.official && !pick.official) { out.unchanged++; continue; }   // a provisional result never replaces the official one
         if (old && old.official === rec.official && old.pos_class === rec.pos_class && old.pos_overall === rec.pos_overall && old.pos_rookie === rec.pos_rookie && old.status === rec.status) { out.unchanged++; continue; }
-        await db("results?on_conflict=event_id,profile_id,session_key", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ ...rec, checked_at: new Date().toISOString() }) });
+        await db("results?on_conflict=event_id,profile_id,session_key,car_key", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ ...rec, checked_at: new Date().toISOString() }) });
         out.published++;
       }
     }

@@ -41,7 +41,9 @@
   function build(raw) {
     const { prof, entries, overrides, sponsors, events, sessions, mine = [], results = [] } = raw;
     const resBy = {}; for (const r of results) (resBy[r.event_id] = resBy[r.event_id] || []).push(r);
-    const hideRes = new Set(entries.filter(en => en.show_results === false).map(en => en.series_id));   // the athlete switched results off for this championship
+    // the athlete switched results off for this championship (a team: for every car of it, or for one car)
+    const hideRes = new Set(entries.filter(en => en.show_results === false && entries.filter(x => x.series_id === en.series_id).every(x => x.show_results === false)).map(en => en.series_id));
+    const hideCar = new Set(entries.filter(en => en.show_results === false && en.car_number).map(en => en.series_id + "|" + en.car_number));
     const hidden = new Set(overrides.filter(o => o.hidden).map(o => o.event_id));
     // the athlete's own add-ons to a race: official sessions they hid, their own schedule items and links (this page only)
     const hidSess = new Set(overrides.flatMap(o => o.hidden_sessions || []));
@@ -54,10 +56,12 @@
       if (!series.find(x => x.slug === s.slug)) series.push(s);
       logo[s.slug] = s.logo_url || ""; label[s.slug] = s.short_name; official[s.slug] = s.website_url || "";
       /* where to watch: the championship's stream + list of broadcasters; a race can have its own page (ev.watch) */ watch[s.slug] = s.stream_url || ""; tv[s.slug] = s.broadcasters_url || ""; timing[s.slug] = s.timing_url || ""; color[s.slug] = en.color || "#8a8d96"; square[s.slug] = s.slug === "wec";
-      team[s.slug] = { num: en.car_number || "", team: en.team || "", mates: en.teammates || [] };
+      // a team can run several cars in one championship: team[slug] is the first car, team[slug].list every car
+      const tc = { num: en.car_number || "", team: en.team || "", mates: en.teammates || [], car: en.vehicles ? en.id : "" };
+      if (team[s.slug]) team[s.slug].list.push(tc); else team[s.slug] = { ...tc, list: [tc] };
       if (en.vehicles) {
         // specs from the library, photo = the user's own livery
-        carOf[s.slug] = en.id;
+        if (!carOf[s.slug]) carOf[s.slug] = en.id;
         cars[en.id] = { name: en.vehicles.name, img: en.car_photo_url || "", specs: carSpecs(en.vehicles), veh: en.vehicles, bop: !!en.vehicles.bop, kind: window.rnxVehKind ? rnxVehKind(en.vehicles, s.sport) : "" };
       }
     }
@@ -93,7 +97,7 @@
       EVENTS.push({
         s: e.start_date, e: e.end_date, series: sl, id, uuid: e.id, name: e.name, dur: e.duration_label || "",
         where: v.name ? (v.city ? `${v.name} · ${v.city}` : v.name) : "", country: countryOf(v), flag: flagOf(v.country_code),
-        results: (hideRes.has(e.series_id) ? [] : resBy[e.id] || []).sort((a, b) => String(a.local_start).localeCompare(String(b.local_start))).map(r => ({ type: r.session_type, label: r.session_label || "", start: r.local_start, session: r.session_id, pic: r.pos_class, pos: r.pos_overall, rk: r.pos_rookie || null, cls: r.class_name || "", status: r.status, official: r.official })),
+        results: (hideRes.has(e.series_id) ? [] : (resBy[e.id] || []).filter(r => !r.car_key || !hideCar.has(e.series_id + "|" + r.car_key))).sort((a, b) => String(a.local_start).localeCompare(String(b.local_start))).map(r => ({ type: r.session_type, label: r.session_label || "", start: r.local_start, session: r.session_id, pic: r.pos_class, pos: r.pos_overall, rk: r.pos_rookie || null, car: r.car_key || "", cls: r.class_name || "", status: r.status, official: r.official })),
         note: notes[e.id] || e.note || undefined, watch: e.watch_url || "", timing: e.timing_url || "", carKey, links: [...(e.links || []), ...(ovLinks[e.id] || [])].filter(l => l && /^https?:\/\//.test(l.url || ""))
       });
       // sessions of the athlete's class + sessions for everyone (karting: each class has its own; WEC/ELMS: split qualifying)

@@ -110,6 +110,9 @@ const resPos = r => r.status && r.status !== "classified" ? T("st_" + r.status) 
 // P1 gold, P2 silver, P3 bronze, the rest white
 const podium = r => r.status === "classified" && r.pic >= 1 && r.pic <= 3 ? ` p${r.pic}` : "";
 // the session result: the position, and the rookie position next to it when the driver is a rookie
+// a team with several cars in a championship: each result says which car
+const multiCar = sl => ((TEAM[sl] || {}).list || []).length > 1;
+const resCells = (list, sl) => list.length === 1 && !multiCar(sl) ? resCell(list[0]) : `<span class="tt-multi">${list.map(r => `<span class="tt-mr">${r.car ? `<small>#${esc(r.car)}</small>` : ""}${resCell(r)}</span>`).join("")}</span>`;
 const resCell = r => { const main = `<span class="tt-pos${podium(r)}" title="${T("results")}">${resPos(r)}</span>`; if (!(r.rk && r.status === "classified")) return main; return `<span class="tt-res"><span class="tt-rk${r.rk <= 3 ? " p" + r.rk : ""}">${T("rookie")} P${r.rk}</span>${main}</span>`; };
 function monthHtml(k, evs, multiY){
   return [k].map(k => { const m = +k.slice(5,7)-1, yr = +k.slice(0,4); return `
@@ -163,7 +166,7 @@ function fillTT(i){
   let html = "", ft = "";
   const res = (ev.results || []).filter(r => resPos(r));
   const over = evDone(ev, NOW()) && res.length > 0;   // weekend over: the schedule becomes the results
-  if (!t && over) html += `<div class="tt-day"><b>${T("results")}</b>${res.map(r => `<div class="tt-row has-res"><span></span><span>${esc(r.label || T("raceWord"))}</span>${resCell(r)}</div>`).join("")}</div>`;   // results without a schedule
+  if (!t && over) html += `<div class="tt-day"><b>${T("results")}</b>${(() => { const g = []; res.forEach(r => { const k = (r.label || "") + "|" + r.start; let x = g.find(y => y.k === k); if (!x) g.push(x = { k, r, list: [] }); x.list.push(r); }); return g.map(x => `<div class="tt-row has-res"><span></span><span>${esc(x.r.label || T("raceWord"))}</span>${resCells(x.list, ev.series)}</div>`).join(""); })()}</div>`;   // results without a schedule
   if (t){
     const viewerTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const zone = ttMode === "track" ? t.tz : viewerTz;
@@ -176,8 +179,8 @@ function fillTT(i){
       const tm = dt.toLocaleTimeString(TLOC(), RNX_U.tOpts({timeZone:zone}));
       let g = days[days.length-1]; if (!g || g.label !== dl) { g = {label:dl, rows:[]}; days.push(g); }
       const nowT = NOW(), isLive = sesStart(s) <= nowT && nowT < sesEnd(s), isDone = nowT >= sesEnd(s);
-      const rr = res.find(r => r.session ? r.session === s.id : r.type === s.type && r.start && Math.abs(Date.parse(r.start + "Z") - Date.parse(s.date + "T" + s.time + ":00Z")) <= 3 * 36e5);
-      g.rows.push(`<label class="tt-row pick${isDone && !over ? " done" : ""}${isLive ? " is-live" : ""}${rr ? " has-res" : ""}"><span>${tm}</span><span>${isLive ? '<span class="live-badge sm"><i></i>LIVE</span>' : ""}${esc(L(s.label))}</span><input type="checkbox" class="tt-pick" data-k="${k}" aria-label="${esc(L(s.label))}"><i class="box" aria-hidden="true"></i>${rr ? resCell(rr) : over ? "<span></span>" : `<button type="button" class="cal-ico" data-k="${k}" aria-label="${T("addOne")} – ${esc(L(s.label))}" title="${T("addOne")}">${CALICON}</button>`}</label>`);
+      const rl = res.filter(r => r.session ? r.session === s.id : r.type === s.type && r.start && Math.abs(Date.parse(r.start + "Z") - Date.parse(s.date + "T" + s.time + ":00Z")) <= 3 * 36e5), rr = rl[0];
+      g.rows.push(`<label class="tt-row pick${isDone && !over ? " done" : ""}${isLive ? " is-live" : ""}${rr ? " has-res" : ""}"><span>${tm}</span><span>${isLive ? '<span class="live-badge sm"><i></i>LIVE</span>' : ""}${esc(L(s.label))}</span><input type="checkbox" class="tt-pick" data-k="${k}" aria-label="${esc(L(s.label))}"><i class="box" aria-hidden="true"></i>${rr ? resCells(rl, ev.series) : over ? "<span></span>" : `<button type="button" class="cal-ico" data-k="${k}" aria-label="${T("addOne")} – ${esc(L(s.label))}" title="${T("addOne")}">${CALICON}</button>`}</label>`);
     });
     html += days.map(g => `<div class="tt-day"><b>${esc(g.label)}</b>${g.rows.join("")}</div>`).join("");
     if (!over) ft = `<div class="pick-area"><div class="pick-bar"><button type="button" class="pick-cancel">${T("cancel")}</button><button type="button" class="pick-toggle">${T("selectAll")}</button></div><button type="button" class="cal-all" disabled>${CALICON}<span class="cal-all-txt">${T("pickNone")}</span></button></div>`;
@@ -274,8 +277,18 @@ const TEAM = RNX.team;
 const CARS = RNX.cars;
 function fillCar(series){
   const c = CARS[CAR_OF[series]], tm = TEAM[series]; if (!c) return;
+  // a team page: the team's name, its drivers (the team itself isn't a driver)
+  const box = t => `<div class="team-box"><span class="team-num">#${esc(t.num)}</span><div><b>${esc(IS_TEAM ? P.display_name : t.team)}</b>${(IS_TEAM ? t.mates : [P.display_name, ...t.mates]).length ? `<span>${T("drivers")}: ${(IS_TEAM ? t.mates : [P.display_name, ...t.mates]).map(esc).join(", ")}</span>` : ""}</div></div>`;
+  if (multiCar(series)) {
+    // several cars: one block per car (photo, number, drivers, specs when the car is in the library)
+    const L2 = tm.list;
+    document.getElementById("tt-hdc").innerHTML = `<div class="tt-head ${series}"><h3 id="tt-title">${esc(LABEL[series])}</h3><small>${L2.map(t => "#" + esc(t.num)).join(" · ")}</small></div>`;
+    document.getElementById("tt-body").innerHTML = L2.map(t => { const k = CARS[t.car]; return `<section class="car-one">${k ? `<h4 class="car-one-h">${esc(k.name)}</h4>` : ""}${k && k.img ? `<img class="car-img" src="${k.img}" alt="${esc(k.name)}">` : ""}${box(t)}${k ? `<div class="car-specs">${(k.veh && window.RNX_CARSPECS ? RNX_CARSPECS(k.veh) : k.specs).map(([a, v]) => `<div class="spec"><span>${esc(L(a))}</span><span>${esc(L(v))}</span></div>`).join("")}</div>` : ""}</section>`; }).join("");
+    document.getElementById("tt-ft").innerHTML = "";
+    return;
+  }
   document.getElementById("tt-hdc").innerHTML = `<div class="tt-head ${series}"><h3 id="tt-title">${esc(c.name)}</h3><small>${LABEL[series]}${tm ? " · #" + tm.num : ""}</small></div>`;
-  const teamBlock = tm ? `<div class="team-box"><span class="team-num">#${tm.num}</span><div><b>${esc(tm.team)}</b><span>${T("drivers")}: ${[P.display_name, ...tm.mates].map(esc).join(", ")}</span></div></div>` : "";
+  const teamBlock = tm ? box(tm) : "";
   document.getElementById("tt-body").innerHTML = `${c.img ? `<img class="car-img" src="${c.img}" alt="${esc(c.name)}">` : ""}${teamBlock}<div class="car-specs">${(c.veh && window.RNX_CARSPECS ? RNX_CARSPECS(c.veh) : c.specs).map(([k,v]) => `<div class="spec"><span>${esc(L(k))}</span><span>${esc(L(v))}</span></div>`).join("")}</div>${c.bop ? `<p class="bop-note" style="margin:14px 0 0;font-size:12px;line-height:1.4;opacity:.62">${T("bopNote")}</p>` : ""}${RNX_U.convertible(c.veh) ? `<div class="u-sw"><span role="group" aria-label="${T("units")}"><button type="button" data-u="metric" aria-pressed="${!RNX_U.imperial()}">${T("unitsM")}</button><button type="button" data-u="imperial" aria-pressed="${RNX_U.imperial()}">${T("unitsI")}</button></span></div>` : ""}`;
   document.getElementById("tt-body").querySelectorAll(".u-sw [data-u]").forEach(b => b.onclick = () => { RNX_U.setUnits(b.dataset.u); fillCar(series); document.querySelector(`.u-sw [data-u="${b.dataset.u}"]`)?.focus(); });
   document.getElementById("tt-ft").innerHTML = "";
@@ -323,7 +336,7 @@ function shareMsg(ev, dl){
   const lines = [
     `🏁 *${P.display_name} · ${L(ev.name)}*`,
     `🏆 ${T("n_" + ev.series)} · ⏱️ ${ev.dur}`,
-    tm ? `🚗 #${tm.num} ${tm.team}` : "",
+    tm ? (IS_TEAM ? `🚗 ${tm.list.map(t => "#" + t.num).join(" · ")}` : `🚗 #${tm.num} ${tm.team}`) : "",
     `📍 ${L(ev.where).split(" · ")[0]}, ${L(ev.country)} ${ev.flag}`,
     `📅 ${dl.big} ${dl.small} ${ev.s.slice(0,4)}`,
     ""

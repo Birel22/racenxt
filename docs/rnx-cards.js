@@ -194,7 +194,6 @@
     const ax = W / 2 + w / 2 + 4, ay = y - 10;
     ctx.strokeStyle = OR; ctx.lineWidth = 3.5; ctx.lineCap = "round"; ctx.lineJoin = "round";
     ctx.beginPath(); ctx.moveTo(ax - 8, ay - 5); ctx.lineTo(ax, ay + 3); ctx.lineTo(ax + 8, ay - 5); ctx.stroke();
-    the(ctx, W - 72, y - 9, 24, .55);
     if (o.ghost) {   // only in the app's preview: where the link sticker goes
       ctx.save(); ctx.setLineDash([12, 10]); ctx.lineWidth = 2.5; ctx.strokeStyle = "rgba(255,255,255,.4)";
       rr(ctx, W / 2 - 230, y + 24, 460, 70, 18); ctx.stroke(); ctx.restore();

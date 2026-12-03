@@ -468,6 +468,8 @@
     // draw: the card being looked at first (and its image, ready for sharing), the others right after
     let raf = 0;
     const blobOf = k => { S2.blobs[k] = null; const c = document.createElement("canvas"); drawK(c, k, data(), opts(false)); c.toBlob(b => { S2.blobs[k] = b; }, k === "clear" ? "image/png" : "image/jpeg", .92); };
+    // every card drawn again right now (not waiting for the next frame): used once the AI has placed the text
+    function redrawAll() { cancelAnimationFrame(raf); const d = data(); KINDS4.forEach(k => { drawK(canv[k], k, d, opts(true)); blobOf(k); }); if (S2.adj) drawK(adjC, S2.kind, d, opts(true)); }
     function render(quick) {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
@@ -645,17 +647,17 @@
       list.onclick = e => { const b = e.target.closest(".wt-tzp-o"); if (!b) return; saved.tz2 = b.dataset.z || ""; saved.tz2city = b.dataset.z ? b.dataset.c : ""; keep(); syncControls(); render(true); close(); };
     }
 
-    X.$("#wt-sh-ev").onchange = async e => { S2.ev = upcoming.find(x => (x.uuid || x.id) === e.target.value) || upcoming[0]; await Promise.all([refreshPhoto(), refreshBrand()]); setKind(suggest(), "instant"); render(); await analyse(); render(); };
+    X.$("#wt-sh-ev").onchange = async e => { S2.ev = upcoming.find(x => (x.uuid || x.id) === e.target.value) || upcoming[0]; S2.layout = null; await Promise.all([refreshPhoto(), refreshBrand()]); setKind(suggest(), "instant"); render(); await analyse(); redrawAll(); };
     X.$("#wt-sh-ph").onclick = async () => {
       const f = await X.pickFile(); if (!f) return;
       const btn = X.$("#wt-sh-ph"), lab = btn.querySelector("span"); btn.disabled = true; lab.textContent = "Uploading…";
       try {
         const u = await X.upload(await X.safePicture(f, false, 1800), `share/${p.id}-${Date.now()}.jpg`);
-        saved.photos[evKey()] = u; saved.frames[u] = { z: 1 }; keep(); await refreshPhoto(); render(); await analyse(); render();
+        saved.photos[evKey()] = u; saved.frames[u] = { z: 1 }; keep(); S2.layout = null; await refreshPhoto(); render(); await analyse(); redrawAll();
       } catch (e) { alert("Couldn't upload the photo: " + e.message); }
       btn.disabled = false; lab.textContent = "Change photo";
     };
-    X.$("#wt-sh-reset").onclick = async () => { delete saved.photos[evKey()]; keep(); await refreshPhoto(); render(); await analyse(); render(); };
+    X.$("#wt-sh-reset").onclick = async () => { delete saved.photos[evKey()]; keep(); S2.layout = null; await refreshPhoto(); render(); await analyse(); redrawAll(); };
 
     X.$("#wt-sh-copy").onclick = async () => {
       const b = X.$("#wt-sh-copy");
@@ -691,7 +693,7 @@
         await rnxCards.fontsReady();
         await Promise.all([refreshPhoto(), refreshLogos(), refreshBrand()]);
         setKind(suggest(), "instant"); render();
-        await analyse(); render();
+        await analyse(); redrawAll();
       })().catch(e => { console.warn(e); ready = null; });
       else if (S2.kind) setTimeout(() => setKind(S2.kind, "instant"), 30);
     };

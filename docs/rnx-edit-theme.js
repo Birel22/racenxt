@@ -44,7 +44,7 @@
       .sty-tiles{display:flex;justify-content:center;gap:8px}
       .sty-t{flex:1;max-width:66px;display:grid;justify-items:center;gap:6px;padding:0;border:0;background:none;color:#8a8d96;font:600 11px/1.1 Barlow,system-ui,sans-serif;text-align:center;cursor:pointer}
       .sty-t span{position:relative;width:100%;aspect-ratio:1;border-radius:14px;background:var(--b);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);overflow:hidden;transition:transform .15s}
-      .sty-t span::before{content:"";position:absolute;left:18%;right:18%;bottom:18%;height:30%;border-radius:5px;background:var(--p);box-shadow:inset 3px 0 0 var(--a)}
+      .sty-t span::before{content:"";position:absolute;left:14%;right:14%;bottom:14%;height:40%;border-radius:6px;background:var(--p);box-shadow:inset 0 0 0 1px var(--l),inset 3px 0 0 var(--a)}
       .sty-t span::after{content:"";position:absolute;left:18%;top:20%;width:46%;height:9%;border-radius:2px;background:var(--a)}
       .sty-t[aria-checked="true"]{color:#f2f2ef}.sty-t[aria-checked="true"] span{box-shadow:0 0 0 2px #0a0b0e,0 0 0 4px #f2f2ef}
       .sty-t:hover span{transform:translateY(-1px)}
@@ -74,7 +74,7 @@
       const src = X.R.pageUrl + "?embed=1&t=" + Date.now() + "&style=" + encodeURIComponent(JSON.stringify(cur));   // t: always the latest page, never a cached copy
       const ids = Object.keys(T);
       const tiles = ids.map((k, n) => { const t = T[k], gap = n && T[ids[n - 1]].group !== t.group ? `<i class="sty-gap" aria-hidden="true"></i>` : "";
-        return `${gap}<button type="button" class="sty-t" role="radio" data-th="${k}" title="${t.group} · ${t.name}" style="--b:${t.bg};--p:${t.panel};--a:${t.accent}"><span></span>${t.name}</button>`; }).join("");
+        return `${gap}<button type="button" class="sty-t" role="radio" data-th="${k}" title="${t.group} · ${t.name}" style="--b:${t.bg};--p:${t.panel};--a:${t.accent};--l:${t.cline}"><span></span>${t.name}</button>`; }).join("");
       const ov = document.createElement("div"); ov.className = "sty"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "Your style");
       ov.innerHTML = `<div class="sty-h"><button type="button" id="sty-x">Cancel</button><b>Your style</b><button type="button" id="sty-ok">Save</button></div>
         <div class="sty-stage"><div class="sty-ph"><i class="ld">Loading your page…</i><iframe title="Preview of your page" src="${X.esc(src)}" tabindex="-1"></iframe></div></div>

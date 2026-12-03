@@ -188,14 +188,22 @@
 
   // ---------- page styles: a few complete looks designed by us (dark, light, colourful) + the accent colour ----------
   // Every colour of the page comes from these: background, cards, lines, text, shades over the photo.
+  // page: bg / text / muted / dim / line / line2 / tint · cards: panel / panel2 / hover / cbg (inside a card) / ctext / cmuted / cdim / cline / cline2 / ctint
   window.rnxThemes = {
-    carbon:   { name: "Carbon",        group: "Dark",      mode: "dark",  bg: "#0d0e11", panel: "#16181d", panel2: "#1c1f25", hover: "#23262d", line: "#2a2d35", line2: "#3d4049", text: "#f2f2ef", muted: "#9a9ca3", dim: "#6c6f77", tint: "#ffffff", accent: "#ff9a1f" },
-    midnight: { name: "Midnight",      group: "Dark",      mode: "dark",  bg: "#0b1020", panel: "#121a2e", panel2: "#172038", hover: "#1d2843", line: "#263252", line2: "#34426a", text: "#eef1f7", muted: "#9aa5bd", dim: "#6b7690", tint: "#e8eeff", accent: "#8cc8ff" },
-    paddock:  { name: "Paddock",       group: "Light",     mode: "light", bg: "#f3efe7", panel: "#fbf9f4", panel2: "#f1ece2", hover: "#e9e3d6", line: "#e2dbcd", line2: "#cbc2b0", text: "#17171a", muted: "#66625a", dim: "#98928a", tint: "#1a1a1e", accent: "#c8431c" },
-    silver:   { name: "Silver",        group: "Light",     mode: "light", bg: "#eceef1", panel: "#f9fafb", panel2: "#eff1f4", hover: "#e4e8ed", line: "#dde1e6", line2: "#c3c9d1", text: "#101318", muted: "#5a636e", dim: "#8b939d", tint: "#12161b", accent: "#2457d6" },
-    rosso:    { name: "Rosso",         group: "Colourful", mode: "dark",  bg: "#4b0e12", panel: "#5a1418", panel2: "#63181d", hover: "#6e1d23", line: "#7a2a2f", line2: "#93393f", text: "#f8efe4", muted: "#dcbcb2", dim: "#b4908a", tint: "#fff1e6", accent: "#f3c35a" },
-    racing:   { name: "British Green", group: "Colourful", mode: "dark",  bg: "#0f2b20", panel: "#143528", panel2: "#183c2e", hover: "#1d4536", line: "#26503f", line2: "#336450", text: "#f4efe1", muted: "#bcc6b4", dim: "#8e9e8c", tint: "#f6f1e2", accent: "#dcb66e" },
-    gulf:     { name: "Gulf",          group: "Colourful", mode: "light", bg: "#a9d4ea", panel: "#c3e2f2", panel2: "#b6dbef", hover: "#a2cfe6", line: "#8dc1dc", line2: "#6aa9ca", text: "#0c2236", muted: "#2d5470", dim: "#4f7896", tint: "#0c2236", accent: "#f2691e" },
+    carbon:  { name: "Carbon",        group: "Classic",  mode: "dark",  cmode: "dark",  bg: "#0d0e11", text: "#f2f2ef", muted: "#9a9ca3", dim: "#6c6f77", line: "#2a2d35", line2: "#3d4049", tint: "#ffffff",
+               panel: "#16181d", panel2: "#1c1f25", hover: "#23262d", cbg: "#0d0e11", ctext: "#f2f2ef", cmuted: "#9a9ca3", cdim: "#6c6f77", cline: "#2a2d35", cline2: "#3d4049", ctint: "#ffffff", accent: "#ff9a1f" },
+    paddock: { name: "Paddock",       group: "Classic",  mode: "light", cmode: "light", bg: "#f3efe7", text: "#17171a", muted: "#66625a", dim: "#98928a", line: "#e2dbcd", line2: "#cbc2b0", tint: "#1a1a1e",
+               panel: "#fbf9f4", panel2: "#f1ece2", hover: "#e9e3d6", cbg: "#f3efe7", ctext: "#17171a", cmuted: "#66625a", cdim: "#98928a", cline: "#e2dbcd", cline2: "#cbc2b0", ctint: "#1a1a1e", accent: "#c8431c" },
+    ink:     { name: "Ink",           group: "Contrast", mode: "light", cmode: "dark",  bg: "#f2f1ed", text: "#121316", muted: "#5f5e5a", dim: "#8f8d87", line: "#dcdad3", line2: "#c4c1b8", tint: "#121316",
+               panel: "#121316", panel2: "#1c1d21", hover: "#25262b", cbg: "#0b0b0d", ctext: "#f4f3ef", cmuted: "#9d9ca0", cdim: "#6f6e73", cline: "#2a2b30", cline2: "#3c3d43", ctint: "#ffffff", accent: "#ff5a1f" },
+    monaco:  { name: "Monaco",        group: "Contrast", mode: "dark",  cmode: "light", bg: "#0b1426", text: "#f2ede2", muted: "#9aa6bd", dim: "#6c7891", line: "#1e2a44", line2: "#2c3a5a", tint: "#f2ede2",
+               panel: "#f6f1e6", panel2: "#ece5d6", hover: "#e3dac8", cbg: "#ece5d6", ctext: "#0f1a30", cmuted: "#5f6577", cdim: "#8f93a0", cline: "#e0d7c4", cline2: "#cbbfa7", ctint: "#0f1a30", accent: "#d8b25a" },
+    riviera: { name: "Riviera",       group: "Colour",   mode: "light", cmode: "dark",  bg: "#f4ede1", text: "#13233f", muted: "#5b6478", dim: "#8d93a1", line: "#e3d9c8", line2: "#cfc3ae", tint: "#13233f",
+               panel: "#13233f", panel2: "#1a2d4f", hover: "#22375d", cbg: "#0e1b33", ctext: "#f6efe2", cmuted: "#aab4c8", cdim: "#7d89a0", cline: "#2a3e63", cline2: "#3a5079", ctint: "#f6efe2", accent: "#ff6b4a" },
+    british: { name: "British Green", group: "Colour",   mode: "light", cmode: "dark",  bg: "#efeadd", text: "#0f2a20", muted: "#5a645b", dim: "#8c948a", line: "#ddd6c5", line2: "#c7bfab", tint: "#0f2a20",
+               panel: "#10392b", panel2: "#164536", hover: "#1c5040", cbg: "#0b2e22", ctext: "#f3eedf", cmuted: "#b5c2b0", cdim: "#86978a", cline: "#235644", cline2: "#2f6a55", ctint: "#f3eedf", accent: "#c9a24a" },
+    gulf:    { name: "Gulf",          group: "Colour",   mode: "light", cmode: "light", bg: "#a8d5ec", text: "#0c2236", muted: "#2c516b", dim: "#4e7592", line: "#8cc2de", line2: "#6aa9ca", tint: "#0c2236",
+               panel: "#ffffff", panel2: "#eef6fb", hover: "#e2eff7", cbg: "#e8f3f9", ctext: "#0c2236", cmuted: "#4f6b80", cdim: "#7e95a6", cline: "#d3e6f1", cline2: "#b4d3e6", ctint: "#0c2236", accent: "#f26a1d" },
   };
   window.rnxAccents = [["Orange", "#ff9a1f"], ["Racing red", "#e8352f"], ["Ice", "#7cc4ff"], ["Cobalt", "#2457d6"], ["Gold", "#d9b56c"], ["Volt", "#c8f031"], ["Mint", "#3fcf9f"], ["Violet", "#9b7bff"]];
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(",");
@@ -207,16 +215,18 @@
       "--bg": t.bg, "--panel": t.panel, "--panel2": t.panel2, "--hover": t.hover, "--line": t.line, "--line2": t.line2,
       "--text": t.text, "--muted": t.muted, "--dim": t.dim,
       "--bg-rgb": rgb(t.bg), "--panel-rgb": rgb(t.panel), "--panel2-rgb": rgb(t.panel2), "--text-rgb": rgb(t.text), "--muted-rgb": rgb(t.muted), "--tint": rgb(t.tint),
+      "--cbg": t.cbg, "--ctext": t.ctext, "--cmuted": t.cmuted, "--cdim": t.cdim, "--cline": t.cline, "--cline2": t.cline2,
+      "--ctint": rgb(t.ctint), "--ctext-rgb": rgb(t.ctext), "--cmuted-rgb": rgb(t.cmuted), "--cbg-rgb": rgb(t.cbg),
       "--accent": accent,
       // on a light page the accent words get a touch darker so they stay readable
       "--accent-ink": t.mode === "light" ? `color-mix(in srgb,${accent} 78%,#000)` : accent,
-      "mode": t.mode
+      "mode": t.mode, "cmode": t.cmode
     };
   };
   window.rnxApplyTheme = function (theme, keep = true, doc = document) {
     const v = rnxThemeVars(theme), root = doc.documentElement;
-    Object.entries(v).forEach(([k, x]) => { if (k !== "mode") root.style.setProperty(k, x); });
-    root.dataset.mode = v.mode;
+    Object.entries(v).forEach(([k, x]) => { if (k[0] === "-") root.style.setProperty(k, x); });
+    root.dataset.mode = v.mode; root.dataset.cmode = v.cmode;
     doc.querySelector('meta[name="theme-color"]')?.setAttribute("content", v["--bg"]);
     // remembered per page, so the next visit shows the right colours from the first moment
     if (keep) try { localStorage.setItem("rnx_theme:" + (location.pathname.split("/").filter(Boolean)[0] || ""), JSON.stringify(v)); } catch (e) {}

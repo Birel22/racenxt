@@ -165,9 +165,31 @@
   .wt-sh-acts .wt-sh-save.done{border-color:#3b8a54;color:#7fe0a0}
   .wt-sh-acts .wt-sh-save{padding:0 14px}
   .wt-sh-tip{font-size:13px;color:#73767f}
-  .wt-car{--cw:max(180px,min(60vw,290px,calc((100vh - 400px) * .5625)))}
-  @supports (height:100dvh){.wt-car{--cw:max(180px,min(60vw,290px,calc((100dvh - 400px) * .5625)))}}
-  @media (min-width:900px){.wt-car,.wt-car[class]{--cw:max(200px,min(290px,calc((100vh - 400px) * .5625)))}}
+  .wt-car{position:relative;--cw:max(170px,min(64vw,300px,calc((100vh - 372px) * .5625)))}
+  @supports (height:100dvh){.wt-car{--cw:max(170px,min(64vw,300px,calc((100dvh - 372px) * .5625)))}}
+  @media (min-width:900px){.wt-car,.wt-car[class]{--cw:max(200px,min(300px,calc((100vh - 372px) * .5625)))}}
+  .wt-sw2{flex:none;width:var(--cw);scroll-snap-align:center;display:flex;flex-direction:column;gap:7px}
+  .wt-sw2 .wt-slide{scroll-snap-align:none}
+  .wt-slab{text-align:center;font:600 11.5px Barlow,system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#6b6e78;transition:color .25s}
+  .wt-sw2.on .wt-slab{color:#f4f4f2}
+  .wt-dots{display:flex;justify-content:center;gap:6px;margin:8px 0 0}
+  .wt-dots i{width:6px;height:6px;border-radius:99px;background:rgba(255,255,255,.22);transition:width .25s,background .25s}
+  .wt-dots i.on{width:18px;background:#FF5A1F}
+  .wt-sh-top{display:flex;gap:8px;align-items:center;margin:0 0 12px} .wt-sh-top .wt-sh-pick{flex:1;min-width:0;margin:0 !important}
+  .wt-ico{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#f2f2ef;cursor:pointer;transition:background .15s,transform .15s}
+  .wt-ico svg{width:20px;height:20px} .wt-ico:hover{background:rgba(255,255,255,.09)} .wt-ico:active{transform:scale(.95)}
+  .wt-ico:focus-visible{outline:2px solid #FF5A1F;outline-offset:2px} .wt-ico.done{border-color:#3b8a54;color:#7fe0a0} .wt-ico.busy{opacity:.5}
+  .wt-ig{background:linear-gradient(135deg,#feda75,#fa7e1e 30%,#d62976 60%,#962fbf 85%,#4f5bd5);border:0;color:#fff}
+  .wt-sh-phw{position:relative}
+  .wt-sh-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:5;min-width:210px;padding:6px;border-radius:14px;background:#1b1d23;border:1px solid #33363f;box-shadow:0 18px 40px rgba(0,0,0,.5)}
+  .wt-sh-menu[hidden]{display:none}
+  .wt-sh-menu button{display:flex;align-items:center;gap:10px;width:100%;height:44px;padding:0 10px;border:0;border-radius:10px;background:none;color:#f2f2ef;font:500 15px Barlow,system-ui,sans-serif;cursor:pointer;text-align:left}
+  .wt-sh-menu button:hover{background:#262931} .wt-sh-menu svg{width:18px;height:18px;color:#a9abb2}
+  .wt-mi-av{width:22px;height:22px;border-radius:50%;background:#2a2d35 center/cover}
+  #rx-pane-share .wt-sh-acts{margin:12px 0 6px;align-items:center}
+  #rx-pane-share .wt-sh-acts .wt-sh-copy{height:44px;padding:0 18px;border-radius:14px}
+  #rx-pane-share .wt-sh-tip{font-size:12.5px;line-height:1.4;margin:0 auto;max-width:330px}
+  #rx-pane-share .wt-ph-t{font-size:26px;margin:0 0 12px}
 
   /* Adjust page: preview + all options, one screen, no scrolling */
   .wt-adj *,.wt-pane *{box-sizing:border-box}
@@ -411,13 +433,16 @@
     const SLID = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>';
     const PHOTO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 15.5l-4.5-4.5-8 8"/></svg>';
     const DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg>';
+    const IG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6" fill="currentColor"/></svg>';
+    // one screen: race + photo on one line, swipe between the designs (small title above each), icon buttons at the bottom
     const el = pane("rx-pane-share", `${HEAD}
-      <label class="wt-sh-pick"><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Race</span><select id="wt-sh-ev">${upcoming.map(e => `<option value="${e.uuid || e.id}">${X.esc(nmOf(e.name))} · ${fmtR(e.s, e.e)}</option>`).join("")}</select></label>
-      <div class="wt-sh-kinds" role="tablist" aria-label="Card"><span class="wt-kind-ind" aria-hidden="true"></span>${KINDS4.map(k => `<button role="tab" data-k="${k}" aria-selected="false">${NAMES[k]}</button>`).join("")}</div>
-      <div class="wt-sh-photo"><button type="button" class="wt-pill" id="wt-sh-ph">${PHOTO}<span>Change photo</span></button><button type="button" class="wt-pill wt-pill-q" id="wt-sh-reset" hidden>Use profile photo</button></div>
-      <div class="wt-car" id="wt-car">${KINDS4.map(k => `<div class="wt-slide${k === "clear" ? " clear" : ""}" data-k="${k}"><canvas aria-label="${NAMES[k]} card preview"></canvas><button type="button" class="wt-adj-b" data-adj="${k}">${SLID}<span>Adjust</span></button></div>`).join("")}</div>
-      <div class="wt-sh-acts"><button type="button" class="wt-sh-copy" id="wt-sh-copy">${X.COPY}<span>Copy my link</span></button>${canFiles ? `<button type="button" class="wt-sh-save" id="wt-sh-save" aria-label="Save to camera roll" title="Save to camera roll">${DL}<span>Save</span></button>` : ""}<button type="button" class="wt-sh-go" id="wt-sh-go">${canFiles ? X.SHARE : DL}<span>${canFiles ? "Share" : "Download image"}</span></button></div>
-      <p class="wt-sh-tip" id="wt-sh-tip">${canFiles ? "Share → Instagram → Story, then add a <b>Link sticker</b> and paste your link." : "Post the image as a Story, then add a <b>Link sticker</b> with your link."}</p>`);
+      <div class="wt-sh-top"><label class="wt-sh-pick"><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Race</span><select id="wt-sh-ev">${upcoming.map(e => `<option value="${e.uuid || e.id}">${X.esc(nmOf(e.name))} · ${fmtR(e.s, e.e)}</option>`).join("")}</select></label>
+        <div class="wt-sh-phw"><button type="button" class="wt-ico" id="wt-sh-phm" aria-haspopup="menu" aria-expanded="false" aria-label="Photo" title="Photo">${PHOTO}</button>
+          <div class="wt-sh-menu" id="wt-sh-menu" role="menu" hidden><button type="button" role="menuitem" id="wt-sh-ph">${PHOTO}<span>Choose a photo</span></button><button type="button" role="menuitem" id="wt-sh-reset" hidden><span class="wt-mi-av"></span><span>Use profile photo</span></button></div></div></div>
+      <div class="wt-car" id="wt-car">${KINDS4.map(k => `<div class="wt-sw2" data-k="${k}"><div class="wt-slab">${NAMES[k]}</div><div class="wt-slide${k === "clear" ? " clear" : ""}" data-k="${k}"><canvas aria-label="${NAMES[k]} card preview"></canvas><button type="button" class="wt-adj-b" data-adj="${k}">${SLID}<span>Adjust</span></button></div></div>`).join("")}</div>
+      <div class="wt-dots" aria-hidden="true">${KINDS4.map(k => `<i data-k="${k}"></i>`).join("")}</div>
+      <div class="wt-sh-acts"><button type="button" class="wt-sh-copy" id="wt-sh-copy">${X.COPY}<span>Copy my link</span></button><button type="button" class="wt-ico" id="wt-sh-save" aria-label="${canFiles ? "Save to camera roll" : "Download image"}" title="${canFiles ? "Save to camera roll" : "Download image"}">${DL}</button>${canFiles ? `<button type="button" class="wt-ico" id="wt-sh-go" aria-label="Share" title="Share">${X.SHARE}</button><button type="button" class="wt-ico wt-ig" id="wt-sh-ig" aria-label="Post on Instagram" title="Post on Instagram">${IG}</button>` : ""}</div>
+      <p class="wt-sh-tip" id="wt-sh-tip"></p>`);
 
     // the Adjust page: small preview + every option on one screen
     const adj = document.createElement("div"); adj.className = "wt-adj"; adj.setAttribute("role", "dialog"); adj.setAttribute("aria-modal", "true"); adj.setAttribute("aria-labelledby", "wt-adj-t");
@@ -483,6 +508,7 @@
     async function refreshPhoto() {
       const u = photoUrl(); S2.photo = u ? await loadImg(u) : null;
       X.$("#wt-sh-reset").hidden = !saved.photos[evKey()];
+      const av = el.querySelector(".wt-mi-av"); if (av) av.style.backgroundImage = (p.photo_url || p.hero_url) ? `url("${p.photo_url || p.hero_url}")` : "";
       X.$("#wt-sh-z").value = frame().z || 1;
     }
     // AI: where the athlete is in the photo (once per photo; kept on the server and here)
@@ -523,15 +549,15 @@
     }
 
     // card picker + carousel stay in step
-    const car = X.$("#wt-car"), kinds = [...el.querySelectorAll(".wt-sh-kinds [data-k]")], kind_ind = el.querySelector(".wt-kind-ind");
+    const car = X.$("#wt-car"), kinds = [], kind_ind = null;
     function setKind(k, scroll) {
       S2.kind = k;
       kinds.forEach(b => { const on = b.dataset.k === k; b.setAttribute("aria-selected", String(on)); if (on) { kind_ind.style.width = b.offsetWidth + "px"; kind_ind.style.transform = `translateX(${b.offsetLeft - 3}px)`; } });
-      el.querySelectorAll(".wt-slide").forEach(s => s.classList.toggle("on", s.dataset.k === k));
+      el.querySelectorAll(".wt-slide, .wt-sw2, .wt-dots i").forEach(s => s.classList.toggle("on", s.dataset.k === k));
       if (scroll) { const s = el.querySelector(`.wt-slide[data-k="${k}"]`); car.scrollTo({ left: s.offsetLeft - (car.clientWidth - s.offsetWidth) / 2, behavior: scroll === "instant" ? "auto" : "smooth" }); }
       if (!S2.blobs[k]) blobOf(k);
-      const ph = el.querySelector(".wt-sh-photo"); if (ph) ph.style.visibility = k === "clear" ? "hidden" : "";   // no photo on Schedule
-      const tip = X.$("#wt-sh-tip"); if (tip) tip.innerHTML = (k === "clear" ? "No background: place it on your own photo in your Story. " : "") + "Tap <b>Adjust</b> to choose the sessions, partner logos, time zone and more. Don't forget to add your page link.";
+      const ph = el.querySelector(".wt-sh-phw"); if (ph) ph.style.visibility = k === "clear" ? "hidden" : "";   // no photo on the PNG
+      const tip = X.$("#wt-sh-tip"); if (tip) tip.innerHTML = (k === "clear" ? "No background: place it on your own photo. " : "Swipe for other designs. ") + "<b>Adjust</b> sets sessions, logos and time zone. Don't forget your page link.";
     }
     kinds.forEach(b => b.onclick = () => setKind(b.dataset.k, true));
     let st0 = 0;
@@ -647,15 +673,20 @@
       list.onclick = e => { const b = e.target.closest(".wt-tzp-o"); if (!b) return; saved.tz2 = b.dataset.z || ""; saved.tz2city = b.dataset.z ? b.dataset.c : ""; keep(); syncControls(); render(true); close(); };
     }
 
-    X.$("#wt-sh-ev").onchange = async e => { S2.ev = upcoming.find(x => (x.uuid || x.id) === e.target.value) || upcoming[0]; S2.layout = null; await Promise.all([refreshPhoto(), refreshBrand()]); setKind(suggest(), "instant"); render(); await analyse(); redrawAll(); };
+    X.$("#wt-sh-ev").onchange = async e => { S2.ev = upcoming.find(x => (x.uuid || x.id) === e.target.value) || upcoming[0]; S2.layout = null; await Promise.all([refreshPhoto(), refreshBrand()]); setKind(S2.kind || "weekend", "instant"); render(); await analyse(); redrawAll(); };
+    const menu = X.$("#wt-sh-menu"), mb = X.$("#wt-sh-phm");
+    const menuOpen = on => { menu.hidden = !on; mb.setAttribute("aria-expanded", String(on)); };
+    mb.onclick = e => { e.stopPropagation(); if (X.$("#wt-sh-reset").hidden) X.$("#wt-sh-ph").click(); else menuOpen(menu.hidden); };   // no custom photo yet: straight to choosing one
+    document.addEventListener("click", e => { if (!menu.hidden && !e.target.closest(".wt-sh-phw")) menuOpen(false); });
+    menu.addEventListener("click", () => menuOpen(false));
     X.$("#wt-sh-ph").onclick = async () => {
       const f = await X.pickFile(); if (!f) return;
-      const btn = X.$("#wt-sh-ph"), lab = btn.querySelector("span"); btn.disabled = true; lab.textContent = "Uploading…";
+      const btn = X.$("#wt-sh-ph"), lab = btn.querySelector("span"); btn.disabled = true; lab.textContent = "Uploading…"; mb.classList.add("busy");
       try {
         const u = await X.upload(await X.safePicture(f, false, 1800), `share/${p.id}-${Date.now()}.jpg`);
         saved.photos[evKey()] = u; saved.frames[u] = { z: 1 }; keep(); S2.layout = null; await refreshPhoto(); render(); await analyse(); redrawAll();
       } catch (e) { alert("Couldn't upload the photo: " + e.message); }
-      btn.disabled = false; lab.textContent = "Change photo";
+      btn.disabled = false; lab.textContent = "Choose a photo"; mb.classList.remove("busy");
     };
     X.$("#wt-sh-reset").onclick = async () => { delete saved.photos[evKey()]; keep(); S2.layout = null; await refreshPhoto(); render(); await analyse(); redrawAll(); };
 
@@ -673,10 +704,18 @@
       const file = fileOf(); if (!file) { X.busy(true); setTimeout(() => X.busy(false), 600); return; }
       if (isIOS && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).catch(() => {}); return; }
       const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-      const b = X.$("#wt-sh-save"); b.classList.add("done"); b.innerHTML = `${X.CHECK}<span>Saved</span>`; clearTimeout(b._t); b._t = setTimeout(() => { b.classList.remove("done"); b.innerHTML = `${DL}<span>Save</span>`; }, 2000);
+      const b = X.$("#wt-sh-save"); b.classList.add("done"); b.innerHTML = X.CHECK; clearTimeout(b._t); b._t = setTimeout(() => { b.classList.remove("done"); b.innerHTML = DL; }, 2000);
     };
     // the image is made in advance, so the phone's share menu opens straight from the tap
-    X.$("#wt-sh-go").onclick = () => {
+    // Instagram: a web page can't put a picture straight into Instagram, so: copy the page link (for the link sticker),
+    // then open the phone's share menu with the picture, where Instagram is one tap
+    if (X.$("#wt-sh-ig")) X.$("#wt-sh-ig").onclick = async () => {
+      const file = fileOf(); if (!file) { X.busy(true); setTimeout(() => X.busy(false), 600); return; }
+      try { await navigator.clipboard.writeText(X.R.pageUrl); } catch (e) {}
+      X.busy(false, "Link copied: paste it in your link sticker");
+      try { await navigator.share({ files: [file] }); X.afterShare(); } catch (e) {}
+    };
+    if (X.$("#wt-sh-go")) X.$("#wt-sh-go").onclick = () => {
       const blob = S2.blobs[S2.kind];
       const name = fname(S2.kind);
       if (!blob) { X.busy(true); setTimeout(() => X.busy(false), 600); return; }
@@ -692,7 +731,7 @@
         if (!window.rnxCards) await new Promise((ok, no) => { const sc = document.createElement("script"); const me = document.querySelector('script[src*="rnx-edit.js"]'); sc.src = document.querySelector('meta[name="rnx-cards"]')?.dataset.src || (me ? me.src.replace(/rnx-edit\.js(\?v=[^&]*)?/, "rnx-cards.js") : null) || (window.RNX_BASE || "/") + "rnx-cards.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
         await rnxCards.fontsReady();
         await Promise.all([refreshPhoto(), refreshLogos(), refreshBrand()]);
-        setKind(suggest(), "instant"); render();
+        setKind("weekend", "instant"); render();   // lands on Schedule: a design on each side to swipe to
         await analyse(); redrawAll();
       })().catch(e => { console.warn(e); ready = null; });
       else if (S2.kind) setTimeout(() => setKind(S2.kind, "instant"), 30);

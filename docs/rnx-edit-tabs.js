@@ -189,11 +189,11 @@
   #rx-pane-share .wt-sh-acts{margin:12px 0 6px;align-items:center}
   #rx-pane-share .wt-sh-acts .wt-sh-copy{height:44px;padding:0 18px;border-radius:14px}
   #rx-pane-share .wt-sh-tip{font-size:12.5px;line-height:1.4;margin:0 auto;max-width:330px}
-  #rx-pane-share .wt-ph-t{font-size:24px;margin:0;white-space:nowrap}
-  .wt-sh-head{display:flex;align-items:flex-end;gap:12px;margin:0 0 10px}
-  .wt-sh-head .wt-sh-pick{flex:1;min-width:0;margin:0 !important}
-  .wt-sh-head .wt-sh-pick select{height:42px;font-size:14px;padding:0 34px 0 12px;text-overflow:ellipsis}
-  .wt-sh-head .wt-sh-pick::after{right:14px}
+  #rx-pane-share .wt-ph-t{font-size:24px;line-height:32px;height:32px;margin:0;white-space:nowrap}
+  .wt-sh-head{display:flex;align-items:flex-end;gap:12px;margin:0 0 12px}
+  .wt-sh-head .wt-sh-pick{flex:1;min-width:0;margin:0 !important;height:32px}
+  .wt-sh-head .wt-sh-pick select{display:block;height:32px;font-size:13.5px;line-height:30px;padding:0 30px 0 12px;border-radius:10px;text-overflow:ellipsis}
+  .wt-sh-head .wt-sh-pick::after{right:12px;width:7px;height:7px}
   #rx-pane-share .wt-sh-phw{display:flex;justify-content:center;margin:0 0 10px}
   #rx-pane-share .wt-sh-phw .wt-pill{display:inline-flex;align-items:center;gap:7px}
   #rx-pane-share .wt-sh-phw .wt-pill svg{width:16px;height:16px}

@@ -192,6 +192,7 @@ function fillTT(i){
     html += `<p class="tt-empty">${T("notYet")}</p>`;
   }
   html += `<a class="tt-link" href="${link}" target="_blank" rel="noopener">${T("official")}</a>`;
+  html += WTL_SIG;
   document.getElementById("tt-hdc").innerHTML = hd;
   document.getElementById("tt-body").innerHTML = html;
   document.getElementById("tt-ft").innerHTML = ft;
@@ -299,6 +300,7 @@ function fillCar(series){
     document.getElementById("tt-hdc").innerHTML = `<div class="tt-head ${series}"><h3 id="tt-title">${esc(k ? k.name : full)}</h3><small>${esc(full)}</small></div>
       <div class="car-tabs" role="tablist" aria-label="${T("carSpecs")}">${L2.map((x, i) => `<button type="button" role="tab" class="car-tab" data-ci="${i}" aria-selected="${i === at}"${i === at ? "" : ' tabindex="-1"'}><b>${x.num ? "#" + esc(x.num) : "#?"}</b>${x.cls ? `<small>${esc(x.cls)}</small>` : ""}</button>`).join("")}</div>`;
     document.getElementById("tt-body").innerHTML = `<div role="tabpanel">${k && k.img ? `<img class="car-img" src="${k.img}" alt="${esc(k.name)}">` : ""}${box(t)}${k ? `<div class="car-specs">${(k.veh && window.RNX_CARSPECS ? RNX_CARSPECS(k.veh) : k.specs).map(([a, v]) => `<div class="spec"><span>${esc(L(a))}</span><span>${esc(L(v))}</span></div>`).join("")}</div>${k.bop ? `<p class="bop-note" style="margin:14px 0 0;font-size:12px;line-height:1.4;opacity:.62">${T("bopNote")}</p>` : ""}${RNX_U.convertible(k.veh) ? `<div class="u-sw"><span role="group" aria-label="${T("units")}"><button type="button" data-u="metric" aria-pressed="${!RNX_U.imperial()}">${T("unitsM")}</button><button type="button" data-u="imperial" aria-pressed="${RNX_U.imperial()}">${T("unitsI")}</button></span></div>` : ""}` : ""}</div>`;
+    document.getElementById("tt-body").insertAdjacentHTML("beforeend", WTL_SIG);
     document.getElementById("tt-ft").innerHTML = "";
     document.getElementById("tt-body").querySelectorAll(".u-sw [data-u]").forEach(b => b.onclick = () => { RNX_U.setUnits(b.dataset.u); fillCar(series); document.querySelector(`.u-sw [data-u="${b.dataset.u}"]`)?.focus(); });
     const go = i => { fillCar.pick = { s: series, i }; fillCar(series); document.getElementById("tt-body").scrollTop = 0; document.querySelector(`.car-tab[data-ci="${i}"]`)?.focus(); };
@@ -311,6 +313,7 @@ function fillCar(series){
   document.getElementById("tt-hdc").innerHTML = `<div class="tt-head ${series}"><h3 id="tt-title">${esc(c.name)}</h3><small>${LABEL[series]}${tm ? " · #" + tm.num : ""}</small></div>`;
   const teamBlock = tm ? box(tm) : "";
   document.getElementById("tt-body").innerHTML = `${c.img ? `<img class="car-img" src="${c.img}" alt="${esc(c.name)}">` : ""}${teamBlock}<div class="car-specs">${(c.veh && window.RNX_CARSPECS ? RNX_CARSPECS(c.veh) : c.specs).map(([k,v]) => `<div class="spec"><span>${esc(L(k))}</span><span>${esc(L(v))}</span></div>`).join("")}</div>${c.bop ? `<p class="bop-note" style="margin:14px 0 0;font-size:12px;line-height:1.4;opacity:.62">${T("bopNote")}</p>` : ""}${RNX_U.convertible(c.veh) ? `<div class="u-sw"><span role="group" aria-label="${T("units")}"><button type="button" data-u="metric" aria-pressed="${!RNX_U.imperial()}">${T("unitsM")}</button><button type="button" data-u="imperial" aria-pressed="${RNX_U.imperial()}">${T("unitsI")}</button></span></div>` : ""}`;
+  document.getElementById("tt-body").insertAdjacentHTML("beforeend", WTL_SIG);
   document.getElementById("tt-body").querySelectorAll(".u-sw [data-u]").forEach(b => b.onclick = () => { RNX_U.setUnits(b.dataset.u); fillCar(series); document.querySelector(`.u-sw [data-u="${b.dataset.u}"]`)?.focus(); });
   document.getElementById("tt-ft").innerHTML = "";
 }
@@ -421,6 +424,8 @@ function watchLinks(ev){
   return `<button type="button" class="watch wbtn" data-i="${EVENTS.indexOf(ev)}" aria-haspopup="dialog">${PLAY}${T("watch")}</button>` + ltBtn;
 }
 let wLast = null;
+// whatsthelink, small, at the very bottom of the Schedule, Car and Where to watch windows
+const WTL_SIG = `<a class="wtl-sig" href="https://louisdeletraz.app/" target="_blank" rel="noopener" aria-label="whatsthelink"><span class="wtl">whats<i>[</i><em>the</em><i>]</i>link</span></a>`;
 function openWatch(ev, from){
   const st = WATCH[ev.series] || "", tv = ev.watch || TV[ev.series] || "", lt = timingOf(ev);
   const cp = href => `<button type="button" class="ws-copy" data-url="${esc0(href)}" aria-label="${T("copyLink")}" title="${T("copyLink")}"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/></g></svg></button>`;
@@ -431,7 +436,7 @@ function openWatch(ev, from){
   el.innerHTML = `<div class="ws-back" data-close></div><div class="ws-card"><span class="ws-grab" aria-hidden="true"></span>
     <div class="ws-head"><div><small>${st || tv || lt ? T("wTitle") : T("wLinks")}</small><h3 id="ws-h">${esc0(L(ev.name))}</h3></div><button type="button" class="ws-x" data-close aria-label="${T("wClose")}">${W_ICON.x}</button></div>
     <div class="ws-list">${st ? row(st, "stream", T("wStream"), hostOf(st)) : ""}${tv ? row(tv, "tv", T("wTv"), ev.watch ? T("wSubRace") : T("wSubAll")) : ""}${lt ? row(lt, "timing", T("wTiming"), ev.timing ? T("wSubTimingRace") : T("wSubTimingAll")) : ""}${(ev.links || []).map(l => `<div class="ws-item"><a class="ws-row" href="${esc0(l.url)}" target="_blank" rel="noopener"><span class="ws-ic">${lkIcon(l.label)}</span><span class="ws-t"><b>${esc0(l.label)}</b><small>${esc0(hostOf(l.url))}</small></span><span class="ws-go">${W_ICON.out}</span></a>${cp(l.url)}</div>`).join("")}</div>
-    ${st || tv || lt ? `<p class="ws-note">${T("wOpens")}</p>` : ""}</div>`;
+    ${st || tv || lt ? `<p class="ws-note">${T("wOpens")}</p>` : ""}${WTL_SIG}</div>`;
   document.body.appendChild(el);
   wLast = from || null;
   document.documentElement.classList.add("ws-lock");

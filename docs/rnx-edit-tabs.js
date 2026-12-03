@@ -32,7 +32,6 @@
   .rx-ttip{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translate(-50%,4px);padding:5px 10px;border-radius:8px;background:#f4f4f2;color:#0b0c0f;font:600 12.5px Barlow,system-ui,sans-serif;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s,transform .15s}
   @media (hover:hover){.rx-tab:hover .rx-ttip{opacity:1;transform:translate(-50%,0);transition-delay:.35s}}
   body.rx-edit:not(.rx-view){padding-bottom:calc(96px + env(safe-area-inset-bottom))}
-  #rx-gatebar{bottom:calc(90px + env(safe-area-inset-bottom)) !important}
 
   /* full-screen panes for Share and Account */
   html.wt-pane-on,html.wt-pane-on body{overflow:hidden}

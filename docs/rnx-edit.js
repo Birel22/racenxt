@@ -203,9 +203,10 @@
   .rx-bell .rx-tdot{position:absolute;top:8px;right:9px}
   .rx-bell .rx-tdot.todo{background:#f4f4f2}
   .rx-trow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-top:1px solid #23252b} .rx-lsh + .rx-trow{border-top:0}
-  .rx-trow .rx-lt{flex:1 1 160px} .rx-trow .rx-lt small{line-height:1.35}
+  .rx-trow .rx-lt{flex:1 1 150px} .rx-trow .rx-lt small{line-height:1.35}
   .rx-ti{flex:none;width:10px;height:10px;border-radius:50%;background:#f4f4f2;box-shadow:0 0 0 4px rgba(255,255,255,.08)} .rx-ti.opt{background:none;border:1.5px solid #6b6e78;box-shadow:none}
-  .rx-trow .rx-la{margin-left:auto} .rx-tskip{color:#a9abb2}
+  .rx-trow .rx-la{margin-left:auto} .rx-tskip{background:none;border:0;padding:0 6px;color:#8e919b;font:500 13.5px Barlow,system-ui,sans-serif;cursor:pointer} .rx-tskip:hover{color:#f4f4f2}
+  .rx-tfix{height:34px;padding:0 14px;font-weight:600}
   .rx-tcount{float:right;letter-spacing:.04em;text-transform:none;font-weight:600;color:#a9abb2}
   .rx-tdone{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 -4px 14px;padding:14px 16px;border:1px solid #2a2c33;border-radius:14px;font-size:15px} .rx-tdone b{font-weight:600;color:#5fd38d}
   .rx-flash{outline:2px solid #FF5A1F;outline-offset:4px;border-radius:12px;transition:outline-color .4s}
@@ -851,7 +852,7 @@
     const row = (l, line, acts) => `<div class="rx-lrow${acts.includes("data-lok") ? " two" : ""}"><span class="rx-lav">${av(other(l))}</span><span class="rx-lt"><b>${esc(other(l).display_name)}</b>${car(l)}${line}</span><span class="rx-la">${acts}</span></div>`;
     const sec = (h, rows) => rows.length ? `<div class="rx-lsec"><div class="rx-lsh">${h}</div>${rows.join("")}</div>` : "";
     const T = todos(), open = T.filter(t => !t.done && !t.hidden), hiddenN = T.filter(t => t.hidden).length;
-    const todoRow = t => `<div class="rx-trow"><span class="rx-ti${t.opt ? " opt" : ""}" aria-hidden="true"></span><span class="rx-lt"><b>${esc(t.t)}</b><small>${esc(t.d)}</small></span><span class="rx-la">${t.opt ? `<button type="button" class="rx-b rx-tskip" data-thide="${esc(t.key)}">Not needed</button>` : ""}<button type="button" class="rx-b pri" data-tfix="${esc(t.key)}">Fix</button></span></div>`;
+    const todoRow = t => `<div class="rx-trow"><span class="rx-ti${t.opt ? " opt" : ""}" aria-hidden="true"></span><span class="rx-lt"><b>${esc(t.t)}</b><small>${esc(t.d)}</small></span><span class="rx-la">${t.opt ? `<button type="button" class="rx-tskip" data-thide="${esc(t.key)}">Not needed</button>` : ""}<button type="button" class="rx-b rx-tfix" data-tfix="${esc(t.key)}">Fix</button></span></div>`;
     const finish = open.length ? `<div class="rx-lsec"><div class="rx-lsh">Finish your page <span class="rx-tcount">${open.length} left</span></div>${open.map(todoRow).join("")}</div>`
       : `<div class="rx-tdone"><b>Your page is complete</b>${hiddenN ? `<button type="button" class="rx-link" id="rx-tshow">Show the ${hiddenN} hidden item${hiddenN > 1 ? "s" : ""}</button>` : ""}</div>`;
     const html = sec("Waiting for you", inc.map(l => row(l, `<em class="ask">${TEAMP ? "Added your team to their page" : "Added you as a driver on their page"}</em>`, `<button type="button" class="rx-b" data-lno="${l.id}">Decline</button><button type="button" class="rx-b pri" data-lok="${l.id}">Approve</button>`)))

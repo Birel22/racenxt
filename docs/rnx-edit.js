@@ -217,7 +217,9 @@
   .rx-ti svg{width:14px;height:14px}
   .rx-trow .rx-la{display:flex;align-items:center;gap:4px;flex:none}
   .rx-tskip{background:none;border:0;padding:0 8px;color:#8e919b;font:500 13px Barlow,system-ui,sans-serif;cursor:pointer} .rx-tskip:hover{color:#f4f4f2}
-  .rx-tfix{height:34px;padding:0 16px;font-weight:600;border-color:#4a4d56}
+  .rx-tfix{height:34px;padding:0 16px;font-weight:700;background:#f4f4f2;border-color:#f4f4f2;color:#111214} .rx-tfix:hover{background:#fff;border-color:#fff}
+  .rx-tok{display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 12px;border-radius:999px;border:1px solid rgba(47,191,113,.55);background:rgba(47,191,113,.08);color:#5fd38d;font:600 14px Barlow,system-ui,sans-serif;cursor:pointer}
+  .rx-tok svg{width:14px;height:14px} .rx-tok:hover{background:rgba(47,191,113,.16)}
   .rx-trow.done .rx-ti{background:#2fbf71;border-color:#2fbf71;color:#fff}
   .rx-trow.done .rx-lt b{color:#7d808a;text-decoration:line-through;text-decoration-color:rgba(125,128,138,.7)} .rx-trow.done .rx-lt small{color:#5f626b}
   .rx-trow.just .rx-lt b{transition:color .45s .15s} .rx-trow.just.done .rx-ti{animation:rxTick .55s cubic-bezier(.3,1.6,.5,1)} .rx-trow.away{opacity:0;transform:translateY(-6px)}
@@ -892,7 +894,7 @@
     const T = todos(), shown = T.filter(t => !t.hidden), open = shown.filter(t => !t.done), done = shown.filter(t => t.done), hiddenN = T.filter(t => t.hidden).length;
     const CHECK2 = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
     // the item just done is drawn as still open, then ticks off in front of the person
-    const todoRow = t => { const isDone = t.done && o.just !== t.key; const acts = t.kind === "bio" ? `<button type="button" class="rx-b rx-tfix" data-tcopy>Copy link</button><button type="button" class="rx-b rx-tfix" data-tmark="bio">Done</button>` : t.kind === "share" ? `<button type="button" class="rx-b rx-tfix" data-tshare>Share</button>` : `${t.opt ? `<button type="button" class="rx-tskip" data-thide="${esc(t.key)}">Not needed</button>` : ""}<button type="button" class="rx-b rx-tfix" data-tfix="${esc(t.key)}">Fix</button>`;
+    const todoRow = t => { const isDone = t.done && o.just !== t.key; const acts = t.kind === "bio" ? `<button type="button" class="rx-b rx-tfix" data-tcopy>Copy link</button><button type="button" class="rx-tok" data-tmark="bio">${CHECK2}Done</button>` : t.kind === "share" ? `<button type="button" class="rx-b rx-tfix" data-tshare>Share</button><button type="button" class="rx-tok" data-tmark="share">${CHECK2}Done</button>` : `${t.opt ? `<button type="button" class="rx-tskip" data-thide="${esc(t.key)}">Not needed</button>` : ""}<button type="button" class="rx-b rx-tfix" data-tfix="${esc(t.key)}">Fix</button>`;
       return `<div class="rx-trow${isDone ? " done" : ""}${o.just === t.key ? " just" : ""}" data-tk="${esc(t.key)}"><span class="rx-ti">${CHECK2}</span><span class="rx-lt"><b>${esc(t.t)}</b>${t.sub ? `<small>${esc(t.sub)}</small>` : ""}</span>${isDone ? "" : `<span class="rx-la">${acts}</span>`}</div>`; };
     // the item just done starts in the open list, then ticks off
     const justT = o.just && done.find(t => t.key === o.just);
@@ -939,7 +941,7 @@
       const link = R.pageUrl || (location.origin + location.pathname.replace(/\/edit\/?$/, "/"));
       $$("#rx-sheet [data-tshare]").forEach(b => b.onclick = async () => {
         if (navigator.share) { try { await navigator.share({ title: R.profile.display_name, url: link }); mark("share"); } catch (e) {} return; }
-        try { await navigator.clipboard.writeText(link); } catch (e) {} b.textContent = "Link copied"; mark("share");
+        try { await navigator.clipboard.writeText(link); } catch (e) { prompt("Your page link:", link); } b.textContent = "Link copied"; setTimeout(() => { b.textContent = "Share"; }, 1800);
       });
       $$("#rx-sheet [data-tcopy]").forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(link); } catch (e) { prompt("Your page link:", link); } b.textContent = "Copied"; setTimeout(() => { b.textContent = "Copy link"; }, 1800); });
       $$("#rx-sheet [data-tmark]").forEach(b => b.onclick = () => mark(b.dataset.tmark));

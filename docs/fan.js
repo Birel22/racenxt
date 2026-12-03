@@ -280,11 +280,20 @@ function fillCar(series){
   // a team page: the team's name, its drivers (the team itself isn't a driver)
   const box = t => `<div class="team-box"><span class="team-num">#${esc(t.num)}</span><div><b>${esc(IS_TEAM ? P.display_name : t.team)}</b>${(IS_TEAM ? t.mates : [P.display_name, ...t.mates]).length ? `<span>${T("drivers")}: ${(IS_TEAM ? t.mates : [P.display_name, ...t.mates]).map(esc).join(", ")}</span>` : ""}</div></div>`;
   if (multiCar(series)) {
-    // several cars: one block per car (photo, number, drivers, specs when the car is in the library)
-    const L2 = tm.list;
-    document.getElementById("tt-hdc").innerHTML = `<div class="tt-head ${series}"><h3 id="tt-title">${esc((RNX.series.find(x => x.slug === series) || {}).name || LABEL[series])}</h3><small>${L2.map(t => "#" + esc(t.num)).join(" · ")}</small></div>`;
-    document.getElementById("tt-body").innerHTML = L2.map(t => { const k = CARS[t.car]; return `<section class="car-one">${k ? `<h4 class="car-one-h">${esc(k.name)}</h4>` : ""}${k && k.img ? `<img class="car-img" src="${k.img}" alt="${esc(k.name)}">` : ""}${box(t)}${k ? `<div class="car-specs">${(k.veh && window.RNX_CARSPECS ? RNX_CARSPECS(k.veh) : k.specs).map(([a, v]) => `<div class="spec"><span>${esc(L(a))}</span><span>${esc(L(v))}</span></div>`).join("")}</div>` : ""}</section>`; }).join("");
+    // several cars: a square per car number on top (class below it), one car shown at a time, lowest number first
+    const L2 = [...tm.list].sort((a, b) => (parseInt(a.num, 10) || 1e9) - (parseInt(b.num, 10) || 1e9) || String(a.num).localeCompare(String(b.num)));
+    const at = Math.min(Math.max(0, fillCar.pick && fillCar.pick.s === series ? fillCar.pick.i : 0), L2.length - 1);
+    const t = L2[at], k = CARS[t.car], full = (RNX.series.find(x => x.slug === series) || {}).name || LABEL[series];
+    document.getElementById("tt-hdc").innerHTML = `<div class="tt-head ${series}"><h3 id="tt-title">${esc(k ? k.name : full)}</h3><small>${esc(full)}</small></div>
+      <div class="car-tabs" role="tablist" aria-label="${T("carSpecs")}">${L2.map((x, i) => `<button type="button" role="tab" class="car-tab" data-ci="${i}" aria-selected="${i === at}"${i === at ? "" : ' tabindex="-1"'}><b>${x.num ? "#" + esc(x.num) : "#?"}</b>${x.cls ? `<small>${esc(x.cls)}</small>` : ""}</button>`).join("")}</div>`;
+    document.getElementById("tt-body").innerHTML = `<div role="tabpanel">${k && k.img ? `<img class="car-img" src="${k.img}" alt="${esc(k.name)}">` : ""}${box(t)}${k ? `<div class="car-specs">${(k.veh && window.RNX_CARSPECS ? RNX_CARSPECS(k.veh) : k.specs).map(([a, v]) => `<div class="spec"><span>${esc(L(a))}</span><span>${esc(L(v))}</span></div>`).join("")}</div>${k.bop ? `<p class="bop-note" style="margin:14px 0 0;font-size:12px;line-height:1.4;opacity:.62">${T("bopNote")}</p>` : ""}${RNX_U.convertible(k.veh) ? `<div class="u-sw"><span role="group" aria-label="${T("units")}"><button type="button" data-u="metric" aria-pressed="${!RNX_U.imperial()}">${T("unitsM")}</button><button type="button" data-u="imperial" aria-pressed="${RNX_U.imperial()}">${T("unitsI")}</button></span></div>` : ""}` : ""}</div>`;
     document.getElementById("tt-ft").innerHTML = "";
+    document.getElementById("tt-body").querySelectorAll(".u-sw [data-u]").forEach(b => b.onclick = () => { RNX_U.setUnits(b.dataset.u); fillCar(series); document.querySelector(`.u-sw [data-u="${b.dataset.u}"]`)?.focus(); });
+    const go = i => { fillCar.pick = { s: series, i }; fillCar(series); document.getElementById("tt-body").scrollTop = 0; document.querySelector(`.car-tab[data-ci="${i}"]`)?.focus(); };
+    document.querySelectorAll(".car-tab").forEach(b => {
+      b.onclick = () => go(+b.dataset.ci);
+      b.onkeydown = e => { const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (d) { e.preventDefault(); go((at + d + L2.length) % L2.length); } };
+    });
     return;
   }
   document.getElementById("tt-hdc").innerHTML = `<div class="tt-head ${series}"><h3 id="tt-title">${esc(c.name)}</h3><small>${LABEL[series]}${tm ? " · #" + tm.num : ""}</small></div>`;
@@ -295,7 +304,7 @@ function fillCar(series){
 }
 document.addEventListener("click", e => {
   const b = e.target.closest(".car-btn, .cd-car"); if (!b) return;
-  ttOpenIdx = "car:" + b.dataset.series; document.querySelector(".tt-modal").classList.remove("selecting");
+  ttOpenIdx = "car:" + b.dataset.series; document.querySelector(".tt-modal").classList.remove("selecting"); fillCar.pick = null;   // opens on the lowest car number
   fillCar(b.dataset.series); ttLastFocus = b;
   if (document.getElementById("tt").hidden) lockScroll(); document.getElementById("tt").classList.remove("closing"); document.getElementById("tt").hidden = false;
   document.getElementById("tt-body").scrollTop = 0; requestAnimationFrame(updateCue);

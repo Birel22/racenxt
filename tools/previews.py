@@ -18,12 +18,20 @@ ACCENT = (255, 90, 31)
 W, H = 1200, 630
 
 
-def page_with(meta, first=""):
+def team_h1(name):
+    w = name.split()
+    if len(w) < 2:
+        return html.escape(name)
+    return f'{html.escape(" ".join(w[:-1]))} <em>{html.escape(w[-1])}</em>'
+
+
+def page_with(meta, first="", team=False):
     """the fan page (404.html) with this athlete's title and preview tags"""
     s = (DOCS / "404.html").read_text(encoding="utf-8")
     s = re.sub(r"<title>.*?</title>\n?", "", s, count=1)
     # the athlete's own name in the title from the first moment (no other name while the page loads)
-    s = s.replace('<h1 data-i18n-html="title"></h1>', f'<h1 data-i18n-html="title">{html.escape(first)} <em>Race Hub</em></h1>', 1)
+    h1 = team_h1(first) if team else f"{html.escape(first)} <em>Race Hub</em>"
+    s = s.replace('<h1 data-i18n-html="title"></h1>', f'<h1 data-i18n-html="title"{" class=\"team-title\"" if team else ""}>{h1}</h1>', 1)
     return s.replace('<base href="/">', '<base href="/">\n' + MARK_A + "\n" + meta + "\n" + MARK_B, 1)
 
 
@@ -103,14 +111,19 @@ def picture(p, season):
             img.paste(lg, (64, 56), lg)
         except Exception as e:
             print("logo skipped for", p["slug"], e)
-    first = (p.get("first_name") or (p.get("display_name") or "").split(" ")[0] or "").upper()
+    if p.get("kind") == "team":
+        w = (p.get("display_name") or "").upper().split()
+        top, bot = (" ".join(w[:-1]), w[-1]) if len(w) > 1 else ("", (w or [""])[0])
+    else:
+        top, bot = (p.get("first_name") or (p.get("display_name") or "").split(" ")[0] or "").upper(), "RACE HUB"
     size = 150
-    while size > 80 and max(d.textlength(first, font=font("bold", size)), d.textlength("RACE HUB", font=font("bold", size))) > 700:
+    while size > 60 and max(d.textlength(top, font=font("bold", size)), d.textlength(bot, font=font("bold", size))) > 700:
         size -= 6
     fb = font("bold", size)
-    base = 486  # baseline of "RACE HUB"
-    d.text((62, base - round(size * 0.9)), first, font=fb, fill=(244, 244, 242), anchor="ls")
-    d.text((62, base), "RACE HUB", font=fb, fill=ACCENT, anchor="ls")
+    base = 486  # baseline of the second line
+    if top:
+        d.text((62, base - round(size * 0.9)), top, font=fb, fill=(244, 244, 242), anchor="ls")
+    d.text((62, base), bot, font=fb, fill=ACCENT, anchor="ls")
     sub = f"{season} season · schedules · live · where to watch" if season else "Race calendar · schedules · live · where to watch"
     d.text((65, 552), sub, font=font("med", 34), fill=(233, 233, 230), anchor="ls")
     out = io.BytesIO()
@@ -128,7 +141,7 @@ def build():
         with urllib.request.urlopen(req, timeout=30) as r:
             return json.loads(r.read())
 
-    profs = get("profiles?published=eq.true&select=id,slug,first_name,display_name,photo_url,hero_url,photo_pos,logo_url")
+    profs = get("profiles?published=eq.true&select=id,slug,first_name,display_name,photo_url,hero_url,photo_pos,logo_url,kind")
     import datetime
     this_year = datetime.date.today().year
     keep = set()
@@ -149,7 +162,8 @@ def build():
         v = hashlib.sha1(jpg).hexdigest()[:8]
         first = p.get("first_name") or (p.get("display_name") or "").split(" ")[0]
         name = p.get("display_name") or first
-        title = f"{first} Race Hub"
+        team = p.get("kind") == "team"
+        title = name if team else f"{first} Race Hub"
         desc = f"Follow {name}’s {season} season: race dates, schedules in your time zone, live sessions and where to watch." if season else f"Follow {name}: race dates, schedules in your time zone, live sessions and where to watch."
         e = lambda s: html.escape(s, quote=True)
         page = f"{SITE}/{slug}/"
@@ -169,7 +183,7 @@ def build():
             f'<meta name="twitter:description" content="{e(desc)}">',
             f'<meta name="twitter:image" content="{page}og.jpg?v={v}">',
         ])
-        new = page_with(meta, first)
+        new = page_with(meta, name if team else first, team)
         idx = d / "index.html"
         if not idx.exists() or idx.read_text(encoding="utf-8") != new:
             idx.write_text(new, encoding="utf-8")

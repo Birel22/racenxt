@@ -4,7 +4,7 @@ Run before each push:  python3 tools/stamp.py"""
 import hashlib, pathlib, re
 
 DOCS = pathlib.Path(__file__).resolve().parent.parent / "docs"
-REF = re.compile(r'((?:src|href)=")((?:\.\./)?)((?:config|fan|brand|rnx-[a-z-]+)\.(?:js|css))(?:\?v=[0-9a-z-]+)?(")')
+REF = re.compile(r'((?:src|href|data-src)=")((?:\.\./)?)((?:config|fan|brand|rnx-[a-z-]+)\.(?:js|css))(?:\?v=[0-9a-z-]+)?(")')
 _cache = {}
 
 

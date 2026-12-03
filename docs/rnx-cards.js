@@ -325,6 +325,50 @@
     cta(ctx, "WATCH LIVE", o);
   }
 
+  // ---------- D: schedule only, no background (a PNG sticker to lay on your own photo, like Strava's stats) ----------
+  // o.ink: "light" (white text with a soft shadow, for most photos) or "dark" (black text, for bright photos)
+  function clear(canvas, d, o) {
+    const dark = o.ink === "dark", INK = dark ? "#111214" : "#ffffff", SOFT2 = dark ? "rgba(17,18,20,.72)" : "rgba(255,255,255,.82)", ACC = dark ? "#e2480f" : OR;
+    const sched = want(o).sched;
+    const ss = (d.sessions || []).filter(s => sched === "r" ? isRace(s) : sched === "qr" ? (isRace(s) || isQuali(s)) : true);
+    const tmp = document.createElement("canvas").getContext("2d");
+    const mk = z => hf(800, z, true);
+    const t = lines2(tmp, (d.event || "").toUpperCase(), mk, 104, 960, 60);
+    const P = 60, RH = 64, DH = 58, tz2 = o.tz2 ? o.tz2.zone : "";
+    const days = [...new Set(ss.map(x => x.date))];
+    const titleH = 44 + t.z * .82 + (t.lines.length - 1) * t.z * .92 + 50;
+    const schedH = ss.length ? 30 + days.length * DH + ss.length * RH + (days.length - 1) * 14 : 70;
+    const H2 = Math.round(P + titleH + schedH + 74 + P);
+    canvas.width = W; canvas.height = H2;
+    const ctx = canvas.getContext("2d"); ctx.clearRect(0, 0, W, H2);
+    // a soft shadow keeps white text readable on any photo; none for black text
+    if (!dark) { ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = 18; ctx.shadowOffsetY = 2; }
+    let y = P + 30;
+    txt(ctx, (d.series || "").toUpperCase(), P + 4, y, hf(700, 30), ACC, "left", 5);
+    y += 14 + t.z * .82;
+    t.lines.forEach((l, i) => txt(ctx, l, P, y + i * t.z * .92, mk(t.z), INK));
+    y += (t.lines.length - 1) * t.z * .92 + 50;
+    const meta = [d.venue, dateRange(d.start, d.end)].filter(Boolean).join("   ·   ").toUpperCase();
+    txt(ctx, clip(ctx, meta, bf(600, 30), 960), P + 4, y, bf(600, 30), SOFT2, "left", 1);
+    y += 30;
+    if (!ss.length) { y += 56; txt(ctx, "TIMES COMING SOON", P + 4, y, hf(700, 34), SOFT2, "left", 3); }
+    let cur = null;
+    const cT = P + 4, cN = P + 200, cZ = W - P;
+    ss.forEach(x => {
+      if (x.date !== cur) { y += (cur ? 14 : 0) + DH; cur = x.date; txt(ctx, `${wd(x.date)}  ${dm(x.date)}`, cT, y, hf(800, 34, true), ACC, "left", 2); }
+      y += RH;
+      const race = isRace(x);
+      txt(ctx, x.time, cT, y, hf(800, 52, true), race ? ACC : INK);
+      const v = tz2 ? t2(x, tz2) : "";
+      txt(ctx, clip(ctx, (x.label || "").toUpperCase(), hf(race ? 800 : 600, 38), (v ? cZ - 150 : cZ) - cN), cN, y - 2, hf(race ? 800 : 600, 38), race ? INK : SOFT2, "left", 1);
+      if (v) txt(ctx, v, cZ, y - 2, hf(600, 34), SOFT2, "right", 1);
+    });
+    // the time zones under the list, then the name
+    y += 62;
+    const zones = [d.tz && ss[0] ? `${zab(d.tz, ss[0].utc)} (TRACK)` : "", tz2 && ss[0] ? zab(tz2, ss[0].utc) : ""].filter(Boolean).join("   ·   ");
+    txt(ctx, [(d.name || "").toUpperCase(), zones].filter(Boolean).join("   ·   "), P + 4, y, hf(700, 26), SOFT2, "left", 3);
+  }
+
   const KINDS = { week, weekend, day };
   window.rnxCards = {
     W, H, kinds: ["week", "weekend", "day"],
@@ -346,6 +390,8 @@
       return Promise.all(["800 40px", "italic 800 40px", "700 40px", "600 40px"].map(f => document.fonts.load(`${f} "Barlow Condensed"`))
         .concat(["500 40px Barlow", "600 40px Barlow"].map(f => document.fonts.load(f)))).catch(() => {});
     },
+    // schedule only, transparent: the canvas takes the height of its content
+    drawClear(canvas, d, o = {}) { clear(canvas, d, o); },
     draw(canvas, kind, d, o = {}) {
       canvas.width = W; canvas.height = H;
       const ctx = canvas.getContext("2d");

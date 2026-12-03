@@ -77,6 +77,9 @@
   .wt-car::-webkit-scrollbar{display:none}
   .wt-slide{flex:none;width:var(--cw);aspect-ratio:9/16;scroll-snap-align:center;border-radius:20px;overflow:hidden;position:relative;background:#15161b;box-shadow:0 18px 50px rgba(0,0,0,.5);transform:scale(.92);opacity:.55;transition:transform .35s cubic-bezier(.2,.85,.25,1),opacity .35s}
   .wt-slide.on{transform:none;opacity:1}
+  .wt-slide.clear,.wt-adj.clear .wt-adj-prev canvas{background:#2a2c33 repeating-conic-gradient(#1d1f24 0 25%,#2a2c33 0 50%) 0 0/22px 22px}
+  .wt-slide.clear canvas{object-fit:contain;height:100%;cursor:default}
+  .wt-adj.clear .wt-adj-prev canvas{aspect-ratio:auto;height:auto;max-height:100%;top:50%;transform:translate(-50%,-50%)}
   .wt-slide canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
   .wt-slide canvas:active{cursor:grabbing}
   .wt-slide .wt-drag{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);padding:8px 14px;border-radius:999px;background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;font:600 13px Barlow,system-ui,sans-serif;pointer-events:none;opacity:0;transition:opacity .3s;white-space:nowrap}
@@ -382,7 +385,11 @@
     const sps = [...(X.R.sponsors || [])].sort((a, b) => (a.sort || 0) - (b.sort || 0));
     if (!saved.sp) saved.sp = sps.slice(0, 4).map(x => x.id);
     const canFiles = (() => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File([new Blob(["x"], { type: "image/jpeg" })], "x.jpg", { type: "image/jpeg" })] })); } catch (e) { return false; } })();
-    const NAMES = { week: "Race week", weekend: "This weekend", day: "Race day" };
+    const NAMES = { week: "Race week", weekend: "This weekend", day: "Race day", clear: "Schedule only" };
+    const KINDS4 = ["week", "weekend", "day", "clear"];
+    // "Schedule only": no background (a PNG to lay on your own photo), white or black text
+    const drawK = (c, k, d, o) => k === "clear" ? rnxCards.drawClear(c, d, { ...o, ink: saved.ink || "light" }) : rnxCards.draw(c, k, d, o);
+    const fname = k => `${p.slug}-${k === "week" ? "race-week" : k === "weekend" ? "this-weekend" : k === "day" ? "race-day" : "schedule"}.${k === "clear" ? "png" : "jpg"}`;
     const HEAD = `<div class="wt-eyebrow">Share</div><h1 class="wt-ph-t">Social media</h1>`;
 
     if (!upcoming.length) return pane("rx-pane-share", `${HEAD}<div class="wt-grp wt-sh-empty"><b>No upcoming races yet</b>Add the championships you race in on My page, and your share cards appear here.</div>`);
@@ -393,11 +400,11 @@
     const DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg>';
     const el = pane("rx-pane-share", `${HEAD}
       <label class="wt-sh-pick"><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Race</span><select id="wt-sh-ev">${upcoming.map(e => `<option value="${e.uuid || e.id}">${X.esc(nmOf(e.name))} · ${fmtR(e.s, e.e)}</option>`).join("")}</select></label>
-      <div class="wt-sh-kinds" role="tablist" aria-label="Card"><span class="wt-kind-ind" aria-hidden="true"></span>${["week", "weekend", "day"].map(k => `<button role="tab" data-k="${k}" aria-selected="false">${NAMES[k]}</button>`).join("")}</div>
+      <div class="wt-sh-kinds" role="tablist" aria-label="Card"><span class="wt-kind-ind" aria-hidden="true"></span>${KINDS4.map(k => `<button role="tab" data-k="${k}" aria-selected="false">${NAMES[k]}</button>`).join("")}</div>
       <div class="wt-sh-photo"><button type="button" class="wt-pill" id="wt-sh-ph">${PHOTO}<span>Change photo</span></button><button type="button" class="wt-pill wt-pill-q" id="wt-sh-reset" hidden>Use profile photo</button></div>
-      <div class="wt-car" id="wt-car">${["week", "weekend", "day"].map(k => `<div class="wt-slide" data-k="${k}"><canvas aria-label="${NAMES[k]} card preview"></canvas><button type="button" class="wt-adj-b" data-adj="${k}">${SLID}<span>Adjust</span></button></div>`).join("")}</div>
+      <div class="wt-car" id="wt-car">${KINDS4.map(k => `<div class="wt-slide${k === "clear" ? " clear" : ""}" data-k="${k}"><canvas aria-label="${NAMES[k]} card preview"></canvas><button type="button" class="wt-adj-b" data-adj="${k}">${SLID}<span>Adjust</span></button></div>`).join("")}</div>
       <div class="wt-sh-acts"><button type="button" class="wt-sh-copy" id="wt-sh-copy">${X.COPY}<span>Copy my link</span></button>${canFiles ? `<button type="button" class="wt-sh-save" id="wt-sh-save" aria-label="Save to camera roll" title="Save to camera roll">${DL}<span>Save</span></button>` : ""}<button type="button" class="wt-sh-go" id="wt-sh-go">${canFiles ? X.SHARE : DL}<span>${canFiles ? "Share" : "Download image"}</span></button></div>
-      <p class="wt-sh-tip">${canFiles ? "Share → Instagram → Story, then add a <b>Link sticker</b> and paste your link." : "Post the image as a Story, then add a <b>Link sticker</b> with your link."}</p>`);
+      <p class="wt-sh-tip" id="wt-sh-tip">${canFiles ? "Share → Instagram → Story, then add a <b>Link sticker</b> and paste your link." : "Post the image as a Story, then add a <b>Link sticker</b> with your link."}</p>`);
 
     // the Adjust page: small preview + every option on one screen
     const adj = document.createElement("div"); adj.className = "wt-adj"; adj.setAttribute("role", "dialog"); adj.setAttribute("aria-modal", "true"); adj.setAttribute("aria-labelledby", "wt-adj-t");
@@ -409,6 +416,7 @@
         <div class="wt-adj-row"><span>My logo</span><button type="button" class="wt-sw" role="switch" data-sw="logo" aria-label="My logo"><i></i></button></div>
         ${sps.length ? `<div class="wt-adj-row"><span>Partner logos</span><button type="button" class="wt-sw" role="switch" data-sw="sponsors" aria-label="Partner logos"><i></i></button></div>
         <div class="wt-adj-chips" id="wt-sh-sp">${sps.map(x => `<button type="button" class="wt-chip" data-sp="${x.id}" aria-pressed="false" title="${X.esc(x.name)}"><img src="${X.esc(X.spLogo(x))}" alt="${X.esc(x.name)}"></button>`).join("")}</div>` : ""}
+        <div class="wt-adj-row" id="wt-adj-ink" hidden><span>Text</span><div class="wt-seg2" role="radiogroup" aria-label="Text colour">${[["light", "White"], ["dark", "Black"]].map(([v, l]) => `<button type="button" role="radio" data-ink="${v}" aria-checked="false">${l}</button>`).join("")}</div></div>
         <div class="wt-adj-row" id="wt-adj-sched"><span>Schedule</span><div class="wt-seg2" role="radiogroup" aria-label="Schedule">${[["all", "All"], ["qr", "Quali + races"], ["r", "Races"]].map(([v, l]) => `<button type="button" role="radio" data-sched="${v}">${l}</button>`).join("")}</div></div>
         <div class="wt-adj-row"><span>Second time zone</span><button type="button" class="wt-tz-b" id="wt-sh-tz" aria-haspopup="dialog"><span>Off</span></button></div>
       </div>
@@ -437,15 +445,15 @@
 
     // draw: the card being looked at first (and its image, ready for sharing), the others right after
     let raf = 0;
-    const blobOf = k => { S2.blobs[k] = null; const c = document.createElement("canvas"); rnxCards.draw(c, k, data(), opts(false)); c.toBlob(b => { S2.blobs[k] = b; }, "image/jpeg", .92); };
+    const blobOf = k => { S2.blobs[k] = null; const c = document.createElement("canvas"); drawK(c, k, data(), opts(false)); c.toBlob(b => { S2.blobs[k] = b; }, k === "clear" ? "image/png" : "image/jpeg", .92); };
     function render(quick) {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         const d = data();
-        if (S2.adj) rnxCards.draw(adjC, S2.kind, d, opts(true));
+        if (S2.adj) drawK(adjC, S2.kind, d, opts(true));
         if (quick) return;
-        rnxCards.draw(canv[S2.kind], S2.kind, d, opts(true)); blobOf(S2.kind);
-        setTimeout(() => ["week", "weekend", "day"].filter(k => k !== S2.kind).forEach(k => { rnxCards.draw(canv[k], k, d, opts(true)); blobOf(k); }), 60);
+        drawK(canv[S2.kind], S2.kind, d, opts(true)); blobOf(S2.kind);
+        setTimeout(() => KINDS4.filter(k => k !== S2.kind).forEach(k => { drawK(canv[k], k, d, opts(true)); blobOf(k); }), 60);
       });
     }
     async function refreshPhoto() {
@@ -479,6 +487,7 @@
     function syncControls() {
       adj.querySelectorAll("[data-sw]").forEach(b => b.setAttribute("aria-checked", String(saved.show[b.dataset.sw] !== false)));
       adj.querySelectorAll("[data-sched]").forEach(b => b.setAttribute("aria-checked", String(saved.show.sched === b.dataset.sched)));
+      adj.querySelectorAll("[data-ink]").forEach(b => b.setAttribute("aria-checked", String((saved.ink || "light") === b.dataset.ink)));
       const chips = adj.querySelector("#wt-sh-sp"); if (chips) chips.hidden = saved.show.sponsors === false;
       X.$("#wt-sh-tz").querySelector("span").textContent = saved.tz2 ? `${saved.tz2city || saved.tz2.split("/").pop().replace(/_/g, " ")} · ${window.rnxCards ? rnxCards.zab(saved.tz2) : tzOffset(saved.tz2)}` : "Off";
     }
@@ -491,6 +500,7 @@
       el.querySelectorAll(".wt-slide").forEach(s => s.classList.toggle("on", s.dataset.k === k));
       if (scroll) { const s = el.querySelector(`.wt-slide[data-k="${k}"]`); car.scrollTo({ left: s.offsetLeft - (car.clientWidth - s.offsetWidth) / 2, behavior: scroll === "instant" ? "auto" : "smooth" }); }
       if (!S2.blobs[k]) blobOf(k);
+      const tip = X.$("#wt-sh-tip"); if (tip) tip.innerHTML = k === "clear" ? "No background: save it, then in your Story add it with the <b>sticker → Photo</b> button and place it on your own picture." : (canFiles ? "Share → Instagram → Story, then add a <b>Link sticker</b> and paste your link." : "Post the image as a Story, then add a <b>Link sticker</b> with your link.");
     }
     kinds.forEach(b => b.onclick = () => setKind(b.dataset.k, true));
     let st0 = 0;
@@ -511,7 +521,11 @@
       if (k !== S2.kind) setKind(k, true);
       opener = document.activeElement; S2.adj = true; syncControls();
       adj.querySelector("#wt-adj-k").textContent = NAMES[S2.kind];
-      adj.querySelector("#wt-adj-sched").hidden = S2.kind !== "weekend";   // the full schedule is only on This weekend
+      const CL = S2.kind === "clear";
+      adj.querySelector("#wt-adj-sched").hidden = S2.kind !== "weekend" && !CL;   // the full schedule: This weekend and Schedule only
+      adj.querySelector("#wt-adj-ink").hidden = !CL;
+      adj.classList.toggle("clear", CL);   // no photo, logo or partners on Schedule only
+      adj.querySelectorAll(".wt-adj-zoom, [data-sw], #wt-sh-sp").forEach(x => { const row = x.closest(".wt-adj-row") || x; row.hidden = CL || (x.id === "wt-sh-sp" && saved.show.sponsors === false); });
       adj.classList.add("on"); document.body.classList.add("rx-notabs");
       render(true); setTimeout(() => X.$("#wt-adj-done").focus({ preventScroll: true }), 50);
     }
@@ -553,6 +567,7 @@
       syncControls(); keep(); render(true);
     });
     adj.querySelectorAll("[data-sched]").forEach(b => b.onclick = () => { saved.show.sched = b.dataset.sched; syncControls(); keep(); render(true); });
+    adj.querySelectorAll("[data-ink]").forEach(b => b.onclick = () => { saved.ink = b.dataset.ink; syncControls(); keep(); render(true); });
     adj.querySelectorAll("[data-sp]").forEach(b => b.onclick = async () => {
       const ids = new Set(saved.sp || []); ids.has(b.dataset.sp) ? ids.delete(b.dataset.sp) : ids.add(b.dataset.sp);
       saved.sp = sps.map(x => x.id).filter(id => ids.has(id)); keep(); await refreshLogos(); render(true);
@@ -604,7 +619,7 @@
       X.afterShare();
     };
     // Save to camera roll: iPhone saves pictures through its share menu ("Save Image"); other phones and computers download it
-    const fileOf = () => { const blob = S2.blobs[S2.kind]; if (!blob) return null; return new File([blob], `${p.slug}-${S2.kind === "week" ? "race-week" : S2.kind === "weekend" ? "this-weekend" : "race-day"}.jpg`, { type: "image/jpeg" }); };
+    const fileOf = () => { const blob = S2.blobs[S2.kind]; if (!blob) return null; return new File([blob], fname(S2.kind), { type: S2.kind === "clear" ? "image/png" : "image/jpeg" }); };
     const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     if (X.$("#wt-sh-save")) X.$("#wt-sh-save").onclick = () => {
       const file = fileOf(); if (!file) { X.busy(true); setTimeout(() => X.busy(false), 600); return; }
@@ -615,9 +630,9 @@
     // the image is made in advance, so the phone's share menu opens straight from the tap
     X.$("#wt-sh-go").onclick = () => {
       const blob = S2.blobs[S2.kind];
-      const name = `${p.slug}-${S2.kind === "week" ? "race-week" : S2.kind === "weekend" ? "this-weekend" : "race-day"}.jpg`;
+      const name = fname(S2.kind);
       if (!blob) { X.busy(true); setTimeout(() => X.busy(false), 600); return; }
-      const file = new File([blob], name, { type: "image/jpeg" });
+      const file = new File([blob], name, { type: S2.kind === "clear" ? "image/png" : "image/jpeg" });
       if (canFiles && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).catch(() => {}); return; }
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
     };
@@ -626,7 +641,7 @@
     let ready = null;
     el.__open = () => {
       if (!ready) ready = (async () => {
-        if (!window.rnxCards) await new Promise((ok, no) => { const sc = document.createElement("script"); const me = document.querySelector('script[src*="rnx-edit.js"]'); sc.src = me ? me.src.replace("rnx-edit.js", "rnx-cards.js") : (window.RNX_BASE || "/") + "rnx-cards.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+        if (!window.rnxCards) await new Promise((ok, no) => { const sc = document.createElement("script"); const me = document.querySelector('script[src*="rnx-edit.js"]'); sc.src = document.querySelector('meta[name="rnx-cards"]')?.dataset.src || (me ? me.src.replace(/rnx-edit\.js(\?v=[^&]*)?/, "rnx-cards.js") : null) || (window.RNX_BASE || "/") + "rnx-cards.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
         await rnxCards.fontsReady();
         await Promise.all([refreshPhoto(), refreshLogos(), refreshBrand()]);
         setKind(suggest(), "instant"); render();

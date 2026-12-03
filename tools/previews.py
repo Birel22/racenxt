@@ -53,9 +53,9 @@ def refresh():
         s = f.read_text(encoding="utf-8")
         meta = s[s.index(MARK_A) + len(MARK_A):s.index(MARK_B)].strip()
         # the name parts, saved with the preview tags (older pages: the title)
-        n = re.search(r'<meta name="rnx:name" content="([^"]*)">', meta)
-        if n:
-            first, last, kind = (html.unescape(n.group(1)).split("|") + ["", "", ""])[:3]
+        nm = re.search(r'<meta name="rnx:name" content="([^"]*)">', meta)
+        if nm:
+            first, last, kind = (html.unescape(nm.group(1)).split("|") + ["", "", ""])[:3]
             new = page_with(meta, first, kind == "team", last)
         else:
             m = re.search(r"<title>(.*?)(?: · Race Hub| Race Hub)?</title>", meta)

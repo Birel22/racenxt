@@ -179,7 +179,7 @@ def build():
         with urllib.request.urlopen(req, timeout=30) as r:
             return json.loads(r.read())
 
-    profs = get("profiles?published=eq.true&select=id,slug,first_name,display_name,photo_url,hero_url,photo_pos,logo_url,kind")
+    profs = get("profiles?published=eq.true&select=id,slug,first_name,last_name,display_name,photo_url,hero_url,photo_pos,logo_url,kind")
     import datetime
     this_year = datetime.date.today().year
     keep = set()

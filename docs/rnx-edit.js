@@ -290,7 +290,7 @@
   .rx-sh-f{display:flex;gap:10px;padding:14px 20px calc(14px + env(safe-area-inset-bottom));border-top:1px solid #24262d}
   .rx-sh-f .rx-b{flex:1;justify-content:center;height:48px;border-radius:14px;font-size:15px}
   .rx-sh-f .rx-b.bad{flex:none}
-  .rx-sheet label.rx-f{display:block;font-size:14px;font-weight:600;color:#e9e9e6;margin:0 0 6px}
+  .rx-sheet label.rx-f,.rx-sheet span.rx-f{display:block;font-size:14px;font-weight:600;color:#e9e9e6;margin:0 0 6px}
   .rx-sheet .rx-help{font-size:13px;color:#8e919b;margin-top:5px}
   .rx-sheet .rx-sug{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid #2a2d35;border-radius:14px;background:#1d2026;cursor:pointer}
   .rx-sheet .rx-sug input{width:20px;height:20px;min-height:0;margin:2px 0 0;flex:none;accent-color:#FF5A1F} .rx-sheet .rx-sug span{display:grid;gap:3px} .rx-sheet .rx-sug b{font-size:15px;font-weight:600;color:#f2f2ef} .rx-sheet .rx-sug small{font-size:13px;color:#8e919b;line-height:1.4}

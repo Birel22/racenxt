@@ -675,7 +675,7 @@ window.rnxPageSuggest = function (input, o) {
   const close = () => { box.hidden = true; at = -1; };
   const draw = () => {
     if (!list.length) return close();
-    box.innerHTML = `<div class="rxs-h">On whatsthelink</div>` + list.map((p, i) => `<button type="button" class="rxs-i" role="option" data-i="${i}" aria-selected="${i === at}"><span class="rxs-av">${p.photo_url ? `<img src="${e(p.photo_url)}" alt="">` : e((p.display_name || "?")[0])}</span><span class="rxs-t"><b>${e(p.display_name)}</b><small>Link to their page</small></span>${picks.has(p.id) ? `<span class="rxs-ok">Added</span>` : ""}</button>`).join("");
+    box.innerHTML = `<div class="rxs-h">On whatsthelink</div>` + list.map((p, i) => `<button type="button" class="rxs-i" role="option" data-i="${i}" aria-selected="${i === at}"><span class="rxs-av">${p.photo_url ? `<img src="${e(p.photo_url)}" alt="">` : e((p.display_name || "?")[0])}</span><span class="rxs-t"><b>${e(p.display_name)}</b><small>${e(location.host + "/" + p.slug)}</small></span>${picks.has(p.id) ? `<span class="rxs-ok">Added</span>` : ""}</button>`).join("");
     box.hidden = false;
     box.querySelectorAll("[data-i]").forEach(b => b.onmousedown = ev => { ev.preventDefault(); pick(list[+b.dataset.i]); });
   };

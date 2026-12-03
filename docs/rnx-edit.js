@@ -920,7 +920,7 @@
       // tick an item off in place: the circle turns green, the title greys out, the count and bar move, then it slides into Done
       let left = nOpen, did = nDone;
       const tick = key => {
-        const j = $(`#rx-sheet .rx-trow[data-tk="${CSS.escape(key)}"]`); if (!j || j.classList.contains("done")) return;
+        const j = $(`#rx-sheet .rx-trow[data-tk="${key}"]`); if (!j || j.classList.contains("done")) return;
         j.classList.add("just"); j.querySelector(".rx-la")?.remove(); void j.offsetWidth; j.classList.add("done");
         left--; did++; $("#rx-sheet .rx-tprog").innerHTML = prog(left, did);
         const badge = $('#rx-sheet [data-nt="todo"] em'); if (badge) { if (left) badge.textContent = left; else badge.remove(); }
@@ -933,7 +933,7 @@
         linksBell();
       };
       // back from a Fix: give the sheet time to settle, show the item still open, then tick it
-      if (o.just) setTimeout(() => { $(`#rx-sheet .rx-trow[data-tk="${CSS.escape(o.just)}"]`)?.scrollIntoView({ block: "nearest" }); setTimeout(() => tick(o.just), 900); }, 500);
+      if (o.just) setTimeout(() => { $(`#rx-sheet .rx-trow[data-tk="${o.just}"]`)?.scrollIntoView({ block: "nearest" }); setTimeout(() => tick(o.just), 900); }, 500);
       // the two that can't be checked: marked done by the person
       const mark = async key => { const next = [...new Set([...(R.profile.todo_hidden || []), "done:" + key])]; try { await upd("profiles", R.profile.id, { todo_hidden: next }); R.profile.todo_hidden = next; } catch (e) { return; } tick(key); };
       const link = R.pageUrl || (location.origin + location.pathname.replace(/\/edit\/?$/, "/"));

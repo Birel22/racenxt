@@ -102,17 +102,10 @@ function render(){
 }
 // results: "P3 GTP · P7 overall"; DNF etc. when not classified
 const resPos = r => r.status && r.status !== "classified" ? T("st_" + r.status) : r.pic ? `P${r.pic}` : r.pos ? `P${r.pos}` : "";
-const resLine = r => { const p = resPos(r); if (!p) return ""; const cls = r.cls && r.status === "classified" && r.pic ? ` ${esc(r.cls)}` : ""; return `<b>${p}</b>${cls}`; };   // class result only
 // P1 gold, P2 silver, P3 bronze, the rest white
 const podium = r => r.status === "classified" && r.pic >= 1 && r.pic <= 3 ? ` p${r.pic}` : "";
 // the session result: the position, and the rookie position next to it when the driver is a rookie
 const resCell = r => { const main = `<span class="tt-pos${podium(r)}" title="${T("results")}">${resPos(r)}</span>`; if (!(r.rk && r.status === "classified")) return main; return `<span class="tt-res"><span class="tt-rk${r.rk <= 3 ? " p" + r.rk : ""}">${T("rookie")} P${r.rk}</span>${main}</span>`; };
-function resChip(ev){
-  const races = (ev.results || []).filter(r => r.type === "race" && resPos(r)); if (!races.length) return "";
-  const many = races.length > 1;
-  // computer: a scoreboard column; phone: "Result: R1 P3 · R2 P1" (or just "Result: P2") along the bottom
-  return `<div class="ev-res${many ? "" : " one"}" title="${T("results")}"><span class="ev-res-lbl">${T("resultWord")}</span>${races.map((r, i) => `<div class="ev-res-i"><b class="pos${podium(r)}">${resPos(r)}</b><small>${many ? T("raceShort") + (i + 1) : T("raceWord")}</small></div>`).join("")}</div>`;
-}
 function monthHtml(k, evs, multiY){
   return [k].map(k => { const m = +k.slice(5,7)-1, yr = +k.slice(0,4); return `
     <section class="month">

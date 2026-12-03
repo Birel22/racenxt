@@ -265,6 +265,7 @@
   }
 
   function mountTabs(ctx) {
+    const HERE = location.pathname + location.search;
     const p = X.R.profile, photo = p.photo_url || p.hero_url;
     const st = document.createElement("style"); st.textContent = TAB_CSS; document.head.appendChild(st);
     const bar = document.createElement("nav"); bar.className = "rx-tabs"; bar.setAttribute("aria-label", "Editor"); bar.setAttribute("role", "tablist");
@@ -296,7 +297,8 @@
       Object.entries(panes).forEach(([k, el]) => el.classList.toggle("on", k === t));
       document.documentElement.classList.toggle("wt-pane-on", t !== "page");
       if (t === "share") panes.share.__open?.();
-      try { history.replaceState(null, "", t === "page" ? location.pathname + location.search : "#" + t); } catch (e) {}
+      // the full address: the page has <base href="/">, so a bare "#acct" would point to the home page (and a save would reload it)
+      try { history.replaceState(null, "", HERE + (t === "page" ? "" : "#" + t)); } catch (e) {}
     }
     bar.querySelectorAll(".rx-tab").forEach(b => b.onclick = () => select(b.dataset.t));
     bar.addEventListener("keydown", e => {

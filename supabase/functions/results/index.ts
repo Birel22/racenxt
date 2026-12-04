@@ -279,7 +279,7 @@ async function wskSessions(series: any, url: string, events: any[]) {
 // ---------- matching ----------
 async function athletes(seriesId: string, years: number[], names?: string[]) {
   if (names?.length) return names.map((n, i) => ({ id: "t" + i, year: years[0], car_number: "", category: "", profile_id: "test-" + i, profiles: { display_name: n, last_name: n.split(/\s+/).slice(-1)[0] } }));   // dry runs only
-  const rows: any[] = await db(`entries?series_id=eq.${seriesId}&year=in.(${years.join(",")})&show_results=eq.true&select=id,year,car_number,category,profile_id,profiles!inner(id,display_name,last_name,published,is_test,kind)`);
+  const rows: any[] = await db(`entries?series_id=eq.${seriesId}&year=in.(${years.join(",")})&show_results=eq.true&select=id,year,car_number,category,profile_id,profiles!inner(id,display_name,last_name,published,kind)`);
   return rows.filter(r => r.profiles?.published);
 }
 const lastName = (p: any) => norm(p.last_name || String(p.display_name || "").split(/\s+/).slice(-1)[0]);

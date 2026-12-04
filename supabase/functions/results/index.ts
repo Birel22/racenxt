@@ -300,9 +300,13 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
   const ath = await athletes(series.id, opt.entryYear ? [opt.entryYear] : years, opt.names);
   const out = { sessions: 0, published: 0, unchanged: 0, missing: [] as string[], found: [] as any[] };
   if (!ath.length) return { ...out, note: "no subscribed athlete in this championship" };
-  const nowIso = new Date().toISOString().slice(0, 16);
   for (const ev of events) {
-    const evSess = sessions.filter(s => (s.event_id ? s.event_id === ev.id : s.date >= addDays(ev.start_date, -1) && s.date <= addDays(ev.end_date || ev.start_date, 1)) && s.when <= nowIso);
+    // session times are local to the circuit: turn them into real time before asking "has it started?"
+    // (Abu Dhabi is UTC+4: comparing local 15:00 with UTC "now" held the qualifying back by 4 hours)
+    const tz: any[] = await db(`session_times?event_id=eq.${ev.id}&start_utc=not.is.null&select=local_start,start_utc&limit=1`).catch(() => []) || [];
+    const off = tz[0] ? Date.parse(tz[0].local_start.slice(0, 19) + "Z") - Date.parse(tz[0].start_utc) : 0;
+    const started = (when: string) => Date.parse(when.slice(0, 16) + ":00Z") - off <= Date.now();
+    const evSess = sessions.filter(s => (s.event_id ? s.event_id === ev.id : s.date >= addDays(ev.start_date, -1) && s.date <= addDays(ev.end_date || ev.start_date, 1)) && started(s.when));
     const ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(qualifying,race)&select=id,type,label,local_start`);
     const existing: any[] = await db(`results?event_id=eq.${ev.id}&select=id,profile_id,session_key,car_key,official,pos_class,pos_overall,pos_rookie,status`);
     for (const s of evSess) {

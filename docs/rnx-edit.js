@@ -495,7 +495,7 @@
   .rx-selb span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .rx-selb::after{content:"";margin-left:auto;flex:none;width:7px;height:7px;border-right:2px solid #8b8e97;border-bottom:2px solid #8b8e97;transform:translateY(-2px) rotate(45deg)}
   .rx-selb:focus-visible{outline:2px solid #FF5A1F;outline-offset:2px}
-  .rx-flag{font-size:20px;line-height:1}.rx-ph{color:#7b7e87}
+  .rx-flag{font-size:20px;line-height:1}.rx-natph{color:#7b7e87}
   .rx-agerow{display:flex;align-items:center;justify-content:space-between;gap:14px}
   #rx-sheet input[type="date"]{color-scheme:dark;-webkit-appearance:none;appearance:none;display:flex;align-items:center;text-align:left}
   .rx-sw button{width:38px;height:38px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
@@ -625,7 +625,7 @@
     // about: nationality / country, date of birth (private: fans only see the age, if allowed) / founding year
     let nat = p.nationality || "", dob0 = "";
     if (!TEAM) { try { const rows = await api(`profile_private?profile_id=eq.${p.id}&select=birth_date`); dob0 = (rows && rows[0] && rows[0].birth_date) || ""; } catch (e) {} }
-    const natHtml = () => { const c = nat && window.rnxCountry ? rnxCountry(nat) : null; return c ? `<span class="rx-flag" aria-hidden="true">${c.flag}</span><span>${esc(c.name)}</span>` : `<span class="rx-ph">Select</span>`; };
+    const natHtml = () => { const c = nat && window.rnxCountry ? rnxCountry(nat) : null; return c ? `<span class="rx-flag" aria-hidden="true">${c.flag}</span><span>${esc(c.name)}</span>` : `<span class="rx-natph">Select</span>`; };
     const r = await sheet("Edit profile", `
       <div class="rx-grp2">Photo</div><div id="rx-phw">${phHtml()}</div>
       <div class="rx-grp2">Logo</div><div id="rx-lgw">${lgHtml()}</div><div class="rx-help" style="margin-top:-6px">A logo file, a photo or a screenshot: we find your logo and remove the background.</div>

@@ -742,3 +742,60 @@ window.rnxPageSuggest = function (input, o) {
   // the pages picked whose name is still in the field
   input.rnxPicks = () => { const k = t => String(t || "").toLowerCase().trim(); const names = (o.multi ? input.value.split(",") : [input.value]).map(k); return [...picks].filter(([, n]) => names.includes(k(n))).map(([id, name]) => ({ id, name })); };
 };
+
+// ---------- countries: flag + English name, and a searchable picker (a sheet) ----------
+// rnxCountry(code) → { code, name, flag }; rnxCountryPick({ value, title }) → Promise<code | "" (cleared) | null (cancelled)>
+(function () {
+  const CODES = "AF AX AL DZ AS AD AO AI AG AR AM AW AU AT AZ BS BH BD BB BY BE BZ BJ BM BT BO BA BW BR VG BN BG BF BI KH CM CA CV KY CF TD CL CN CO KM CG CD CK CR CI HR CU CW CY CZ DK DJ DM DO EC EG SV GQ ER EE SZ ET FO FJ FI FR GF PF GA GM GE DE GH GI GR GL GD GP GU GT GG GN GW GY HT HN HK HU IS IN ID IR IQ IE IM IL IT JM JP JE JO KZ KE KI XK KW KG LA LV LB LS LR LY LI LT LU MO MG MW MY MV ML MT MH MQ MR MU YT MX FM MD MC MN ME MS MA MZ MM NA NR NP NL NC NZ NI NE NG MK NO OM PK PW PS PA PG PY PE PH PL PT PR QA RE RO RU RW KN LC VC WS SM ST SA SN RS SC SL SG SX SK SI SB SO ZA KR SS ES LK SD SR SE CH SY TW TJ TZ TH TL TG TO TT TN TR TM TC TV UG UA AE GB US UY UZ VU VA VE VN YE ZM ZW".split(" ");
+  let dn = null; try { dn = new Intl.DisplayNames(["en"], { type: "region" }); } catch (e) {}
+  const flag = c => String.fromCodePoint(...[...c].map(ch => 0x1F1E6 + ch.charCodeAt(0) - 65));
+  const ALL = CODES.map(c => ({ code: c, name: (dn && dn.of(c)) || c, flag: flag(c) })).sort((a, b) => a.name.localeCompare(b.name));
+  const fold = t => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const ALIAS = { GB: "uk england scotland wales britain", US: "usa america", AE: "uae emirates dubai", NL: "holland", KR: "korea", CZ: "czechia", CH: "suisse schweiz" };
+  window.rnxCountry = c => ALL.find(x => x.code === String(c || "").toUpperCase()) || null;
+  window.rnxCountryPick = function (o = {}) {
+    return new Promise(done => {
+      if (!document.getElementById("rx-cp-css")) {
+        const st = document.createElement("style"); st.id = "rx-cp-css"; st.textContent = `
+          .rx-cp{position:fixed;inset:0;z-index:2147483100;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55);opacity:0;transition:opacity .2s}
+          .rx-cp.on{opacity:1}
+          .rx-cp-c{width:100%;max-width:480px;height:min(78vh,640px);display:flex;flex-direction:column;background:#15161b;border:1px solid #2a2c33;border-bottom:0;border-radius:22px 22px 0 0;color:#f2f2ef;font-family:Barlow,system-ui,sans-serif;transform:translateY(24px);transition:transform .28s cubic-bezier(.2,.85,.25,1);padding-bottom:env(safe-area-inset-bottom)}
+          .rx-cp.on .rx-cp-c{transform:none}
+          @media (min-width:620px){.rx-cp{align-items:center}.rx-cp-c{border-bottom:1px solid #2a2c33;border-radius:22px;height:min(70vh,600px)}}
+          .rx-cp-h{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 10px}
+          .rx-cp-h b{font:700 17px 'Barlow Condensed',sans-serif;letter-spacing:.06em;text-transform:uppercase}
+          .rx-cp-h button{height:36px;padding:0 14px;border-radius:999px;border:1px solid #33363e;background:none;color:#c9cbd0;font:600 14px Barlow,system-ui,sans-serif;cursor:pointer}
+          .rx-cp-q{margin:0 14px 8px;position:relative}
+          .rx-cp-q input{width:100%;box-sizing:border-box;height:46px;padding:0 14px 0 40px;border-radius:12px;border:1px solid #33363e;background:#0f1014;color:#f2f2ef;font:500 16px Barlow,system-ui,sans-serif;outline:none}
+          .rx-cp-q input:focus{border-color:#FF5A1F}
+          .rx-cp-q svg{position:absolute;left:13px;top:50%;width:18px;height:18px;transform:translateY(-50%);color:#7b7e87}
+          .rx-cp-l{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 8px 10px}
+          .rx-cp-o{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:0 10px;border:0;border-radius:10px;background:none;color:#f2f2ef;font:500 16px Barlow,system-ui,sans-serif;text-align:left;cursor:pointer}
+          .rx-cp-o:hover,.rx-cp-o:focus-visible{background:#22242b;outline:none}
+          .rx-cp-o .f{font-size:22px;line-height:1;width:28px;text-align:center}
+          .rx-cp-o[aria-selected="true"]{color:#FF8A5B}.rx-cp-o[aria-selected="true"]::after{content:"✓";margin-left:auto;color:#FF5A1F}
+          .rx-cp-e{padding:24px 12px;color:#8b8e97;text-align:center}`;
+        document.head.appendChild(st);
+      }
+      const ov = document.createElement("div"); ov.className = "rx-cp"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", o.title || "Country");
+      ov.innerHTML = `<div class="rx-cp-c"><div class="rx-cp-h"><b>${o.title || "Country"}</b><button type="button" data-x>Cancel</button></div>
+        <label class="rx-cp-q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Search</span><input type="search" placeholder="Search" autocomplete="off" enterkeyhint="done"></label>
+        <div class="rx-cp-l" role="listbox"></div></div>`;
+      document.body.appendChild(ov); requestAnimationFrame(() => ov.classList.add("on"));
+      const list = ov.querySelector(".rx-cp-l"), q = ov.querySelector("input");
+      const draw = () => {
+        const t = fold(q.value.trim());
+        const rows = ALL.filter(c => !t || fold(c.name).includes(t) || c.code.toLowerCase() === t || (ALIAS[c.code] || "").includes(t));
+        const cur = String(o.value || "").toUpperCase();
+        list.innerHTML = rows.length ? rows.map(c => `<button type="button" class="rx-cp-o" role="option" data-c="${c.code}" aria-selected="${c.code === cur}"><span class="f" aria-hidden="true">${c.flag}</span>${c.name}</button>`).join("") : `<div class="rx-cp-e">No country found</div>`;
+      };
+      draw();
+      const close = v => { ov.classList.remove("on"); document.removeEventListener("keydown", key, true); setTimeout(() => ov.remove(), 220); done(v); };
+      const key = e => { if (e.key === "Escape") { e.stopPropagation(); close(null); } if (e.key === "Enter" && document.activeElement === q) { const f = list.querySelector("[data-c]"); if (f) close(f.dataset.c); } };
+      document.addEventListener("keydown", key, true);
+      q.addEventListener("input", draw);
+      ov.addEventListener("click", e => { if (e.target === ov || e.target.closest("[data-x]")) return close(null); const b = e.target.closest("[data-c]"); if (b) close(b.dataset.c); });
+      setTimeout(() => { if (window.matchMedia("(min-width:620px)").matches) q.focus(); const s = list.querySelector('[aria-selected="true"]'); if (s) s.scrollIntoView({ block: "center" }); }, 60);
+    });
+  };
+})();

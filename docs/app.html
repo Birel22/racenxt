@@ -13,7 +13,7 @@
 <script src="config.js?v=ed935135"></script>
 <script src="rnx-social.js?v=6f35cb88"></script>
 <script src="rnx-auth.js?v=2c05f8b4"></script>
-<script src="rnx-ui.js?v=9d55081f"></script>
+<script src="rnx-ui.js?v=d851a7e8"></script>
 <style>
   :root{--bg:#0b0c0f;--panel:#15161b;--panel2:#1b1c22;--field:#0d0e11;--line:#2a2c33;--line2:#3b3e47;--text:#f4f4f2;--dim:#a9abb2;--mute:#7d808a;--acc:#FF5A1F;--good:#5fcf6e;--warn:#f2b20f;--bad:#e8352f}
   *{box-sizing:border-box}
@@ -145,6 +145,22 @@
   #cs-b > .field,#cs-b > .cs-two,#cs-b > .cs-sug,#cs-b > .cs-specs{margin-bottom:14px}
   #cs-b > .field:last-child{margin-bottom:4px}
   .ob-media{display:grid;gap:14px}
+  .ob-media2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .ob-tile{display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px;align-items:center;padding:10px;border-radius:16px;background:#121318;border:1px solid #23252c}
+  .ob-tile .rxt-btn,.ob-tile .rxt{width:76px}.ob-tile .rxt{aspect-ratio:5/6}.ob-tile .rxt.rxt-st{aspect-ratio:auto}.ob-tile .rxt-empty{font-size:11.5px}
+  .ob-tl{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
+  .ob-tl .f{margin:0 0 2px;font-size:13.5px;white-space:nowrap}
+  .ob-tl .ob-hint{font-size:11.5px}
+  .ob-lnk{height:30px;padding:0 12px;border-radius:999px;border:1px solid #33363e;background:#1b1c22;color:#e9e9e6;font:600 13px Barlow,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+  .ob-lnk:hover{border-color:#4a4d56}.ob-lnk:focus-visible,.ob-sel:focus-visible{outline:2px solid #FF5A1F;outline-offset:2px}
+  .ob-lnk.pri{background:#f2f2ef;border-color:#f2f2ef;color:#0d0e11}
+  .ob-tl .ob-x{font-size:12.5px}
+  .ob-sel{display:flex;align-items:center;gap:9px;width:100%;min-height:48px;padding:0 14px;background:var(--field);border:1px solid var(--line2);border-radius:12px;color:inherit;font:500 16px Barlow,system-ui,sans-serif;text-align:left;cursor:pointer;overflow:hidden}
+  .ob-sel span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ob-sel::after{content:"";margin-left:auto;flex:none;width:7px;height:7px;border-right:2px solid #8b8e97;border-bottom:2px solid #8b8e97;transform:translateY(-2px) rotate(45deg)}
+  .ob-flag{font-size:20px;line-height:1}.ob-ph{color:#7b7e87}
+  input[type="date"]{color-scheme:dark;-webkit-appearance:none;appearance:none;display:flex;align-items:center;text-align:left}
+  input[type="date"]::-webkit-date-and-time-value{text-align:left}
   .ob-row{display:grid;grid-template-columns:96px minmax(0,1fr);gap:16px;align-items:center}
   .ob-row .rxt-btn,.ob-row .rxt{width:96px}
   .ob-row .rxt{aspect-ratio:5/6} .ob-row .rxt.rxt-st{aspect-ratio:auto}
@@ -488,14 +504,19 @@ function obStep(){
     <div><h1 class="ob-h">${titles[n-1]}</h1>${n === 1 ? "" : `<div class="dim" style="margin-top:6px">${subs[n-1]}</div>`}</div>`;
   let body = "";
   if (n === 1) body = `
-    <div class="ob-media">
-      <div class="field"><label class="f">${TEAM ? "Team photo" : "Your photo"}</label><div class="ob-row">${rnxThumbBtn(OB.photoUrl ? rnxPhotoThumb(OB.photoUrl, OB.pos, obTitle(), { logo: obLogoUrl(), lgs: OB.lgs || 1 }) : `<div class="rxt"><span class="rxt-empty">${CAM}Photo</span></div>`, "ob-phbox", OB.photoUrl ? "Change photo" : "Add your photo")}
-        <div class="ob-acts">${OB.photoUrl ? `<button type="button" class="btn sm" id="ob-photo">Change photo</button><button type="button" class="btn sm" id="ob-adj">Adjust</button>` : `<button type="button" class="btn sm" id="ob-photo">Add photo</button><span class="ob-hint">A landscape photo works best</span>`}</div></div></div>
-      <div class="field"><label class="f">${TEAM ? "Team logo" : "Your logo"} <span class="muted" style="font-weight:500">· optional</span></label><div id="ob-lgw"></div></div>
+    <div class="ob-media2">
+      <div class="ob-tile">${rnxThumbBtn(OB.photoUrl ? rnxPhotoThumb(OB.photoUrl, OB.pos, obTitle(), { logo: obLogoUrl(), lgs: OB.lgs || 1 }) : `<div class="rxt"><span class="rxt-empty">${CAM}Photo</span></div>`, "ob-phbox", OB.photoUrl ? "Change photo" : "Add your photo")}
+        <div class="ob-tl"><span class="f">${TEAM ? "Team photo" : "Your photo"}</span>${OB.photoUrl ? `<button type="button" class="ob-lnk" id="ob-photo">Change</button><button type="button" class="ob-lnk" id="ob-adj">Adjust</button>` : `<button type="button" class="ob-lnk pri" id="ob-photo">Add photo</button><span class="ob-hint">Landscape works best</span>`}</div></div>
+      <div class="ob-tile" id="ob-lgw"></div>
     </div>
     ${TEAM ? `<div class="field"><label class="f" for="o-team">Team name</label><input id="o-team" value="${esc(OB.team)}" autocomplete="organization"><div class="help">As it's written officially, for example Cadillac Wayne Taylor Racing.</div></div>`
-    : `<div class="two"><div class="field"><label class="f" for="o-first">First name</label><input id="o-first" value="${esc(OB.first)}" autocomplete="given-name"></div><div class="field"><label class="f" for="o-last">Last name</label><input id="o-last" value="${esc(OB.last)}" autocomplete="family-name"></div></div>
-    <p class="help" style="margin:-6px 0 14px">We use your full name to add your results to your page. Make sure it's the name you compete with.</p>`}
+    : `<div><div class="two"><div class="field"><label class="f" for="o-first">First name</label><input id="o-first" value="${esc(OB.first)}" autocomplete="given-name"></div><div class="field"><label class="f" for="o-last">Last name</label><input id="o-last" value="${esc(OB.last)}" autocomplete="family-name"></div></div>
+    <p class="help">The name you race under: we use it to add your results.</p></div>`}
+    <div class="two">
+      <div class="field"><span class="f" id="o-nat-l">${TEAM ? "Country" : "Nationality"}</span><button type="button" class="ob-sel" id="o-nat" aria-labelledby="o-nat-l o-nat">${obNatHtml()}</button></div>
+      ${TEAM ? `<div class="field"><label class="f" for="o-founded">Founded</label><input id="o-founded" value="${esc(OB.founded || "")}" inputmode="numeric" maxlength="4" placeholder="Year" autocomplete="off"></div>`
+      : `<div class="field"><label class="f" for="o-dob">Date of birth</label><input id="o-dob" type="date" value="${esc(OB.dob || "")}" min="1930-01-01" max="${new Date().toISOString().slice(0, 10)}" autocomplete="bday"></div>`}
+    </div>
     <div class="field"><label class="f" for="o-slug">Your page link</label><div class="link" style="max-width:none;padding:0 0 0 14px"><code style="flex:none;color:var(--mute)">${esc(PAGE_BASE.replace(/^https?:\/\//, ""))}</code><input id="o-slug" value="${esc(OB.slug)}" style="border:0;background:none;padding-left:2px" autocapitalize="off" autocomplete="off" spellcheck="false"></div><div class="help" id="o-avail">Letters, numbers and dashes.</div></div>`;
   if (n === 2) body = `
     <div class="ob-list">${SOCIALS.map(s => `<div class="field"><label class="f" for="o-${s.k}">${s.l}</label><input id="o-${s.k}" value="${esc(handleOf(s.k, OB.socials[s.k]))}" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="help">${s.help}</div></div>`).join("")}
@@ -526,6 +547,7 @@ function obStep(){
     $("#o-slug").oninput = () => { OB.touched = true; $("#o-slug").value = $("#o-slug").value.toLowerCase().replace(/[^a-z0-9-]/g, ""); check(); };
     if (OB.slug) check();
     obLogo();
+    $("#o-nat").onclick = async () => { const v = await rnxCountryPick({ value: OB.nat, title: TEAM ? "Team country" : "Nationality" }); if (v != null){ OB.nat = v; $("#o-nat").innerHTML = obNatHtml(); } $("#o-nat").focus(); };
     $("#ob-photo").onclick = () => { const i = document.createElement("input"); i.type = "file"; i.accept = "image/*"; i.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0"; document.body.appendChild(i); i.onchange = async () => { const f = i.files[0]; setTimeout(() => i.remove(), 1000); if (!f) return; obSave(); OB.photo = f; OB.photoUrl = URL.createObjectURL(f); OB.pos = (await rnxPhotoEditor(OB.photoUrl, null, obTitle(), { logo: obLogoUrl(), lgs: OB.lgs || 1 })) || { x:50, y:35, z:1 }; obStep(); }; i.click(); };
     if ($("#ob-phbox")) $("#ob-phbox").onclick = () => $("#ob-photo").click();
     if ($("#ob-adj")) $("#ob-adj").onclick = async () => { obSave(); const n = await rnxPhotoEditor(OB.photoUrl, OB.pos, obTitle(), { logo: obLogoUrl(), lgs: OB.lgs || 1 }); if (n){ OB.pos = n; obStep(); } };
@@ -540,6 +562,8 @@ function obStep(){
         if (!OB.first){ $("#o-first").focus(); return alert("Add your first name."); }
         if (!OB.last){ $("#o-last").focus(); return alert("Add your last name."); }
       }
+      if (TEAM && OB.founded && !(+OB.founded >= 1880 && +OB.founded <= new Date().getFullYear())){ $("#o-founded").focus(); return alert("The founding year doesn't look right."); }
+      if (!TEAM && OB.dob && !(OB.dob > "1930-01-01" && OB.dob < new Date().toISOString().slice(0, 10))){ $("#o-dob").focus(); return alert("That date of birth doesn't look right."); }
       if (!OB.avail){ $("#o-slug").focus(); return alert("Pick a page link that's available."); }
     }
     if (n === 2 && OB.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(OB.email)){ $("#o-mail").focus(); return alert("That contact email doesn't look right."); }
@@ -551,7 +575,7 @@ function obStep(){
       const nm = TEAM ? OB.team.replace(/\s+/g, " ") : `${OB.first} ${OB.last}`;
       const id = OB.createdId || (OB.createdId = await rpc("create_profile", { p_slug: OB.slug, p_display_name: nm, p_first_name: TEAM ? nm : OB.first, p_sport: "motorsport" }));
       OB.savedEntries = OB.savedEntries || new Set();
-      const row = { kind: TEAM ? "team" : "athlete", last_name: TEAM ? null : OB.last, socials: { ...OB.socials, ...(OB.website ? { website: OB.website } : {}), ...(OB.store ? { store: OB.store } : {}) }, contact_email: OB.email || null, updated_at: new Date().toISOString() };
+      const row = { kind: TEAM ? "team" : "athlete", last_name: TEAM ? null : OB.last, socials: { ...OB.socials, ...(OB.website ? { website: OB.website } : {}), ...(OB.store ? { store: OB.store } : {}) }, contact_email: OB.email || null, nationality: OB.nat || null, birth_date: !TEAM && OB.dob ? OB.dob : null, founded_year: TEAM && /^\d{4}$/.test(OB.founded || "") ? +OB.founded : null, updated_at: new Date().toISOString() };
       if (OB.photo){ let pic; try { pic = await heroPhoto(OB.photo); } catch(e){ pic = OB.photo; } row.photo_url = await upload(pic, `profiles/${id}-${Date.now()}.jpg`); if (OB.pos) row.photo_pos = OB.pos; }
       if (OB.logo && (OB.lgs || 1) !== 1) row.photo_pos = { ...(row.photo_pos || {}), lg: OB.lgs };   // logo size on the page
       if (OB.logo?.out){ const stamp = Date.now(); if (OB.logo.src) row.logo_src_url = await upload(OB.logo.src, `profiles/${id}-logo-${stamp}-src.png`); row.logo_url = await upload(OB.logo.out, `profiles/${id}-logo-${stamp}-${OB.logo.mode}.png`); row.logo_style = OB.logo.mode; }
@@ -583,11 +607,13 @@ function obStep(){
   };
 }
 // logo: small box like the photo; the editor frames it, sets the colour and previews phone / computer
+// nationality (drivers) / country (teams): a flag and the name, picked from a searchable list
+function obNatHtml(){ const c = OB.nat && window.rnxCountry ? rnxCountry(OB.nat) : null; return c ? `<span class="ob-flag" aria-hidden="true">${c.flag}</span><span>${esc(c.name)}</span>` : `<span class="ob-ph">Select</span>`; }
 function obLogo(){
   const box = $("#ob-lgw"); if (!box) return;
   const url = obLogoUrl();
-  box.innerHTML = `<div class="ob-row">${rnxThumbBtn(rnxLogoThumb(url, "Logo", OB.photoUrl, { ...(OB.pos || { x:50, y:35, z:1 }), lg: OB.lgs || 1 }, obTitle()), "ob-lgbox", url ? "Change logo" : "Add logo")}
-    <div class="ob-acts">${url ? `<button type="button" class="btn sm" id="ob-lg">Change logo</button><button type="button" class="btn sm" id="ob-lgc">Adjust</button><button type="button" class="ob-x" id="ob-lgx">Remove logo</button>` : `<button type="button" class="btn sm" id="ob-lg">Add logo</button><span class="ob-hint">A file, photo or screenshot: we remove the background</span>`}</div></div>`;
+  box.innerHTML = `${rnxThumbBtn(rnxLogoThumb(url, "Logo", OB.photoUrl, { ...(OB.pos || { x:50, y:35, z:1 }), lg: OB.lgs || 1 }, obTitle()), "ob-lgbox", url ? "Change logo" : "Add logo")}
+    <div class="ob-tl"><span class="f">Logo <span class="muted" style="font-weight:500">· optional</span></span>${url ? `<button type="button" class="ob-lnk" id="ob-lg">Change</button><button type="button" class="ob-lnk" id="ob-lgc">Adjust</button><button type="button" class="ob-x" id="ob-lgx">Remove</button>` : `<button type="button" class="ob-lnk" id="ob-lg">Add logo</button><span class="ob-hint">We remove the background</span>`}</div>`;
   const ed = o => rnxLogoEditor({ photo: OB.photoUrl, pos: OB.pos, size: OB.lgs || 1, title: obTitle(), getToken: token, ...o });
   $("#ob-lg").onclick = async () => { obSave(); const f = await obPick(); if (!f) return; const r = await ed({ file: f, mode: OB.logo?.mode || "original" }); if (r) { OB.logo = { src: r.src, out: r.out, mode: r.mode }; OB.lgs = r.size || 1; } obLogo(); };
   $("#ob-lgbox").onclick = () => $("#ob-lg").click();
@@ -846,6 +872,8 @@ const obPick = () => new Promise(res => { const i = document.createElement("inpu
 function obSave(){
   if ($("#o-first")){ OB.first = $("#o-first").value.trim(); OB.last = $("#o-last").value.trim(); }
   if ($("#o-team")) OB.team = $("#o-team").value.trim();
+  if ($("#o-dob")) OB.dob = $("#o-dob").value;
+  if ($("#o-founded")) OB.founded = $("#o-founded").value.replace(/\D/g, "");
   if ($("#o-slug")) OB.slug = $("#o-slug").value.trim().toLowerCase();
   if ($("#o-web")){ SOCIALS.forEach(s => { const v = toUrl(s.k, $("#o-" + s.k).value); if (v) OB.socials[s.k] = v; else delete OB.socials[s.k]; }); OB.website = toUrl("website", $("#o-web").value); OB.store = toUrl("website", $("#o-store").value); OB.email = $("#o-mail").value.trim(); }
 }

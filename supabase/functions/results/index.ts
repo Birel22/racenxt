@@ -193,6 +193,10 @@ async function f2Sessions(site: string, events: any[], years: number[], fia?: st
         const page = await p.text(), i = page.indexOf(">Results</h2>"); if (i < 0) return null;
         const part = page.slice(i), shown = strip(part.match(/class="[^"]*_label"[^>]*>([^<]+)</)?.[1] || "");
         if (norm(shown) !== norm(o.label)) return null;   // the box shows another session right now
+        // the box shows only the top 5, but the page carries the full classification of that session as data
+        // (what "Show all" expands): read every driver from it
+        const full = f2Embedded(page);
+        if (full.length > 5) return { url, official: true, rows: full };
         const { head, rows } = htmlTable(part);
         const iPos = head.findIndex(h => /^POS/.test(h)), iDrv = head.findIndex(h => /DRIVER/.test(h)), iTime = head.findIndex(h => /TIME/.test(h));
         if (iDrv < 0) return null;
@@ -205,6 +209,23 @@ async function f2Sessions(site: string, events: any[], years: number[], fia?: st
     }
   }
   return out;
+}
+
+// The F2 / F3 round page embeds the shown session's full classification as JSON (escaped inside a script):
+// one object per driver with positionNumber, racingNumber, driverFirstName, driverLastName, completionStatusCode.
+function f2Embedded(page: string) {
+  const txt = page.replace(/\\\\"/g, '"').replace(/\\"/g, '"').replace(/\\\\u/g, "\\u");
+  const str = (chunk: string, k: string) => { const m = chunk.match(new RegExp(`"${k}":"((?:[^"\\\\]|\\\\.)*)"`)); if (!m) return ""; try { return JSON.parse(`"${m[1]}"`); } catch (_) { return m[1]; } };
+  const seen = new Set<string>(), out: any[] = [];
+  for (const chunk of txt.split('{"sessionNumber"').slice(1)) {
+    const c = chunk.slice(0, 2500), last = str(c, "driverLastName"); if (!last) continue;
+    const first = str(c, "driverFirstName"), num = carNo(str(c, "racingNumber")), key = num + "|" + norm(last);
+    if (seen.has(key)) continue; seen.add(key);
+    const pos = parseInt(str(c, "positionNumber") || str(c, "positionValue"), 10), code = str(c, "completionStatusCode").toUpperCase();
+    const status = /DSQ|DQ/.test(code) ? "dsq" : /DNS/.test(code) ? "dns" : /DNF|RET/.test(code) ? "dnf" : isNaN(pos) ? "nc" : "classified";
+    out.push({ pos: isNaN(pos) ? null : pos, pic: isNaN(pos) ? null : pos, num, cls: "", status, drivers: norm(`${first} ${last}`) });
+  }
+  return out.sort((a, b) => (a.pos ?? 999) - (b.pos ?? 999));
 }
 
 // ---------- any other championship: its results page, read by AI (the agent function) ----------

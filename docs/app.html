@@ -577,12 +577,14 @@ function obStep(){
       const nm = TEAM ? OB.team.replace(/\s+/g, " ") : `${OB.first} ${OB.last}`;
       const id = OB.createdId || (OB.createdId = await rpc("create_profile", { p_slug: OB.slug, p_display_name: nm, p_first_name: TEAM ? nm : OB.first, p_sport: "motorsport" }));
       OB.savedEntries = OB.savedEntries || new Set();
-      const row = { kind: TEAM ? "team" : "athlete", last_name: TEAM ? null : OB.last, socials: { ...OB.socials, ...(OB.website ? { website: OB.website } : {}), ...(OB.store ? { store: OB.store } : {}) }, contact_email: OB.email || null, nationality: OB.nat || null, birth_date: !TEAM && OB.dob ? OB.dob : null, founded_year: TEAM && /^\d{4}$/.test(OB.founded || "") ? +OB.founded : null, updated_at: new Date().toISOString() };
+      const row = { kind: TEAM ? "team" : "athlete", last_name: TEAM ? null : OB.last, socials: { ...OB.socials, ...(OB.website ? { website: OB.website } : {}), ...(OB.store ? { store: OB.store } : {}) }, contact_email: OB.email || null, nationality: OB.nat || null, founded_year: TEAM && /^\d{4}$/.test(OB.founded || "") ? +OB.founded : null, updated_at: new Date().toISOString() };
       if (OB.photo){ let pic; try { pic = await heroPhoto(OB.photo); } catch(e){ pic = OB.photo; } row.photo_url = await upload(pic, `profiles/${id}-${Date.now()}.jpg`); if (OB.pos) row.photo_pos = OB.pos; }
       if (OB.logo && (OB.lgs || 1) !== 1) row.photo_pos = { ...(row.photo_pos || {}), lg: OB.lgs };   // logo size on the page
       if (OB.logo?.out){ const stamp = Date.now(); if (OB.logo.src) row.logo_src_url = await upload(OB.logo.src, `profiles/${id}-logo-${stamp}-src.png`); row.logo_url = await upload(OB.logo.out, `profiles/${id}-logo-${stamp}-${OB.logo.mode}.png`); row.logo_style = OB.logo.mode; }
       if (OB.test) row.is_test = true;   // an admin trying the sign-up
       await upd("profiles", id, row);
+      // date of birth is private (fans only ever see the age, if the person allows it)
+      if (!TEAM && OB.dob) await api("profile_private?on_conflict=profile_id", { method:"POST", headers:{ Prefer:"resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ profile_id:id, birth_date:OB.dob, updated_at:new Date().toISOString() }) });
       const picked = [...OB.picked]; let ci = 0;
       for (const sid of picked){
         let yr = YEAR; try { const up = await api(`events?series_id=eq.${sid}&end_date=gte.${TODAY}&select=year&order=start_date&limit=1`); if (up[0]) yr = up[0].year; } catch(e){}

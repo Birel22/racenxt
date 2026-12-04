@@ -543,7 +543,9 @@ function obStep(){
     const auto = () => {
       if (TEAM) { OB.team = $("#o-team").value.trim(); if (!OB.touched){ $("#o-slug").value = slugify(OB.team); check(); } return; }
       OB.first = $("#o-first").value.trim(); OB.last = $("#o-last").value.trim(); if (!OB.touched){ $("#o-slug").value = slugify(OB.first && OB.last ? `${OB.first}-${OB.last}` : OB.first || OB.last); check(); } };
-    if (TEAM) $("#o-team").oninput = auto; else { $("#o-first").oninput = auto; $("#o-last").oninput = auto; }
+    // the name shows in the photo and logo previews as it's typed (only the name is redrawn, not the photo)
+    const liveName = () => { auto(); document.querySelectorAll("#ob-phbox .nm, #ob-lgbox .nm").forEach(el => { el.innerHTML = obTitle(); }); };
+    if (TEAM) $("#o-team").oninput = liveName; else { $("#o-first").oninput = liveName; $("#o-last").oninput = liveName; }
     $("#o-slug").oninput = () => { OB.touched = true; $("#o-slug").value = $("#o-slug").value.toLowerCase().replace(/[^a-z0-9-]/g, ""); check(); };
     if (OB.slug) check();
     obLogo();

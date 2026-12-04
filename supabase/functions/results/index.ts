@@ -156,9 +156,17 @@ async function f1Sessions(events: any[], years: number[]) {
 
 // ---------- F2 / F3: the round page on the official site ----------
 // Results: the FIA's results page for each session (fia.com/events/…); the round page's Results box as a fallback.
-async function f2Sessions(site: string, events: any[], years: number[], fia?: string, fiaRounds: Record<string, string> = {}) {
+async function f2Sessions(site: string, events: any[], years: number[], fia?: string, fiaRounds: Record<string, string> = {}, fiaCal?: string) {
   const out: any[] = [];
   for (const y of years) {
+    // The FIA names some rounds differently from the F2 site and from us ("Yas Island" vs "Yas Marina").
+    // So we never go by names: the FIA's own calendar page gives each round's last day, and the race is matched by its dates.
+    const fiaByDate: { slug: string; end: string }[] = [];
+    if (fia && fiaCal) try {
+      const cr = await fetch(`https://www.fia.com/events/${fia}/season-${y}/${fiaCal}`, { headers: { "user-agent": "Mozilla/5.0" } });
+      if (cr.ok) for (const m of (await cr.text()).replace(/\s+/g, " ").matchAll(new RegExp(`class="to-date cell"> <div class="day">(\\d{1,2})</div> <div class="month">([A-Za-z]{3})[\\s\\S]{0,300}?/season-${y}/([a-z0-9-]+)"`, "g")))
+        if (MON[m[2].toLowerCase()]) fiaByDate.push({ slug: m[3], end: `${y}-${MON[m[2].toLowerCase()]}-${m[1].padStart(2, "0")}` });
+    } catch (_) { /* the names below */ }
     const r = await fetch(`${site}/en/racing/${y}`, { headers: { "user-agent": "Mozilla/5.0" } }); if (!r.ok) continue;
     const html = await r.text(), rounds: any[] = [];
     for (const m of html.matchAll(new RegExp(`href="(/en/racing/${y}/[a-z0-9-]+)"[^>]*>[^<]*</a>\\s*<span[^>]*>([^<]+)</span>`, "gi"))) {
@@ -168,25 +176,28 @@ async function f2Sessions(site: string, events: any[], years: number[], fia?: st
     for (const ev of events.filter(e => +e.start_date.slice(0, 4) === y)) {
       const rd = rounds.find(x => x.end >= ev.start_date && x.end <= addDays(ev.end_date || ev.start_date, 1)); if (!rd) continue;
       const url = site + rd.path;
+      const fr = fiaByDate.find(x => x.end >= ev.start_date && x.end <= addDays(ev.end_date || ev.start_date, 1));
       const ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(qualifying,race)&select=id,type,label,local_start&order=local_start`);
       for (const o of ours) out.push({ event_id: ev.id, folder: `f2-${rd.path.split("/").pop()}-${norm(o.label).replace(/\s/g, "-")}`, label: o.label, type: o.type, date: o.local_start.slice(0, 10), when: o.local_start.slice(0, 16), load: async () => {
         // first the FIA's own results page for this session (every session, any time, with car numbers)
+        let fiaNote = "";
         if (fia) {
           const kind = o.type === "qualifying" ? "qualifying-classification" : /sprint/i.test(o.label) ? "sprint-race-classification" : "feature-race-classification";
           // the FIA sometimes names a round differently (F2 site "yas-marina" = FIA "yas-island"): results_source.fia_rounds maps them
-          const slug = rd.path.split("/").pop()!, fu = `https://www.fia.com/events/${fia}/season-${y}/${fiaRounds[slug] || slug}/${kind}`;
+          const slug = rd.path.split("/").pop()!, fu = `https://www.fia.com/events/${fia}/season-${y}/${fr?.slug || fiaRounds[slug] || slug}/${kind}`;
           try {
             const fp = await fetch(fu, { headers: { "user-agent": "Mozilla/5.0" } });
             if (fp.ok) {
               const { head, rows } = htmlTable(await fp.text());
               const iPos = head.findIndex(h => /^POS/.test(h)), iNo = head.findIndex(h => /^NR|^NO/.test(h)), iDrv = head.findIndex(h => /DRIVER/.test(h)), iTime = head.findIndex(h => /^TIME$/.test(h));
-              if (iDrv >= 0 && rows.length) return { url: fu, official: true, rows: rows.map(c => {
+              if (iDrv >= 0 && rows.length) return { url: fu, official: true, source: "FIA classification", rows: rows.map(c => {
                 const pos = parseInt(c[iPos], 10), t = (iTime >= 0 ? c[iTime] : "") + " " + (c[iPos] || "");
                 const status = /\bDQ|DSQ/i.test(t) ? "dsq" : /\bDNS/i.test(t) ? "dns" : /\bDNF/i.test(t) ? "dnf" : isNaN(pos) ? "nc" : "classified";
                 return { pos: isNaN(pos) ? null : pos, pic: isNaN(pos) ? null : pos, num: iNo >= 0 ? carNo(c[iNo]) : "", cls: "", status, drivers: norm(c[iDrv]) };
               }) };
             }
           } catch (_) { /* the F2 page below */ }
+          fiaNote = "FIA page not published yet";
         }
         // otherwise the Results box of the round page, when it shows this session
         const p = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" } }); if (!p.ok) return null;
@@ -196,11 +207,11 @@ async function f2Sessions(site: string, events: any[], years: number[], fia?: st
         // the box shows only the top 5, but the page carries the full classification of that session as data
         // (what "Show all" expands): read every driver from it
         const full = f2Embedded(page);
-        if (full.length > 5) return { url, official: true, rows: full };
+        if (full.length > 5) return { url, official: true, source: "Round page (full data)", note: fiaNote, rows: full };
         const { head, rows } = htmlTable(part);
         const iPos = head.findIndex(h => /^POS/.test(h)), iDrv = head.findIndex(h => /DRIVER/.test(h)), iTime = head.findIndex(h => /TIME/.test(h));
         if (iDrv < 0) return null;
-        return { url, official: true, rows: rows.map(c => {
+        return { url, official: true, source: "Round page (top 5 only)", note: fiaNote, rows: rows.map(c => {
           const pos = parseInt(c[iPos], 10), t = (c[iTime] || "") + " " + (c[iPos] || "");
           const status = /\bDQ|DSQ/i.test(t) ? "dsq" : /\bDNS/i.test(t) ? "dns" : /\bDNF/i.test(t) ? "dnf" : isNaN(pos) ? "nc" : "classified";
           return { pos: isNaN(pos) ? null : pos, pic: isNaN(pos) ? null : pos, num: "", cls: "", status, drivers: norm(c[iDrv]) };
@@ -315,12 +326,12 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
     const files = await akFiles(src.client, years);
     sessions = akSessions(files, src.folder).map(s => ({ ...s, load: async () => { const p = akPick(s); if (!p) return null; const r = await fetch(p.url); if (!r.ok) return null; return { rows: readClassification(await r.text()), official: p.official, url: p.url }; } }));
   } else if (src.provider === "f1web") sessions = await f1Sessions(events, years);
-  else if (src.provider === "f2web" && src.site) sessions = await f2Sessions(src.site, events, years, src.fia, src.fia_rounds || {});
+  else if (src.provider === "f2web" && src.site) sessions = await f2Sessions(src.site, events, years, src.fia, src.fia_rounds || {}, src.fia_calendar);
   else if (src.provider === "web" && src.url) sessions = await webSessions(series, events);
   else if (src.provider === "wsk" && src.url) sessions = await wskSessions(series, src.url, events);
   else return { skipped: "no results source" };
   const ath = await athletes(series.id, opt.entryYear ? [opt.entryYear] : years, opt.names);
-  const out = { sessions: 0, published: 0, unchanged: 0, missing: [] as string[], found: [] as any[] };
+  const out = { sessions: 0, published: 0, unchanged: 0, missing: [] as string[], found: [] as any[], log: [] as any[] };
   if (!ath.length) return { ...out, note: "no subscribed athlete in this championship" };
   for (const ev of events) {
     // session times are local to the circuit: turn them into real time before asking "has it started?"
@@ -334,7 +345,9 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
     for (const s of evSess) {
       let got: any = null;
       try { got = await s.load(); } catch (_) { got = null; }
-      if (!got || !got.rows.length) { out.missing.push(`${ev.name}: ${s.label}`); continue; }
+      if (!got || !got.rows.length) { out.missing.push(`${ev.name}: ${s.label}`); out.log.push({ race: ev.name, session: s.label, rows: 0 }); continue; }
+      // what the admin page shows: where each session was read, and how many cars it had
+      out.log.push({ race: ev.name, session: s.label, rows: got.rows.length, url: got.url, source: got.source || "", note: got.note || "" });
       const rows = rookieFix(got.rows), pick = { url: got.url, official: got.official };
       if (opt.dry) (out as any).read = [...((out as any).read || []), `${ev.name} · ${s.label}: ${rows.length} rows`];
       out.sessions++;
@@ -440,6 +453,10 @@ Deno.serve(async (req: Request) => {
       const [series] = await db(`series?id=eq.${b.series_id}&select=id,name,results_source`);
       const events: any[] = await db(`events?series_id=eq.${b.series_id}&owner_profile_id=is.null&year=eq.${+b.year}&start_date=lte.${today()}&select=id,name,year,round,start_date,end_date&order=start_date`);
       return json({ series: series?.name, ...(await processSeries(series, events, undefined, { dry: true, entryYear: +b.entry_year || undefined, names: Array.isArray(b.names) ? b.names : undefined })) });
+    }
+    if (b.action === "check") {   // admin "Check now": this championship's races of the last 7 days
+      const from = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+      return json(await run(String(b.series_id), `start_date=lte.${today()}&end_date=gte.${from}`));
     }
     if (b.action === "event") { const [ev] = await db(`events?id=eq.${b.event_id}&select=id,series_id`); if (!ev) return json({ error: "race not found" }, 404); return json(await run(ev.series_id, `id=eq.${ev.id}`)); }
     return json({ error: "unknown action" }, 400);

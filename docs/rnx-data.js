@@ -218,6 +218,7 @@
   };
   ICONS.email = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></g></svg>';
   const NAMES = { instagram: "Instagram", facebook: "Facebook", x: "X", youtube: "YouTube", tiktok: "TikTok", store: "Merch store", website: "Website", email: "Email" };
+  window.RNX_SOC = { ICONS, NAMES };   // the fan page card of a connected driver / team uses the same icons
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
   // ---------- page styles: a few complete looks designed by us (dark, light, colourful) + the accent colour ----------

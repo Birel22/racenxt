@@ -491,6 +491,13 @@
   .rx-seg button{flex:1;height:40px;border:0;border-radius:9px;background:none;color:#a9abb2;font:700 15px Barlow,system-ui,sans-serif;cursor:pointer}
   .rx-seg button[aria-checked="true"]{background:#FF5A1F;color:#fff}
   .rx-sw{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .rx-selb{display:flex;align-items:center;gap:9px;width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid #3b3e47;background:#0d0e11;color:#f4f4f2;font:500 16px Barlow,system-ui,sans-serif;text-align:left;cursor:pointer;overflow:hidden}
+  .rx-selb span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rx-selb::after{content:"";margin-left:auto;flex:none;width:7px;height:7px;border-right:2px solid #8b8e97;border-bottom:2px solid #8b8e97;transform:translateY(-2px) rotate(45deg)}
+  .rx-selb:focus-visible{outline:2px solid #FF5A1F;outline-offset:2px}
+  .rx-flag{font-size:20px;line-height:1}.rx-ph{color:#7b7e87}
+  .rx-agerow{display:flex;align-items:center;justify-content:space-between;gap:14px}
+  #rx-sheet input[type="date"]{color-scheme:dark;-webkit-appearance:none;appearance:none;display:flex;align-items:center;text-align:left}
   .rx-sw button{width:38px;height:38px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
   .rx-sw button[aria-checked="true"]{border-color:#f4f4f2;transform:scale(1.08)}
   .rx-sw label{width:38px;height:38px;border-radius:50%;border:2px dashed #3b3e47;overflow:hidden;cursor:pointer;display:block}
@@ -615,6 +622,10 @@
     const nSoc = Object.values(so).filter(Boolean).length + (p.contact_email ? 1 : 0) + 1;   // + the share button
     const title = `${rnxNameHtml({ team: TEAM, name: p.display_name, first: p.first_name, last: p.last_name })}<span class="nm-soc">${"<i></i>".repeat(Math.min(nSoc, 9))}</span>`;
     const phHtml = () => `<div class="rx-phrow rx-lgrow"><div class="rx-lgbox">${rnxThumbBtn(prev ? rnxPhotoThumb(prev, pos, title, { logo: lgUrl(), lgs }) : `<div class="rxt"><span class="rxt-empty">${CAM}Your photo</span></div>`, "rx-phbox", prev ? "Change photo" : "Add photo")}</div>${prev ? `<button type="button" class="rx-link rx-lgx" id="rx-phx">Remove photo</button>` : ""}<div class="rx-phbtns"><button type="button" class="rx-b" id="rx-ph">${CAM.replace("<svg", '<svg width="16" height="16"')} ${prev ? "Change photo" : "Add photo"}</button>${prev ? `<button type="button" class="rx-b" id="rx-adj">${PEN.replace("<svg", '<svg width="15" height="15"')} Adjust</button>` : ""}</div></div>`;
+    // about: nationality / country, date of birth (private: fans only see the age, if allowed) / founding year
+    let nat = p.nationality || "", dob0 = "";
+    if (!TEAM) { try { const rows = await api(`profile_private?profile_id=eq.${p.id}&select=birth_date`); dob0 = (rows && rows[0] && rows[0].birth_date) || ""; } catch (e) {} }
+    const natHtml = () => { const c = nat && window.rnxCountry ? rnxCountry(nat) : null; return c ? `<span class="rx-flag" aria-hidden="true">${c.flag}</span><span>${esc(c.name)}</span>` : `<span class="rx-ph">Select</span>`; };
     const r = await sheet("Edit profile", `
       <div class="rx-grp2">Photo</div><div id="rx-phw">${phHtml()}</div>
       <div class="rx-grp2">Logo</div><div id="rx-lgw">${lgHtml()}</div><div class="rx-help" style="margin-top:-6px">A logo file, a photo or a screenshot: we find your logo and remove the background.</div>
@@ -622,12 +633,19 @@
       ${TEAM ? `<div><label class="rx-f" for="rx-team-name">Team name</label><input id="rx-team-name" value="${esc(p.display_name || "")}" autocomplete="organization"><div class="rx-help">As it's written officially, for example Cadillac Wayne Taylor Racing.</div></div>`
       : `<div class="rx-two"><div><label class="rx-f" for="rx-first">First name</label><input id="rx-first" value="${esc(p.first_name || "")}" autocomplete="given-name"></div>
       <div><label class="rx-f" for="rx-last">Last name</label><input id="rx-last" value="${esc(last)}" autocomplete="family-name"></div></div>`}
+      <div class="rx-two"><div><span class="rx-f" id="rx-nat-l">${TEAM ? "Country" : "Nationality"}</span><button type="button" class="rx-selb" id="rx-nat" aria-labelledby="rx-nat-l rx-nat">${natHtml()}</button></div>
+      ${TEAM ? `<div><label class="rx-f" for="rx-founded">Founded</label><input id="rx-founded" value="${esc(p.founded_year || "")}" inputmode="numeric" maxlength="4" placeholder="Year" autocomplete="off"></div>`
+      : `<div><label class="rx-f" for="rx-dob">Date of birth</label><input id="rx-dob" type="date" value="${esc(dob0)}" min="1930-01-01" max="${new Date().toISOString().slice(0, 10)}" autocomplete="bday"></div>`}</div>
+      ${TEAM ? "" : `<div class="rx-agerow"><div><span class="rx-f" id="rx-age-l" style="margin:0">Show my age</span><div class="rx-help" style="margin-top:2px">Fans see your age, never your date of birth.</div></div><button type="button" class="rx-full rx-mini" id="rx-age" role="switch" aria-labelledby="rx-age-l" aria-checked="${p.show_age !== false}"><i class="rx-tog"></i><span class="on">On</span><span class="off">Off</span></button></div>`}
       <div class="rx-grp2">Links</div>
       ${SOCIALS.map(s => `<div><label class="rx-f" for="rx-s-${s.k}">${s.l}</label><input id="rx-s-${s.k}" value="${esc(handleOf(s.k, so[s.k]))}" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="rx-help">${s.help}</div></div>`).join("")}
       <div><label class="rx-f" for="rx-store">Merch store</label><input id="rx-store" value="${esc(so.store || "")}" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="e.g. shop.yourname.com"><div class="rx-help">Your official shop: caps, t-shirts, model cars… Shown with your links.</div></div>
       <div><label class="rx-f" for="rx-web">Website</label><input id="rx-web" value="${esc(so.website || "")}" inputmode="url" autocapitalize="off"></div>
       <div><label class="rx-f" for="rx-mail">Contact email</label><input id="rx-mail" type="email" value="${esc(p.contact_email || "")}" inputmode="email"><div class="rx-help">Shown on your page for teams, media and partners.</div></div>`,
-      { after() { if (window.rnxSocialWatch) SOCIALS.forEach(s => rnxSocialWatch($("#rx-s-" + s.k), s.k, token)); const bind = () => {
+      { after() { if (window.rnxSocialWatch) SOCIALS.forEach(s => rnxSocialWatch($("#rx-s-" + s.k), s.k, token));
+        $("#rx-nat").onclick = async () => { const v = await rnxCountryPick({ value: nat, title: TEAM ? "Team country" : "Nationality" }); if (v != null) { nat = v; $("#rx-nat").innerHTML = natHtml(); } $("#rx-nat").focus(); };
+        if ($("#rx-age")) $("#rx-age").onclick = e => { const b = e.currentTarget; b.setAttribute("aria-checked", String(b.getAttribute("aria-checked") !== "true")); };
+        const bind = () => {
           $("#rx-phbox").onclick = () => $("#rx-ph").click();
           $("#rx-ph").onclick = async () => { const f = await pickFile(); if (!f) return; file = f; phRemoved = false; prev = URL.createObjectURL(f); pos = (await rnxPhotoEditor(prev, null, title, { logo: lgUrl(), lgs })) || { x: 50, y: 35, z: 1 }; posChanged = true; $("#rx-phw").innerHTML = phHtml(); bind(); };
           if ($("#rx-adj")) $("#rx-adj").onclick = async () => { const n = await rnxPhotoEditor(prev, pos, title, { logo: lgUrl(), lgs }); if (n) { pos = n; posChanged = true; $("#rx-phw").innerHTML = phHtml(); bind(); } };
@@ -652,7 +670,11 @@
           const store = toUrl("website", $("#rx-store").value); if (store) socials.store = store;
           const tn = TEAM ? $("#rx-team-name").value.trim().replace(/\s+/g, " ") : "";
           const first = TEAM ? tn : $("#rx-first").value.trim(), lastn = TEAM ? null : $("#rx-last").value.trim();
-          return { first_name: first, last_name: lastn, display_name: TEAM ? tn : `${first} ${lastn}`, socials, contact_email: mail || null, ...(posChanged ? { photo_pos: { ...(pos || {}), lg: lgs } } : {}), ...(phRemoved && !file ? { photo_url: null, hero_url: null, photo_pos: lgs !== 1 ? { lg: lgs } : null } : {}) };
+          const fy = TEAM ? $("#rx-founded").value.replace(/\D/g, "") : "", dob = TEAM ? "" : $("#rx-dob").value;
+          if (fy && !(+fy >= 1880 && +fy <= new Date().getFullYear())) { alert("The founding year doesn't look right."); $("#rx-founded").focus(); return null; }
+          if (dob && !(dob > "1930-01-01" && dob < new Date().toISOString().slice(0, 10))) { alert("That date of birth doesn't look right."); $("#rx-dob").focus(); return null; }
+          const about = { nationality: nat || null, ...(TEAM ? { founded_year: fy ? +fy : null } : { show_age: $("#rx-age").getAttribute("aria-checked") === "true" }), __dob: dob };
+          return { ...about, first_name: first, last_name: lastn, display_name: TEAM ? tn : `${first} ${lastn}`, socials, contact_email: mail || null, ...(posChanged ? { photo_pos: { ...(pos || {}), lg: lgs } } : {}), ...(phRemoved && !file ? { photo_url: null, hero_url: null, photo_pos: lgs !== 1 ? { lg: lgs } : null } : {}) };
         } });
     if (!r) return;
     save(async () => {
@@ -666,7 +688,10 @@
         r.logo_url = await upload(L.out, `profiles/${p.id}-logo-${stamp}-${L.mode}.png`);
         r.logo_style = L.mode;
       }
+      const dob = r.__dob; delete r.__dob;
       await upd("profiles", p.id, { ...r, updated_at: new Date().toISOString() });
+      // date of birth: private, only the page's own people can read it back
+      if (!TEAM && dob !== dob0) await api("profile_private?on_conflict=profile_id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ profile_id: p.id, birth_date: dob || null, updated_at: new Date().toISOString() }) });
     }, "Profile saved");
   }
   // ---------- subscription (Stripe Checkout and Customer Portal, through the billing function) ----------

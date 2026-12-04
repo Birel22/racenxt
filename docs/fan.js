@@ -123,7 +123,7 @@ function monthHtml(k, evs, multiY){
       <h2>${MONTHS[LANG][m]}${multiY && yr !== SEASON ? ` <span class="yr">${yr}</span>` : ""}</h2>
       <div class="events">
         ${evs.map(ev => { const dl = dateLabel(ev); return `
-          <article class="ev ev2 ${ev.series}${d(ev.e) < today ? " past" : ""}" id="race-${ev.id}">
+          <article class="ev ev2 ${ev.series}${d(ev.e) < today ? " past" : ""}" id="race-${ev.id}"><button class="share-btn" data-i="${EVENTS.indexOf(ev)}" aria-label="${T("share")} – ${esc(L(ev.name))}" title="${T("share")}">${SHAREICON}</button>
             <div class="ev-date"><b>${dl.big}</b><small>${dl.small}</small>${LOGO[ev.series] ? `<img class="ev-logo${RNX.square[ev.series]?' sq':''}" src="${LOGO[ev.series]}" alt="${LABEL[ev.series]}">` : `<span class="ev-logo-txt">${esc(LABEL[ev.series])}</span>`}</div>
             <div class="ev-main">
               <div class="ev-head"><h3 class="ev-name">${esc(L(ev.name))}</h3><span class="ev-meta">${ev.dur ? `<span class="ev-dur" title="${T("raceLength")}">${CLOCK}${esc(ev.dur)}</span>` : ""}${ev===nextEv?`<span class="ev-next">${T("next")}</span>`:''}</span></div>
@@ -327,7 +327,7 @@ document.addEventListener("click", e => {
 });
 
 // ===== Partager une course =====
-const SHAREICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M8 7.5l4-4 4 4"/><path d="M6 11.5v7a1.5 1.5 0 0 0 1.5 1.5h9a1.5 1.5 0 0 0 1.5-1.5v-7"/></g></svg>';
+const SHAREICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></svg>';   // same icon as the editor's Social media page
 const PAGE_URL = RNX.pageUrl;
 function toast(msg){ let t=document.getElementById("toast"); if(!t){ t=document.createElement("div"); t.id="toast"; t.setAttribute("role","status"); document.body.appendChild(t); } t.textContent=msg; t.classList.add("on"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("on"),2200); }
 document.addEventListener("click", async e => {

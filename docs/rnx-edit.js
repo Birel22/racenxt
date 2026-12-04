@@ -16,7 +16,7 @@
   const FLAG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4h11l-1.5 4L16 12H5"/></svg>';
   const COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></svg>';
   const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
-  const SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3.5M7.5 8L12 3.5 16.5 8"/><path d="M5 12.5V18a2.5 2.5 0 0 0 2.5 2.5h9A2.5 2.5 0 0 0 19 18v-5.5"/></svg>';
+  const SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></svg>';
   const LINK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>';
   const USER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>';
   const OUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h4v16h-4M10 17l5-5-5-5M15 12H3"/></svg>';
@@ -163,7 +163,8 @@
   .rx-share-t{flex:1;min-width:0;display:grid} .rx-share-t b{font-size:15px;font-weight:600} .rx-share-t small{font-size:13.5px;color:#a9abb2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .rx-share .rx-b{flex:none} .rx-share .rx-b svg{width:16px;height:16px}
   .rx-share .rx-b.done{background:#1f3a2a;border-color:#2f6b45;color:#7be29a}
-  .rx-share-b{width:38px;padding:0;justify-content:center}
+  .rx-share-b{width:44px;height:44px;padding:0;justify-content:center;border-radius:50% !important;border:0 !important;background:#2b2e35 !important;color:#f2f2ef}
+  .rx-share-b svg{width:20px;height:20px}
   @media (max-width:380px){.rx-share #rx-copy span{display:none}.rx-share #rx-copy{width:38px;padding:0;justify-content:center}}
   .rx-season{margin:18px 0 8px;border-radius:18px;background:#14151a;border:1px solid #2a2c33;overflow:hidden;font-family:Barlow,system-ui,sans-serif;color:#f4f4f2}
   .rx-season-h{display:flex;align-items:center;gap:12px;padding:16px}
@@ -481,8 +482,24 @@
   .rx-cu-eye{flex:none;display:grid;place-items:center;width:36px;height:36px;margin:-6px -4px -6px 0;border:0;border-radius:10px;background:none;color:#a9abb2;cursor:pointer}
   .rx-cu-eye:hover{background:#262931;color:#fff} .rx-cu-eye svg{width:18px;height:18px}
   .rx-cu-eye[aria-pressed="true"]{color:#FF7A45}
-  .rx-clash{display:inline-flex;align-items:center;vertical-align:middle;margin:-4px 0 -2px 8px;padding:3px 10px;min-height:26px;border-radius:999px;border:1px solid #f2b20f;background:rgba(242,178,15,.12);color:#f2b20f;font:600 12px Barlow,system-ui,sans-serif;letter-spacing:0;text-transform:none;cursor:pointer}
-.rx-clashnote{display:block;width:100%;margin-top:12px;padding:12px 14px;border-radius:12px;border:1px solid rgba(242,178,15,.45);background:rgba(242,178,15,.08);color:#f2b20f;font:600 14px Barlow,system-ui,sans-serif;text-align:left;cursor:pointer}
+  .rx-clash{display:inline-flex;align-items:center;gap:6px;vertical-align:middle;margin:-4px 0 -2px 8px;padding:0 10px;height:26px;border-radius:999px;border:0;background:rgba(242,178,15,.14);color:#f5c242;font:600 12px Barlow,system-ui,sans-serif;letter-spacing:0;text-transform:none;cursor:pointer;white-space:nowrap}
+  .rx-clash i{width:6px;height:6px;border-radius:50%;background:#f5c242}
+  .rx-cw{padding:14px 0 4px}.rx-cw + .rx-cw{border-top:1px solid #23252b}
+  .rx-cw-h{font:700 13px 'Barlow Condensed',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#f5c242;margin:0 0 10px}
+  .rx-cw-o{display:grid;gap:8px}
+  .rx-cw-b{display:grid;grid-template-columns:44px minmax(0,1fr) 22px;gap:12px;align-items:center;width:100%;min-height:60px;padding:10px 12px;border-radius:14px;border:1px solid #2a2c33;background:#14151a;color:#f4f4f2;font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+  .rx-cw-b img{width:44px;height:28px;object-fit:contain}
+  .rx-cw-ph{width:44px;height:28px;border-radius:8px;background:#1f2127;display:grid;place-items:center;color:#8b8e97;font:600 18px Barlow,system-ui,sans-serif}
+  .rx-cw-b b{display:block;font:600 15px/1.2 Barlow,system-ui,sans-serif}
+  .rx-cw-b small{display:block;margin-top:2px;font:500 12.5px Barlow,system-ui,sans-serif;color:#8e919b}
+  .rx-cw-b i{width:22px;height:22px;border-radius:50%;border:2px solid #4a4d56}
+  .rx-cw-b[aria-checked="true"]{border-color:#FF5A1F;background:rgba(255,90,31,.08)}
+  .rx-cw-b[aria-checked="true"] i{border:6px solid #FF5A1F}
+  .rx-cw-b:focus-visible{outline:2px solid #FF5A1F;outline-offset:2px}
+.rx-clashnote{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;margin-top:12px;padding:12px 14px;border-radius:14px;border:1px solid rgba(242,178,15,.35);background:rgba(242,178,15,.07);color:#f4f4f2;text-align:left;cursor:pointer;font:inherit}
+.rx-cn-ic{width:40px;height:40px;border-radius:12px;background:rgba(242,178,15,.16);color:#f5c242;display:grid;place-items:center}.rx-cn-ic svg{width:21px;height:21px}
+.rx-cn-t b{display:block;font:600 15px/1.25 Barlow,system-ui,sans-serif}.rx-cn-t small{display:block;margin-top:2px;font:500 13px Barlow,system-ui,sans-serif;color:#b9a46a}
+.rx-cn-go{font:400 26px/1 Barlow,system-ui,sans-serif;color:#f5c242}
 .rx-cal-f{display:flex;gap:8px;justify-content:flex-end;margin-top:12px} .rx-cal-f .rx-b{min-height:44px} .rx-cal-f .rx-b[disabled]{opacity:.45;cursor:default}
 .rx-evpen{display:inline-grid;place-items:center;vertical-align:middle;width:30px;height:30px;margin:-6px 0 -4px 2px;padding:0;border:0;border-radius:50%;background:none;color:#FF5A1F;cursor:pointer;-webkit-tap-highlight-color:transparent}
   .rx-evpen svg{width:16px;height:16px}
@@ -1239,43 +1256,57 @@
     ["cd", "cd2"].forEach(id => { const box = document.getElementById(id); if (box) watch(box, custCd, { childList: true }); });
     { const host = document.getElementById("cd")?.parentNode; if (host) watch(host, custCd, { childList: true }); }
 
-    // ---------- clashes: two of your races on the same weekend (different championships) ----------
-    // You pick the one you're doing (the other is hidden from fans) or keep both (then it's no longer flagged).
+    // ---------- clashes (drivers only): two of your races on the same weekend, different championships ----------
+    // Teams often race two championships the same weekend, so they're never flagged.
+    // One sheet lists every clashing weekend at once: pick the race you're doing (the other is hidden from fans) or keep both.
     const keepBoth = new Set((R.overrides || []).filter(o => o.keep_both).map(o => o.event_id));
     const customIds = new Set((R.customEvents || []).map(e => e.id));
-    const races = (R.events || []).filter(e => e.uuid && !customIds.has(e.uuid));
+    const races = R.profile.kind === "team" ? [] : (R.events || []).filter(e => e.uuid && !customIds.has(e.uuid));
     const clashOf = ev => races.filter(o => o !== ev && o.series !== ev.series && o.s <= ev.e && ev.s <= o.e && !(keepBoth.has(o.uuid) && keepBoth.has(ev.uuid)));
     const clashed = races.filter(ev => clashOf(ev).length);
-    const clashSheet = async ev => {
-      const group = [ev, ...clashOf(ev)].sort((a, b) => a.s.localeCompare(b.s));
-      let pick = null;
+    // weekends: races that overlap, grouped together (A–B and B–C = one weekend of three)
+    const weekends = []; const seen = new Set();
+    clashed.forEach(ev => { if (seen.has(ev)) return; const g = []; const q = [ev]; while (q.length) { const x = q.pop(); if (seen.has(x)) continue; seen.add(x); g.push(x); clashOf(x).forEach(y => q.push(y)); } weekends.push(g.sort((a, b) => a.s.localeCompare(b.s))); });
+    weekends.sort((a, b) => a[0].s.localeCompare(b[0].s));
+    const clashSheet = async focus => {
       const lbl = x => (R.label && R.label[x.series]) || "";
+      const lg = x => (R.logo && R.logo[x.series]) || "";
       const nm = x => typeof x.name === "object" ? (x.name.en || "") : (x.name || "");
-      const r = await sheet("Same weekend", `<div class="rx-help" style="margin:0">These races are on the same weekend. Which one are you doing? The other one is hidden from your page.</div>
-        <div class="rx-rds" role="radiogroup" aria-label="Which race are you doing?">${group.map(g => `<button type="button" class="rx-rd" role="radio" aria-checked="false" data-c="${g.uuid}"><i></i><span class="rx-rd-d">${fmtR(g.s, g.e)}</span><span class="rx-rd-t"><b>${esc(nm(g))}</b><small>${esc(lbl(g))}</small></span></button>`).join("")}
-          <button type="button" class="rx-rd" role="radio" aria-checked="false" data-c="both"><i></i><span class="rx-rd-d"></span><span class="rx-rd-t"><b>Keep both</b><small>Both stay on your page</small></span></button></div>`,
+      const span = g => fmtR(g.reduce((m, x) => x.s < m ? x.s : m, g[0].s), g.reduce((m, x) => x.e > m ? x.e : m, g[0].e));
+      const picks = {};
+      const r = await sheet(weekends.length === 1 ? "Same weekend" : `${weekends.length} weekends clash`, `<div class="rx-help" style="margin:0 0 4px">Choose the race you're doing. The other one is hidden from your page.</div>
+        ${weekends.map((g, i) => `<section class="rx-cw" id="rx-cw-${i}"><div class="rx-cw-h">${span(g)}</div><div class="rx-cw-o" role="radiogroup" aria-label="${span(g)}: which race are you doing?">
+          ${g.map(x => `<button type="button" class="rx-cw-b" role="radio" aria-checked="false" data-w="${i}" data-c="${x.uuid}">${lg(x) ? `<img src="${esc(lg(x))}" alt="">` : `<span class="rx-cw-ph"></span>`}<span><b>${esc(nm(x))}</b><small>${esc(lbl(x))} · ${fmtR(x.s, x.e)}</small></span><i aria-hidden="true"></i></button>`).join("")}
+          <button type="button" class="rx-cw-b rx-cw-both" role="radio" aria-checked="false" data-w="${i}" data-c="both"><span class="rx-cw-ph rx-cw-pl">+</span><span><b>Keep both</b><small>Both stay on your page</small></span><i aria-hidden="true"></i></button></div></section>`).join("")}`,
         { ok: "Save", label: "Your season",
-          after() { $$("#rx-b [data-c]").forEach(b => b.onclick = () => { pick = b.dataset.c; $$("#rx-b [data-c]").forEach(x => x.setAttribute("aria-checked", x === b)); }); },
-          collect() { if (!pick) { alert("Choose the race you're doing, or Keep both."); return null; } return { pick }; } });
+          after() {
+            $$("#rx-b .rx-cw-b").forEach(b => b.onclick = () => { picks[b.dataset.w] = b.dataset.c; $$(`#rx-b .rx-cw-b[data-w="${b.dataset.w}"]`).forEach(x => x.setAttribute("aria-checked", String(x === b))); });
+            if (focus != null) setTimeout(() => document.getElementById("rx-cw-" + focus)?.scrollIntoView({ block: "center" }), 120);
+          },
+          collect() { if (!Object.keys(picks).length) { alert("Choose a race for at least one weekend, or Keep both."); return null; } return { picks }; } });
       if (!r) return;
-      const rows = group.map(g => r.pick === "both" ? { profile_id: R.profile.id, event_id: g.uuid, hidden: false, keep_both: true }
-        : { profile_id: R.profile.id, event_id: g.uuid, hidden: g.uuid !== r.pick, keep_both: false });
-      save(() => api("event_overrides", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(rows) }), r.pick === "both" ? "Both kept" : "Saved");
+      const rows = [];
+      Object.entries(r.picks).forEach(([i, pick]) => weekends[+i].forEach(g => rows.push(pick === "both"
+        ? { profile_id: R.profile.id, event_id: g.uuid, hidden: false, keep_both: true }
+        : { profile_id: R.profile.id, event_id: g.uuid, hidden: g.uuid !== pick, keep_both: false })));
+      save(() => api("event_overrides", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(rows) }), "Saved");
     };
+    const wkOf = ev => weekends.findIndex(g => g.includes(ev));
     const clashBadges = () => clashed.forEach(ev => {
       const a = document.getElementById("race-" + ev.id); if (!a || a.querySelector(".rx-clash")) return;
-      const b = document.createElement("button"); b.className = "rx-clash rx-only"; b.type = "button"; b.textContent = "Clash";
-      b.setAttribute("aria-label", "Same weekend as another race: choose which one you're doing"); b.title = "Same weekend as another race";
-      b.onclick = e => { e.stopPropagation(); clashSheet(ev); };
+      const b = document.createElement("button"); b.className = "rx-clash rx-only"; b.type = "button";
+      b.innerHTML = `<i aria-hidden="true"></i>Same weekend`;
+      b.setAttribute("aria-label", "Same weekend as another of your races: choose which one you're doing");
+      b.onclick = e => { e.stopPropagation(); clashSheet(wkOf(ev)); };
       a.querySelector(".ev-name")?.appendChild(b);
     });
-    if (clashed.length) {
+    if (weekends.length) {
       clashBadges(); if (lst) watch(lst, clashBadges, { childList: true, subtree: true });
-      // in Your season: how many weekends need a choice, one tap to the first
-      const pairs = new Set(); clashed.forEach(ev => clashOf(ev).forEach(o => pairs.add([ev.uuid, o.uuid].sort().join("|"))));
+      // in Your season: one clear line, one tap to sort them all
       const n = document.createElement("button"); n.type = "button"; n.className = "rx-clashnote";
-      n.textContent = pairs.size === 1 ? "1 weekend has two of your races: choose which one you're doing" : `${pairs.size} weekends have two of your races: choose which one you're doing`;
-      n.onclick = () => clashSheet(clashed[0]);
+      n.innerHTML = `<span class="rx-cn-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17M12 13.5v2.5M12 18.5h.01"/></svg></span>
+        <span class="rx-cn-t"><b>${weekends.length === 1 ? "2 of your races are on the same weekend" : `${weekends.length} weekends have two of your races`}</b><small>Tap to choose which one you're doing</small></span><span class="rx-cn-go" aria-hidden="true">›</span>`;
+      n.onclick = () => clashSheet(0);
       strip.appendChild(n);
     }
 

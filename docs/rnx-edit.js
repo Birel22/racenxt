@@ -1291,7 +1291,8 @@
     let tourDue = false; try { tourDue = localStorage.getItem("rnx_tour") === p.id; } catch (e) {}
     // right after sign-up: the tutorial, which ends on their page as fans see it, with "Make your page live".
     // Later visits: no championship yet → add one first; otherwise the subscribe screen at most once a day, else the small bar
-    if (tourDue) setTimeout(async () => { const live = !R.entries.length || await X.pageLive(); X.tour(() => { if (!R.entries.length) { addChampionship(); X.pageLive().then(l => { if (!l) X.gateBar(true); }); } }, { preview, live, style: () => X.themeSheet({ layoutOnly: true }) }); }, 700);
+    if (!tourDue) document.documentElement.classList.remove("rx-styling");
+    if (tourDue) (async () => { await X.themeSheet({ layoutOnly: true }); document.documentElement.classList.remove("rx-styling"); const live = !R.entries.length || await X.pageLive(); setTimeout(() => X.tour(() => { if (!R.entries.length) { addChampionship(); X.pageLive().then(l => { if (!l) X.gateBar(true); }); } }, { preview, live }), 350); })();
     else setTimeout(async () => { if (!R.entries.length) { addChampionship(); X.pageLive().then(l => { if (!l) X.gateBar(true); }); } else X.billingGate(); }, 500);
   }
 

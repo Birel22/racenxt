@@ -32,11 +32,15 @@
       .sty.lay .sty-acc{display:none}
       .sty{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;background:#0a0b0e;color:#f2f2ef;font-family:Barlow,system-ui,sans-serif;opacity:0;transition:opacity .22s ease}
       .sty.on{opacity:1}
-      .sty-h{flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 8px}
-      .sty-h b{font:700 17px 'Barlow Condensed',sans-serif;letter-spacing:.12em;text-transform:uppercase}
-      .sty-h button{height:38px;padding:0 16px;border-radius:999px;border:1px solid #33363e;background:none;color:#c9cbd0;font:600 15px Barlow,system-ui,sans-serif;cursor:pointer}
-      .sty-h button:first-child{justify-self:start}.sty-h button:last-child{justify-self:end;background:#f2f2ef;border-color:#f2f2ef;color:#0d0e11;font-weight:700}
-      .sty-h button:focus-visible,.sty-t:focus-visible,.sty-d:focus-visible{outline:2px solid #FF5A1F;outline-offset:2px}
+      .sty-h{flex:none;padding:calc(18px + env(safe-area-inset-top)) 18px 4px;max-width:560px;width:100%;margin:0 auto;box-sizing:border-box}
+      .sty-k{font:600 12px Barlow,system-ui,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#FF5A1F;margin:0 0 6px}
+      .sty-h h1{margin:0;font:800 30px/1 'Barlow Condensed',sans-serif;letter-spacing:.01em;text-transform:uppercase;color:#f4f4f2}
+      .sty-foot{display:flex;gap:10px;padding-top:2px}
+      .sty-b{height:52px;padding:0 22px;border-radius:12px;border:1px solid #3b3e47;background:none;color:#f4f4f2;font:600 16px Barlow,system-ui,sans-serif;cursor:pointer;flex:none}
+      .sty-b:hover{border-color:#50545e}
+      .sty-b.pri{flex:1;background:#FF5A1F;border-color:#FF5A1F;color:#fff}.sty-b.pri:hover{background:#ff6f3a}
+      .sty-b:disabled{opacity:.6;cursor:default}
+      .sty-b:focus-visible,.sty-t:focus-visible,.sty-d:focus-visible{outline:2px solid #FF5A1F;outline-offset:2px}
       .sty-stage{flex:1;min-height:0;display:grid;place-items:center;padding:6px 0 10px}
       .sty-ph{position:relative;overflow:hidden;isolation:isolate;background:#0b0c0f;box-shadow:0 0 0 calc(var(--k,1) * 11px) #1a1c21,0 0 0 calc(var(--k,1) * 11px + 1.5px) #3a3d45,0 30px 70px rgba(0,0,0,.65);margin:calc(var(--k,1) * 12px)}
       .sty-ph iframe{position:absolute;left:0;width:390px;border:0;transform-origin:0 0;background:transparent}
@@ -88,12 +92,13 @@
         return `${gap}<button type="button" class="sty-t" role="radio" data-th="${k}" title="${t.group} · ${t.name}" style="--b:${t.bg};--p:${t.panel};--a:${t.accent};--l:${t.cline}"><span></span>${t.name}</button>`; }).join("");
       const ov = document.createElement("div"); ov.className = "sty"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "Your style");
       if (o.layoutOnly) ov.classList.add("lay");
-      ov.innerHTML = `<div class="sty-h"><button type="button" id="sty-x">${o.layoutOnly ? "Later" : "Cancel"}</button><b>${o.layoutOnly ? "Choose your style" : "Your style"}</b><button type="button" id="sty-ok">${o.layoutOnly ? "Continue" : "Save"}</button></div>
+      ov.innerHTML = `<div class="sty-h"><div class="sty-k">${o.layoutOnly ? "Last step" : "Your page"}</div><h1>${o.layoutOnly ? "Choose your style" : "Your style"}</h1></div>
         <div class="sty-stage"><div class="sty-ph"><div class="sty-sb" aria-hidden="true"><b>9:41</b><i class="sty-isl"></i><span class="sty-ic"><svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".45"/><rect x="2.5" y="2.5" width="17" height="8" rx="2"/><rect x="25" y="4.5" width="1.6" height="4" rx=".8" opacity=".45"/></svg></span></div><i class="sty-home" aria-hidden="true"></i><i class="ld">Loading your page…</i><iframe title="Preview of your page" src="${X.esc(src)}" tabindex="-1"></iframe></div></div>
         <div class="sty-ctl">
           <div class="sty-tiles" role="radiogroup" aria-label="Style">${tiles}</div>
           <div class="sty-acc" role="radiogroup" aria-label="Accent colour">${A.map(([n, c]) => `<button type="button" class="sty-d" role="radio" data-c="${c}" style="--c:${c}" aria-label="${n}" title="${n}"></button>`).join("")}<label class="sty-d rb" id="sty-any" title="Any colour" aria-label="Any colour"><input type="color" id="sty-pick" value="${acc()}"></label></div>
           <div class="sty-msg" id="sty-msg" aria-live="polite"></div>
+          <div class="sty-foot"><button type="button" class="sty-b" id="sty-x">${o.layoutOnly ? "Later" : "Cancel"}</button><button type="button" class="sty-b pri" id="sty-ok">${o.layoutOnly ? "Continue" : "Save"}</button></div>
         </div>`;
       document.body.appendChild(ov); document.documentElement.style.overflow = "hidden";
       requestAnimationFrame(() => ov.classList.add("on"));
@@ -131,7 +136,7 @@
       };
       // arrow keys move through the styles
       ov.querySelector(".sty-tiles").addEventListener("keydown", e => { if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return; const n = (ids.indexOf(cur.id) + (e.key === "ArrowRight" ? 1 : ids.length - 1)) % ids.length; cur.id = ids[n]; cur.accent = null; paint(); ov.querySelector(`[data-th="${cur.id}"]`).focus(); });
-      const close = ok => { window.removeEventListener("resize", fit); document.removeEventListener("keydown", onKey, true); document.documentElement.style.overflow = ""; ov.classList.remove("on"); setTimeout(() => ov.remove(), 220); done(ok); };
+      const close = ok => { setTimeout(() => document.documentElement.classList.remove("rx-styling"), 240); window.removeEventListener("resize", fit); document.removeEventListener("keydown", onKey, true); document.documentElement.style.overflow = ""; ov.classList.remove("on"); setTimeout(() => ov.remove(), 220); done(ok); };
       const onKey = e => { if (e.key === "Escape") { e.stopPropagation(); close(false); } };
       document.addEventListener("keydown", onKey, true);
       ov.querySelector("#sty-x").onclick = () => close(false);

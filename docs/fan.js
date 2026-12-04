@@ -123,14 +123,14 @@ function monthHtml(k, evs, multiY){
       <h2>${MONTHS[LANG][m]}${multiY && yr !== SEASON ? ` <span class="yr">${yr}</span>` : ""}</h2>
       <div class="events">
         ${evs.map(ev => { const dl = dateLabel(ev); return `
-          <article class="ev ev2 ${ev.series}${d(ev.e) < today ? " past" : ""}" id="race-${ev.id}"><button class="share-btn" data-i="${EVENTS.indexOf(ev)}" aria-label="${T("share")} – ${esc(L(ev.name))}" title="${T("share")}">${SHAREICON}</button>
+          <article class="ev ev2 ${ev.series}${d(ev.e) < today ? " past" : ""}" id="race-${ev.id}">
             <div class="ev-date"><b>${dl.big}</b><small>${dl.small}</small>${LOGO[ev.series] ? `<img class="ev-logo${RNX.square[ev.series]?' sq':''}" src="${LOGO[ev.series]}" alt="${LABEL[ev.series]}">` : `<span class="ev-logo-txt">${esc(LABEL[ev.series])}</span>`}</div>
             <div class="ev-main">
               <div class="ev-head"><h3 class="ev-name">${esc(L(ev.name))}</h3><span class="ev-meta">${ev.dur ? `<span class="ev-dur" title="${T("raceLength")}">${CLOCK}${esc(ev.dur)}</span>` : ""}${ev===nextEv?`<span class="ev-next">${T("next")}</span>`:''}</span></div>
               <a class="where" href="${mapUrl(ev)}" target="_blank" rel="noopener" title="${T("maps")}"><svg class="pin" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>${esc(L(ev.where))}</a>
               <div class="ev-actions"><span class="country" title="${esc(L(ev.country))}"><span class="flag" role="img" aria-label="${esc(L(ev.country))}">${ev.flag}</span></span>${(() => { const over = evDone(ev, NOW()) && (ev.results || []).length; return `<button class="tt-btn${TIMETABLES[ev.id]?' has':''}${over ? " is-res" : ""}" data-i="${EVENTS.indexOf(ev)}" aria-label="${over ? T("results") : T("schedule")} – ${esc(L(ev.name))}">${over ? RESICON : TTICON}<span>${over ? T("results") : T("schedule")}</span></button>`; })()}${CARS[CAR_OF[ev.carKey || ev.series]] ? `<button class="car-btn" data-series="${ev.carKey || ev.series}" aria-label="${T("carSpecs")} – ${esc(CARS[CAR_OF[ev.carKey || ev.series]].name)}" title="${T("carSpecs")}">${carIc(ev.carKey || ev.series)}<span class="car-lbl">${T("carShort")}</span></button>` : ""}${linkBtn(ev)}</div>
               ${ev.note?`<div class="note">${esc(L(ev.note))}</div>`:''}
-            </div>
+            </div><button class="share-btn" data-i="${EVENTS.indexOf(ev)}" aria-label="${T("share")} – ${esc(L(ev.name))}" title="${T("share")}">${SHAREICON}</button>
           </article>`; }).join("")}
       </div>
     </section>`; }).join("");

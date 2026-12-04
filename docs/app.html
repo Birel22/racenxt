@@ -604,7 +604,7 @@ function obStep(){
       if (!OB.linksSent) { const seen = new Set(); for (const v of Object.values(OB.det)) for (const d of (Array.isArray(v) ? v : [v])) for (const l of (d && d.links) || []) { if (seen.has(l.id)) continue; seen.add(l.id); try { await rpc("link_request_car", { p_from: id, p_to: l.id, p_entry: d.entryId || null }); } catch(e){} } OB.linksSent = true; }
       for (const r of OB.requests || []){ if (r.saved) continue; const [x] = await ins("championship_requests", { profile_id:id, name:r.name, website_url:r.website_url, notes:r.notes }); r.saved = x?.id || true; }
       localStorage.setItem(CUR, id);
-      try { localStorage.setItem("rnx_tour", id); } catch(e){}
+      try { localStorage.setItem("rnx_tour", id); localStorage.setItem("rnx_tour_slug", OB.slug); } catch(e){}
       // first visit: guided tour of the editor; the subscribe screen follows it
       location.replace(PAGE_BASE + OB.slug + "/edit");
     } catch(err){ alert("Couldn't create the page: " + err.message); $("#o-next").disabled = false; $("#o-next").textContent = "Create my Race Hub"; }

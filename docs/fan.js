@@ -437,14 +437,16 @@ const pcFlag = c => c && /^[A-Z]{2}$/.test(c) ? String.fromCodePoint(...[...c].m
 const pcCountry = c => { try { return new Intl.DisplayNames([LANG], { type: "region" }).of(c); } catch(e){ return c; } };
 const pcRange = (a, b) => { const f = (d, o) => new Date(d + "T12:00:00").toLocaleDateString(LANG === "fr" ? "fr-FR" : "en-GB", o); if (!a) return ""; if (!b || b === a) return f(a, { day: "numeric", month: "short" }); const sa = a.slice(5, 7) === b.slice(5, 7); return sa ? `${+a.slice(8)}–${f(b, { day: "numeric", month: "short" })}` : `${f(a, { day: "numeric", month: "short" })} – ${f(b, { day: "numeric", month: "short" })}`; };
 async function openCard(slug, from){
-  document.querySelector(".ws.pc")?.remove();
+  const prev = document.querySelector(".ws.pc.on"); if (prev && prev._close) prev._close(true);   // one card at a time
   const el = document.createElement("div");
   el.className = "ws pc"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-labelledby", "pc-h");
   el.innerHTML = `<div class="ws-back" data-close></div><div class="ws-card"><span class="ws-grab" aria-hidden="true"></span><div class="pc-load">${T("pcLoad")}</div></div>`;
   document.body.appendChild(el);
+  const hadLock = document.documentElement.classList.contains("ws-lock");   // put the scroll back exactly as it was
   document.documentElement.classList.add("ws-lock");
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
-  const close = () => { el.classList.remove("on"); if (!document.querySelector("#tt:not([hidden])") && !document.querySelectorAll(".ws.on").length) document.documentElement.classList.remove("ws-lock"); document.removeEventListener("keydown", key, true); setTimeout(() => el.remove(), 320); if (from) from.focus({ preventScroll: true }); };
+  const close = quiet => { el.classList.remove("on"); if (!hadLock) document.documentElement.classList.remove("ws-lock"); document.removeEventListener("keydown", key, true); setTimeout(() => el.remove(), 320); if (from && !quiet) from.focus({ preventScroll: true }); };
+  el._close = close;
   const key = e => { if (e.key === "Escape"){ e.stopPropagation(); close(); } };
   document.addEventListener("keydown", key, true);
   el.addEventListener("click", e => { if (e.target.closest("[data-close]")) close(); const c = e.target.closest("[data-card]"); if (c && el.contains(c)){ e.preventDefault(); openCard(c.dataset.card, from); } });
@@ -460,7 +462,7 @@ async function openCard(slug, from){
   const grp = []; (d.entries || []).forEach(e => { const g = grp.find(x => x.series === e.series); if (g){ if (e.number) g.nums.push(e.number); if (e.class && !g.classes.includes(e.class)) g.classes.push(e.class); if (e.team && !g.teams.includes(e.team)) g.teams.push(e.team); } else grp.push({ series: e.series, logo: e.logo, nums: e.number ? [e.number] : [], classes: e.class ? [e.class] : [], teams: e.team ? [e.team] : [] }); });
   const ents = grp.map(g => `<li>${g.logo ? `<img src="${esc(g.logo)}" alt="">` : ""}<span><b>${esc(g.series)}</b><small>${[g.nums.map(n => "#" + esc(n)).join(", "), !team ? g.teams.map(esc).join(", ") : "", g.classes.map(esc).join(", ")].filter(Boolean).join(" · ")}</small></span></li>`).join("");
   const people = team ? (d.drivers || []).map(x => `<a class="pc-chip" href="${esc(RNX_BASE + x.slug)}" data-card="${esc(x.slug)}">${x.nationality ? `<span aria-hidden="true">${pcFlag(x.nationality)}</span>` : ""}${esc(x.name)}</a>`).join("") : (d.teams || []).map(x => `<a class="pc-chip" href="${esc(RNX_BASE + x.slug)}" data-card="${esc(x.slug)}">${esc(x.name)}</a>`).join("");
-  const S = window.RNX_SOC, soc = S && d.socials ? Object.keys(S.ICONS).filter(k => k !== "email" && d.socials[k]) : [];
+  const S = window.RNX_SOC, soc = S && d.socials ? Object.keys(S.ICONS).filter(k => k !== "email" && rnxSafeUrl(d.socials[k])) : [];
   const nx = d.next ? `<div class="pc-kv"><small>${T("pcNext")}</small><b>${esc(d.next.name)}</b><span>${esc(pcRange(d.next.start, d.next.end))}</span></div>` : "";
   const ls = d.last ? `<div class="pc-kv"><small>${T("pcLast")}</small><b>P${esc(d.last.pos)}${d.last.class ? ` <em>${esc(d.last.class)}</em>` : ""}</b><span>${esc(d.last.event)}</span></div>` : "";
   box.innerHTML = `<span class="ws-grab" aria-hidden="true"></span>
@@ -468,7 +470,7 @@ async function openCard(slug, from){
     ${ents ? `<div class="pc-sec"><div class="pc-h">${T("pcSeason").replace("{y}", d.season || "")}</div><ul class="pc-ents">${ents}</ul></div>` : ""}
     ${people ? `<div class="pc-sec"><div class="pc-h">${team ? T("pcDrivers") : T("pcTeam")}</div><div class="pc-chips">${people}</div></div>` : ""}
     ${nx || ls ? `<div class="pc-two">${nx}${ls}</div>` : ""}
-    <div class="pc-foot">${soc.length ? `<div class="pc-soc">${soc.map(k => `<a href="${esc(d.socials[k])}" target="_blank" rel="noopener" aria-label="${S.NAMES[k]}" title="${S.NAMES[k]}">${S.ICONS[k]}</a>`).join("")}</div>` : ""}<a class="pc-open" href="${esc(url)}">${team ? T("pcOpenTeam") : T("pcOpen")}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>`;
+    <div class="pc-foot">${soc.length ? `<div class="pc-soc">${soc.map(k => `<a href="${esc(rnxSafeUrl(d.socials[k]))}" target="_blank" rel="noopener" aria-label="${S.NAMES[k]}" title="${S.NAMES[k]}">${S.ICONS[k]}</a>`).join("")}</div>` : ""}<a class="pc-open" href="${esc(url)}">${team ? T("pcOpenTeam") : T("pcOpen")}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>`;
   box.querySelector(".ws-x")?.focus({ preventScroll: true });
 }
 document.addEventListener("click", e => { const a = e.target.closest("a.pg-link[data-card]"); if (!a || e.metaKey || e.ctrlKey || e.shiftKey || a.closest(".ws.pc")) return; e.preventDefault(); openCard(a.dataset.card, a); });

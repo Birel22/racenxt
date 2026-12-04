@@ -1,6 +1,9 @@
 // whatsthelink fan page: loads an athlete's data from the database and maps it to the page's structures.
 (function () {
   const C = window.RNX_CONFIG;
+  // only real web / email links ever become a link on a page: anything else (a "javascript:" address saved
+  // straight into the database, for example) is dropped, so one page can't run code for its visitors
+  const safeUrl = window.rnxSafeUrl = u => { u = String(u || "").trim(); return /^(https?:\/\/|mailto:)/i.test(u) ? u : ""; };
   // The page owner (signed in on the whatsthelink app in this browser) can preview an unpublished page
   const sess = (() => { for (const k of ["rnx_sess", "rnx_user_sess", "rnx_admin_sess"]) { try { const s = JSON.parse(localStorage.getItem(k) || "null"); if (s && s.access_token && s.expires_at > Date.now() / 1000 + 30) return s; } catch (e) {} } return null; })();
   const H = { apikey: C.key, Authorization: "Bearer " + (sess ? sess.access_token : C.key) };
@@ -98,7 +101,7 @@
         s: e.start_date, e: e.end_date, series: sl, id, uuid: e.id, name: e.name, dur: e.duration_label || "",
         where: v.name ? (v.city ? `${v.name} · ${v.city}` : v.name) : "", country: countryOf(v), flag: flagOf(v.country_code),
         results: (hideRes.has(e.series_id) ? [] : (resBy[e.id] || []).filter(r => !r.car_key || !hideCar.has(e.series_id + "|" + r.car_key))).sort((a, b) => String(a.local_start).localeCompare(String(b.local_start))).map(r => ({ type: r.session_type, label: r.session_label || "", start: r.local_start, session: r.session_id, pic: r.pos_class, pos: r.pos_overall, rk: r.pos_rookie || null, car: r.car_key || "", cls: r.class_name || "", status: r.status, official: r.official })),
-        note: notes[e.id] || e.note || undefined, watch: e.watch_url || "", timing: e.timing_url || "", carKey, links: [...(e.links || []), ...(ovLinks[e.id] || [])].filter(l => l && /^https?:\/\//.test(l.url || ""))
+        note: notes[e.id] || e.note || undefined, watch: safeUrl(e.watch_url), timing: safeUrl(e.timing_url), carKey, links: [...(e.links || []), ...(ovLinks[e.id] || [])].filter(l => l && /^https?:\/\//.test(l.url || ""))
       });
       // sessions of the athlete's class + sessions for everyone (karting: each class has its own; WEC/ELMS: split qualifying)
       const ss = (byEvent[e.id] || []).filter(x => own.has(x.id) || !mc || !(x.classes || []).length || x.classes.some(c => ck(c) === mc));
@@ -277,7 +280,7 @@
     const lg = document.getElementById("rnx-logo");
     if (lg && !p.logo_url) lg.hidden = true;
     if (lg && p.logo_url) { lg.src = p.logo_url; lg.alt = p.display_name; lg.hidden = false; lg.classList.toggle("w", p.logo_style === "white"); const ls = +(p.photo_pos && p.photo_pos.lg); if (ls >= .5 && ls <= 2) lg.style.setProperty("--lgs", ls); }
-    const href = k => k === "email" ? (p.contact_email ? "mailto:" + p.contact_email : "") : (p.socials && p.socials[k]) || "";
+    const href = k => k === "email" ? (p.contact_email && !/[\s<>"]/.test(p.contact_email) ? "mailto:" + p.contact_email : "") : safeUrl(p.socials && p.socials[k]);
     const soc = Object.keys(ICONS).filter(k => href(k));
     document.querySelectorAll(".rnx-socials").forEach(n => {
       const inHero = !!n.closest(".hero");
@@ -290,7 +293,7 @@
     const spSrc = s => s.logo_url || (s.display === "white" ? (s.logo_white_url || s.logo_original_url) : (s.logo_original_url || s.logo_white_url)) || "";
     const slot = s => {
       const img = `<img class="rnx-sp${s.display === "white" ? " w" : ""}${!s.logo_url && s.display === "white" && !s.logo_white_url ? " to-white" : ""}" src="${esc(spSrc(s))}" alt="${esc(s.name)}" loading="lazy">`;
-      return s.link_url ? `<a class="pt-slot" href="${esc(s.link_url)}" target="_blank" rel="noopener" data-sp="${s.id}">${img}</a>` : `<div class="pt-slot">${img}</div>`;
+      return safeUrl(s.link_url) ? `<a class="pt-slot" href="${esc(safeUrl(s.link_url))}" target="_blank" rel="noopener" data-sp="${s.id}">${img}</a>` : `<div class="pt-slot">${img}</div>`;
     };
     const ps = R.sponsors.filter(s => spSrc(s));
     document.querySelectorAll(".partners").forEach(n => {

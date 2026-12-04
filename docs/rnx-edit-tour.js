@@ -3,7 +3,7 @@
 (window.RXF = window.RXF || {}).tour = function (X) {
   // ---------- first visit after creating the page: a short guided tour ----------
   async function tour(done, fin = {}) {
-    try { localStorage.removeItem("rnx_tour"); } catch (e) {}
+    try { localStorage.removeItem("rnx_tour"); localStorage.removeItem("rnx_tour_slug"); } catch (e) {}
     // first the style (layout only), then the tour on a page that already looks like theirs
     if (fin.style && !fin.styled) { fin.styled = true; await fin.style(); }
     const steps = [

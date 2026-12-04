@@ -24,7 +24,7 @@
 <meta name="twitter:image" content="https://louisdeletraz.app/test-team-wtr/og.jpg?v=f6eb428d">
 <!--/rnx-og-->
 <script>/* the page's theme colours before anything shows */try{if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add("embed");(function(v){if(v&&!/[?&]style=/.test(location.search)){v=JSON.parse(v);for(var k in v)k[0]!="-"?document.documentElement.setAttribute("data-"+k,v[k]):document.documentElement.style.setProperty(k,v[k])}})(localStorage.getItem("rnx_theme:"+(location.pathname.split("/").filter(Boolean)[0]||"")))}catch(e){}</script>
-<script>try{if(/\/edit\/?$/.test(location.pathname)&&localStorage.getItem("rnx_tour")){document.documentElement.classList.add("rx-styling");setTimeout(function(){document.documentElement.classList.remove("rx-styling")},12000)}}catch(e){}</script>
+<script>try{var ts=localStorage.getItem("rnx_tour_slug");if(localStorage.getItem("rnx_tour")&&ts&&location.pathname.replace(/\/+$/,"")==="/"+ts+"/edit"){document.documentElement.classList.add("rx-styling");setTimeout(function(){document.documentElement.classList.remove("rx-styling")},8000)}}catch(e){}</script>
 <style>html.rx-styling,html.rx-styling body{background:#0a0b0e}html.rx-styling body{visibility:hidden}html.rx-styling body .sty{visibility:visible}</style>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -44,10 +44,10 @@
 <script src="rnx-edit-billing.js?v=0aafbf32"></script>
 <script src="rnx-edit-events.js?v=60d28974"></script>
 <script src="rnx-edit-tabs.js?v=852b9008"></script>
-<script src="rnx-edit-tour.js?v=24ec3ddc"></script>
+<script src="rnx-edit-tour.js?v=864a99c7"></script>
 <meta name="rnx-cards" data-src="rnx-cards.js?v=c1c533f0">
 <script src="rnx-edit.js?v=4e35c7eb"></script>
-<script src="rnx-data.js?v=618a1f6a"></script>
+<script src="rnx-data.js?v=9ad49946"></script>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -93,6 +93,6 @@
 
 <div class="page-cue" id="page-cue" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg><span data-i18n="moreRaces">More races</span></div>
 <div id="tt" hidden><div class="tt-modal" role="dialog" aria-modal="true" aria-labelledby="tt-title"><div class="tt-hd"><div id="tt-hdc"></div><button id="tt-close" data-i18n-aria="close" aria-label="Close">×</button></div><div id="tt-body"></div><div id="tt-ft"></div><div class="scroll-fade" aria-hidden="true"></div><div class="scroll-cue" id="scroll-cue" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg><span data-i18n="more">More</span></div></div></div>
-<script src="fan.js?v=6102e3f4"></script>
+<script src="fan.js?v=51ead3aa"></script>
 </body>
 </html>

@@ -710,11 +710,10 @@ html.embed .wtl-pill{display:none}
 .pc-open svg{width:16px;height:16px}
 .pc-load + .pc-open{display:flex;justify-content:center;margin:0 0 6px}
 
-/* share: a quiet icon button in the card's own button row (same look as the buttons next to it) */
+/* share: just the icon, small, in the top-right corner of the card (nothing around it) */
 .ev.ev2{border-radius:14px}
 .countdown{border-radius:16px}
-.share-btn.ev-sh,.share-btn.cd-share{position:static;transform:none;top:auto;right:auto;opacity:1}
-.ev.ev2 .share-btn.ev-sh svg{width:14px;height:14px}
-.countdown .share-btn.cd-share{flex:none;width:44px;height:auto;align-self:stretch;padding:0;justify-content:center;color:var(--muted)}
-.countdown .share-btn.cd-share:hover,.countdown .share-btn.cd-share:focus-visible{color:var(--text)}
-.countdown .share-btn.cd-share svg{width:16px;height:16px}
+.ev.ev2 .share-btn.ev-sh,.countdown .share-btn.cd-share{position:absolute;top:4px;right:4px;transform:none;width:36px;height:36px;padding:0;margin:0;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--muted);opacity:1;cursor:pointer;transition:color .15s,transform .15s}
+.ev.ev2 .share-btn.ev-sh:hover,.ev.ev2 .share-btn.ev-sh:focus-visible,.countdown .share-btn.cd-share:hover,.countdown .share-btn.cd-share:focus-visible{color:var(--text);background:none}
+.ev.ev2 .share-btn.ev-sh:active,.countdown .share-btn.cd-share:active{transform:scale(.92)}
+.ev.ev2 .share-btn.ev-sh svg,.countdown .share-btn.cd-share svg{width:16px;height:16px}

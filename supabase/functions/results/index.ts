@@ -156,7 +156,7 @@ async function f1Sessions(events: any[], years: number[]) {
 
 // ---------- F2 / F3: the round page on the official site ----------
 // Results: the FIA's results page for each session (fia.com/events/…); the round page's Results box as a fallback.
-async function f2Sessions(site: string, events: any[], years: number[], fia?: string) {
+async function f2Sessions(site: string, events: any[], years: number[], fia?: string, fiaRounds: Record<string, string> = {}) {
   const out: any[] = [];
   for (const y of years) {
     const r = await fetch(`${site}/en/racing/${y}`, { headers: { "user-agent": "Mozilla/5.0" } }); if (!r.ok) continue;
@@ -173,7 +173,8 @@ async function f2Sessions(site: string, events: any[], years: number[], fia?: st
         // first the FIA's own results page for this session (every session, any time, with car numbers)
         if (fia) {
           const kind = o.type === "qualifying" ? "qualifying-classification" : /sprint/i.test(o.label) ? "sprint-race-classification" : "feature-race-classification";
-          const fu = `https://www.fia.com/events/${fia}/season-${y}/${rd.path.split("/").pop()}/${kind}`;
+          // the FIA sometimes names a round differently (F2 site "yas-marina" = FIA "yas-island"): results_source.fia_rounds maps them
+          const slug = rd.path.split("/").pop()!, fu = `https://www.fia.com/events/${fia}/season-${y}/${fiaRounds[slug] || slug}/${kind}`;
           try {
             const fp = await fetch(fu, { headers: { "user-agent": "Mozilla/5.0" } });
             if (fp.ok) {
@@ -293,7 +294,7 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
     const files = await akFiles(src.client, years);
     sessions = akSessions(files, src.folder).map(s => ({ ...s, load: async () => { const p = akPick(s); if (!p) return null; const r = await fetch(p.url); if (!r.ok) return null; return { rows: readClassification(await r.text()), official: p.official, url: p.url }; } }));
   } else if (src.provider === "f1web") sessions = await f1Sessions(events, years);
-  else if (src.provider === "f2web" && src.site) sessions = await f2Sessions(src.site, events, years, src.fia);
+  else if (src.provider === "f2web" && src.site) sessions = await f2Sessions(src.site, events, years, src.fia, src.fia_rounds || {});
   else if (src.provider === "web" && src.url) sessions = await webSessions(series, events);
   else if (src.provider === "wsk" && src.url) sessions = await wskSessions(series, src.url, events);
   else return { skipped: "no results source" };

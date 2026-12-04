@@ -671,7 +671,11 @@ html.embed .page-cue,html.embed #rx-gotoedit{display:none!important}
 .wtl-pill.on{opacity:1;transform:none;pointer-events:auto}
 html.embed .wtl-pill{display:none}
 @media (prefers-reduced-motion:reduce){.wtl-pill{transition:opacity .2s;transform:none}}
-.wtl-sig{display:table;margin:18px auto 4px;padding:6px 10px;text-decoration:none;opacity:.55;transition:opacity .2s}
+.wtl-sig{display:inline-flex;align-items:center;padding:6px 2px 6px 10px;text-decoration:none;flex:none}
 .wtl-sig .wtl{font-size:13px;color:var(--text)}
-.wtl-sig:hover,.wtl-sig:focus-visible{opacity:1}.wtl-sig:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
-.ws-card .wtl-sig{margin-top:14px}
+.wtl-sig:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+.ws-card .wtl-sig{display:table;margin:14px auto 4px;padding:6px 10px}
+.tt-endrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:6px}
+.tt-endrow .tt-link{margin-top:0}
+.u-sw{justify-content:space-between !important;align-items:center}
+.u-sw .wtl-sig{margin-left:auto}

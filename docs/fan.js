@@ -191,8 +191,7 @@ function fillTT(i){
   } else if (!over) {
     html += `<p class="tt-empty">${T("notYet")}</p>`;
   }
-  html += `<a class="tt-link" href="${link}" target="_blank" rel="noopener">${T("official")}</a>`;
-  html += WTL_SIG;
+  html += `<div class="tt-endrow"><a class="tt-link" href="${link}" target="_blank" rel="noopener">${T("official")}</a>${WTL_SIG}</div>`;
   document.getElementById("tt-hdc").innerHTML = hd;
   document.getElementById("tt-body").innerHTML = html;
   document.getElementById("tt-ft").innerHTML = ft;
@@ -300,7 +299,7 @@ function fillCar(series){
     document.getElementById("tt-hdc").innerHTML = `<div class="tt-head ${series}"><h3 id="tt-title">${esc(k ? k.name : full)}</h3><small>${esc(full)}</small></div>
       <div class="car-tabs" role="tablist" aria-label="${T("carSpecs")}">${L2.map((x, i) => `<button type="button" role="tab" class="car-tab" data-ci="${i}" aria-selected="${i === at}"${i === at ? "" : ' tabindex="-1"'}><b>${x.num ? "#" + esc(x.num) : "#?"}</b>${x.cls ? `<small>${esc(x.cls)}</small>` : ""}</button>`).join("")}</div>`;
     document.getElementById("tt-body").innerHTML = `<div role="tabpanel">${k && k.img ? `<img class="car-img" src="${k.img}" alt="${esc(k.name)}">` : ""}${box(t)}${k ? `<div class="car-specs">${(k.veh && window.RNX_CARSPECS ? RNX_CARSPECS(k.veh) : k.specs).map(([a, v]) => `<div class="spec"><span>${esc(L(a))}</span><span>${esc(L(v))}</span></div>`).join("")}</div>${k.bop ? `<p class="bop-note" style="margin:14px 0 0;font-size:12px;line-height:1.4;opacity:.62">${T("bopNote")}</p>` : ""}${RNX_U.convertible(k.veh) ? `<div class="u-sw"><span role="group" aria-label="${T("units")}"><button type="button" data-u="metric" aria-pressed="${!RNX_U.imperial()}">${T("unitsM")}</button><button type="button" data-u="imperial" aria-pressed="${RNX_U.imperial()}">${T("unitsI")}</button></span></div>` : ""}` : ""}</div>`;
-    document.getElementById("tt-body").insertAdjacentHTML("beforeend", WTL_SIG);
+    carSig();
     document.getElementById("tt-ft").innerHTML = "";
     document.getElementById("tt-body").querySelectorAll(".u-sw [data-u]").forEach(b => b.onclick = () => { RNX_U.setUnits(b.dataset.u); fillCar(series); document.querySelector(`.u-sw [data-u="${b.dataset.u}"]`)?.focus(); });
     const go = i => { fillCar.pick = { s: series, i }; fillCar(series); document.getElementById("tt-body").scrollTop = 0; document.querySelector(`.car-tab[data-ci="${i}"]`)?.focus(); };
@@ -313,7 +312,7 @@ function fillCar(series){
   document.getElementById("tt-hdc").innerHTML = `<div class="tt-head ${series}"><h3 id="tt-title">${esc(c.name)}</h3><small>${LABEL[series]}${tm ? " · #" + tm.num : ""}</small></div>`;
   const teamBlock = tm ? box(tm) : "";
   document.getElementById("tt-body").innerHTML = `${c.img ? `<img class="car-img" src="${c.img}" alt="${esc(c.name)}">` : ""}${teamBlock}<div class="car-specs">${(c.veh && window.RNX_CARSPECS ? RNX_CARSPECS(c.veh) : c.specs).map(([k,v]) => `<div class="spec"><span>${esc(L(k))}</span><span>${esc(L(v))}</span></div>`).join("")}</div>${c.bop ? `<p class="bop-note" style="margin:14px 0 0;font-size:12px;line-height:1.4;opacity:.62">${T("bopNote")}</p>` : ""}${RNX_U.convertible(c.veh) ? `<div class="u-sw"><span role="group" aria-label="${T("units")}"><button type="button" data-u="metric" aria-pressed="${!RNX_U.imperial()}">${T("unitsM")}</button><button type="button" data-u="imperial" aria-pressed="${RNX_U.imperial()}">${T("unitsI")}</button></span></div>` : ""}`;
-  document.getElementById("tt-body").insertAdjacentHTML("beforeend", WTL_SIG);
+  carSig();
   document.getElementById("tt-body").querySelectorAll(".u-sw [data-u]").forEach(b => b.onclick = () => { RNX_U.setUnits(b.dataset.u); fillCar(series); document.querySelector(`.u-sw [data-u="${b.dataset.u}"]`)?.focus(); });
   document.getElementById("tt-ft").innerHTML = "";
 }
@@ -425,6 +424,8 @@ function watchLinks(ev){
 }
 let wLast = null;
 // whatsthelink, small, at the very bottom of the Schedule, Car and Where to watch windows
+// in the Car window it shares the units switch's row (switch left, logo right), so the window doesn't grow
+function carSig(){ const b = document.getElementById("tt-body"), u = b.querySelector(".u-sw"); if (u) u.insertAdjacentHTML("beforeend", WTL_SIG); else b.insertAdjacentHTML("beforeend", `<div class="u-sw">${WTL_SIG}</div>`); }
 const WTL_SIG = `<a class="wtl-sig" href="https://louisdeletraz.app/" target="_blank" rel="noopener" aria-label="whatsthelink"><span class="wtl">whats<i>[</i><em>the</em><i>]</i>link</span></a>`;
 function openWatch(ev, from){
   const st = WATCH[ev.series] || "", tv = ev.watch || TV[ev.series] || "", lt = timingOf(ev);

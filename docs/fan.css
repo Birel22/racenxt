@@ -715,6 +715,6 @@ html.embed .wtl-pill{display:none}
 .countdown{border-radius:16px}
 .share-btn.ev-sh,.share-btn.cd-share{position:static;transform:none;top:auto;right:auto;opacity:1}
 .ev.ev2 .share-btn.ev-sh svg{width:14px;height:14px}
-.countdown .share-btn.cd-share{flex:none;width:44px;padding:0;justify-content:center;color:var(--muted)}
+.countdown .share-btn.cd-share{flex:none;width:44px;height:auto;align-self:stretch;padding:0;justify-content:center;color:var(--muted)}
 .countdown .share-btn.cd-share:hover,.countdown .share-btn.cd-share:focus-visible{color:var(--text)}
 .countdown .share-btn.cd-share svg{width:16px;height:16px}

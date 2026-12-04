@@ -823,10 +823,10 @@
       if (isNew) { const made = await ins("entries", { profile_id: R.profile.id, series_id: en.series_id, ...(en.category ? { category: en.category } : {}), ...r }); eid = made?.[0]?.id || null; if (rounds) await saveRounds(rounds); }
       else await upd("entries", en.id, r);
       await sendLinks(linkPicks, eid);
-    }, isNew ? "Added to your season" : linkPicks.length ? "Saved · request sent" : "Saved");
+    }, isNew ? "Added to your season" : linkPicks.length ? "Saved · connection request sent" : "Saved");
   }
   // ---------- team ↔ driver page links: one side asks (by picking the page in a Drivers / Team field), the other approves ----------
-  // a bell in the bottom menu bar (orange dot when a request waits) opens the Requests screen
+  // a bell in the bottom menu bar (orange dot when a request waits) opens the Notifications (To do / Connections)
   let LINKS = [];
   const linkRpc = (fn, body) => api("rpc/" + fn, { method: "POST", body: JSON.stringify(body) });
   async function sendLinks(picks, entryId) { for (const p of picks || []) { try { await linkRpc("link_request_car", { p_from: R.profile.id, p_to: p.id, p_entry: entryId || null }); } catch (e) {} } }
@@ -882,7 +882,7 @@
     bar.querySelector("#rx-bell")?.remove();
     const b = document.createElement("button"); b.type = "button"; b.id = "rx-bell"; b.className = "rx-bell";
     // orange dot: a request is waiting (someone waits on you); white dot: things to finish on your page
-    b.setAttribute("aria-label", waiting ? `Notifications: ${waiting} request${waiting > 1 ? "s" : ""} waiting` : todo ? `Notifications: ${todo} thing${todo > 1 ? "s" : ""} to finish on your page` : "Notifications");
+    b.setAttribute("aria-label", waiting ? `Notifications: ${waiting} connection request${waiting > 1 ? "s" : ""} waiting` : todo ? `Notifications: ${todo} thing${todo > 1 ? "s" : ""} to finish on your page` : "Notifications");
     b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5a6 6 0 0 1 12 0c0 4.6 1.6 6.3 2.3 7H3.7c.7-.7 2.3-2.4 2.3-7z"/><path d="M10 19.5a2 2 0 0 0 4 0"/></svg>${waiting ? `<i class="rx-tdot" aria-hidden="true"></i>` : todo ? `<i class="rx-tdot todo" aria-hidden="true"></i>` : ""}`;
     b.onclick = () => requestsSheet();
     bar.insertBefore(b, bar.querySelector("#rx-tab-acct") || bar.querySelector(".rx-tsep")); bar.dispatchEvent(new Event("rx-relayout"));
@@ -890,7 +890,7 @@
     let back = null; try { back = JSON.parse(sessionStorage.getItem(BACK_K()) || "null"); sessionStorage.removeItem(BACK_K()); } catch (e) {}
     if (back && Date.now() - back.at < 10 * 60e3) { const t = todos().find(x => x.key === back.k); if (t && t.done) setTimeout(() => requestsSheet({ tab: "todo", just: t.key }), 700); }
   }
-  // the Notifications sheet: two tabs, "To do" (what's left on your page) and "Requests" (links with teams / drivers).
+  // the Notifications sheet: two tabs, "To do" (what's left on your page) and "Connections" (links with teams / drivers).
   // Opens on To do, unless a request is waiting. o.just: the item just done (after a Fix), shown ticking off.
   const BACK_K = () => "rnx_todo_back:" + R.profile.id;
   async function requestsSheet(o = {}) {
@@ -917,11 +917,11 @@
       ${doneRows.length ? `<div class="rx-tlist rx-tdonelist"><div class="rx-lsh">Done</div>${doneRows.map(todoRow).join("")}</div>` : ""}
       ${hiddenN ? `<button type="button" class="rx-link rx-tshow" id="rx-tshow">Show ${hiddenN} hidden item${hiddenN > 1 ? "s" : ""}</button>` : ""}`;
     const reqPane = (inc.length || linked.length || sent.length ? sec("Waiting for you", inc.map(l => row(l, `<em class="ask">${TEAMP ? "Added your team to their page" : "Added you as a driver on their page"}</em>`, `<button type="button" class="rx-b" data-lno="${l.id}">Decline</button><button type="button" class="rx-b pri" data-lok="${l.id}">Approve</button>`)))
-      + sec("Linked", linked.map(l => row(l, `<em class="ok">Linked pages</em>`, `<button type="button" class="rx-b" data-lrm="${l.id}">Remove</button>`)))
-      + sec("Sent", sent.map(l => row(l, l.status === "declined" ? `<em class="no">Declined</em>` : `<em>Waiting for their approval</em>`, l.status === "declined" ? "" : `<button type="button" class="rx-b" data-lrm="${l.id}">Cancel</button>`))) : `<div class="rx-tempty">No requests yet.</div>`)
-      + `<div class="rx-help">${TEAMP ? "To link a driver, start typing their name in Drivers when you add or edit a car, and pick their page." : "To link your team, start typing its name in Team when you add or edit a championship, and pick its page."} Nothing shows on either page until the other side approves.</div>`;
+      + sec("Connected", linked.map(l => row(l, `<em class="ok">Connected</em>`, `<button type="button" class="rx-b" data-lrm="${l.id}">Remove</button>`)))
+      + sec("Sent", sent.map(l => row(l, l.status === "declined" ? `<em class="no">Declined</em>` : `<em>Waiting for their approval</em>`, l.status === "declined" ? "" : `<button type="button" class="rx-b" data-lrm="${l.id}">Cancel</button>`))) : `<div class="rx-tempty">No connections yet.</div>`)
+      + `<div class="rx-help">${TEAMP ? "To connect a driver, start typing their name in Drivers when you add or edit a car, and pick their page." : "To connect your team, start typing its name in Team when you add or edit a championship, and pick its page."} Nothing shows on either page until the other side approves.</div>`;
     const tab = o.tab || (inc.length ? "req" : "todo");
-    const html = `<div class="rx-ntabs" role="tablist"><button type="button" role="tab" data-nt="todo" aria-selected="${tab === "todo"}">To do${nOpen ? `<em class="w">${nOpen}</em>` : ""}</button><button type="button" role="tab" data-nt="req" aria-selected="${tab === "req"}">Requests${inc.length ? `<em class="o">${inc.length}</em>` : ""}</button></div>
+    const html = `<div class="rx-ntabs" role="tablist"><button type="button" role="tab" data-nt="todo" aria-selected="${tab === "todo"}">To do${nOpen ? `<em class="w">${nOpen}</em>` : ""}</button><button type="button" role="tab" data-nt="req" aria-selected="${tab === "req"}">Connections${inc.length ? `<em class="o">${inc.length}</em>` : ""}</button></div>
       <div class="rx-npane" data-np="todo"${tab === "todo" ? "" : " hidden"}>${todoPane}</div><div class="rx-npane" data-np="req"${tab === "req" ? "" : " hidden"}>${reqPane}</div>`;
     const reopen = (x = {}) => { closeSheet(null); linksBell(); setTimeout(() => requestsSheet(x), 280); };
     await sheet("Notifications", html, { footer: false, after() {
@@ -957,8 +957,8 @@
       $$("#rx-sheet [data-tcopy]").forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(link); } catch (e) { prompt("Your page link:", link); } b.textContent = "Copied"; setTimeout(() => { b.textContent = "Copy link"; }, 1800); });
       $$("#rx-sheet [data-tmark]").forEach(b => b.onclick = () => mark(b.dataset.tmark));
       $$("#rx-sheet [data-lok]").forEach(b => b.onclick = () => { closeSheet(null); save(() => linkRpc("link_answer", { p_link: b.dataset.lok, p_ok: true }), "Approved"); });
-      $$("#rx-sheet [data-lno]").forEach(b => b.onclick = async () => { const l = LINKS.find(x => x.id === b.dataset.lno); if (await rnxConfirm({ title: "Decline this request?", text: `${other(l).display_name} won't be linked to your page.`, yes: "Decline", no: "Keep it", danger: true })) { closeSheet(null); save(() => linkRpc("link_answer", { p_link: l.id, p_ok: false }), "Declined"); } });
-      $$("#rx-sheet [data-lrm]").forEach(b => b.onclick = async () => { const l = LINKS.find(x => x.id === b.dataset.lrm); const ap = l.status === "approved"; if (await rnxConfirm({ title: ap ? "Remove this link?" : "Cancel this request?", text: ap ? `${other(l).display_name}'s name won't open their page any more.` : `${other(l).display_name} won't see your request any more.`, yes: ap ? "Remove" : "Cancel request", no: "Keep it", danger: true })) { closeSheet(null); save(() => linkRpc("link_remove", { p_link: l.id }), "Removed"); } });
+      $$("#rx-sheet [data-lno]").forEach(b => b.onclick = async () => { const l = LINKS.find(x => x.id === b.dataset.lno); if (await rnxConfirm({ title: "Decline this connection?", text: `${other(l).display_name} won't be connected to your page.`, yes: "Decline", no: "Keep it", danger: true })) { closeSheet(null); save(() => linkRpc("link_answer", { p_link: l.id, p_ok: false }), "Declined"); } });
+      $$("#rx-sheet [data-lrm]").forEach(b => b.onclick = async () => { const l = LINKS.find(x => x.id === b.dataset.lrm); const ap = l.status === "approved"; if (await rnxConfirm({ title: ap ? "Remove this connection?" : "Cancel this request?", text: ap ? `${other(l).display_name}'s name won't open their page any more.` : `${other(l).display_name} won't see your request any more.`, yes: ap ? "Remove" : "Cancel request", no: "Keep it", danger: true })) { closeSheet(null); save(() => linkRpc("link_remove", { p_link: l.id }), "Removed"); } });
     } });
   }
   // ---------- vehicle picker: one search box, names only (A→Z), create it if it isn't there; your vehicles below ----------

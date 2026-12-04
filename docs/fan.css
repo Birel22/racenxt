@@ -679,3 +679,4 @@ html.embed .wtl-pill{display:none}
 .tt-endrow .tt-link{margin-top:0}
 .u-sw{justify-content:space-between !important;align-items:center}
 .u-sw .wtl-sig{margin-left:auto}
+.wtl-sig{gap:5px;align-items:baseline}.wtl-by{font:500 11.5px Barlow,system-ui,sans-serif;color:var(--muted)}

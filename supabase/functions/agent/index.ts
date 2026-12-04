@@ -1705,8 +1705,8 @@ async function resultsSourceRun(series: any, src: any, runId: string) {
 // a championship with athletes and no results source yet: look for it once (a few per day at most)
 async function resultsSourceDue() {
   const y = new Date().getUTCFullYear();
-  const rows: any[] = await db(`entries?year=in.(${y},${y + 1})&select=series_id,profiles!inner(published,is_test),series!inner(id,results_source)`).catch(() => []) || [];
-  const ids = [...new Set(rows.filter(r => r.profiles?.published && !r.profiles?.is_test && !r.series?.results_source).map(r => r.series_id))];
+  const rows: any[] = await db(`entries?year=in.(${y},${y + 1})&select=series_id,profiles!inner(published,profile_admin(is_test)),series!inner(id,results_source)`).catch(() => []) || [];
+  const ids = [...new Set(rows.filter(r => r.profiles?.published && !r.profiles?.profile_admin?.is_test && !r.series?.results_source).map(r => r.series_id))];
   for (const id of ids) {
     const [p] = await db(`proposals?series_id=eq.${id}&kind=eq.results_source&status=in.(pending,rejected)&created_at=gte.${new Date(Date.now() - 30 * 864e5).toISOString()}&select=id&limit=1`).catch(() => [null]);
     if (p) continue;

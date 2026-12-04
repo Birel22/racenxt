@@ -97,6 +97,8 @@
   const safePicture = async (f, sq, max) => { try { return await picture(f, sq, max); } catch (e) { return f; } };
   // save, then update the page in place: fetch it again (one request), redraw the page and the editor's parts.
   // No reload, the scroll position stays. If anything goes wrong, a normal reload as before.
+  // the to-do items the person dismissed / marked done: private (only the page's own people can read them)
+  const saveHidden = list => api("profile_private?on_conflict=profile_id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ profile_id: R.profile.id, todo_hidden: list, updated_at: new Date().toISOString() }) });
   async function save(fn, msg) {
     busy(true);
     try { await fn(); }
@@ -953,8 +955,8 @@
       $$("#rx-sheet [data-nt]").forEach(b => b.onclick = () => { $$("#rx-sheet [data-nt]").forEach(x => x.setAttribute("aria-selected", String(x === b))); $$("#rx-sheet [data-np]").forEach(p => p.hidden = p.dataset.np !== b.dataset.nt); });
       // Fix: remember the item, so the list comes back (and ticks it off) once it's saved
       $$("#rx-sheet [data-tfix]").forEach(b => b.onclick = () => { const t = T.find(x => x.key === b.dataset.tfix); try { sessionStorage.setItem(BACK_K(), JSON.stringify({ k: t.key, at: Date.now() })); } catch (e) {} closeSheet(null); setTimeout(() => t && t.fix(), 260); });
-      $$("#rx-sheet [data-thide]").forEach(b => b.onclick = async () => { const k = b.dataset.thide, next = [...new Set([...(R.profile.todo_hidden || []), k])]; b.disabled = true; try { await upd("profiles", R.profile.id, { todo_hidden: next }); R.profile.todo_hidden = next; } catch (e) { b.disabled = false; return; } reopen({ tab: "todo" }); });
-      if ($("#rx-tshow")) $("#rx-tshow").onclick = async () => { try { await upd("profiles", R.profile.id, { todo_hidden: [] }); R.profile.todo_hidden = []; } catch (e) { return; } reopen({ tab: "todo" }); };
+      $$("#rx-sheet [data-thide]").forEach(b => b.onclick = async () => { const k = b.dataset.thide, next = [...new Set([...(R.profile.todo_hidden || []), k])]; b.disabled = true; try { await saveHidden(next); R.profile.todo_hidden = next; } catch (e) { b.disabled = false; return; } reopen({ tab: "todo" }); });
+      if ($("#rx-tshow")) $("#rx-tshow").onclick = async () => { try { await saveHidden([]); R.profile.todo_hidden = []; } catch (e) { return; } reopen({ tab: "todo" }); };
       // tick an item off in place: the circle turns green, the title greys out, the count and bar move, then it slides into Done
       let left = nOpen, did = nDone;
       const tick = key => {
@@ -973,7 +975,7 @@
       // back from a Fix: give the sheet time to settle, show the item still open, then tick it
       if (o.just) setTimeout(() => { $(`#rx-sheet .rx-trow[data-tk="${o.just}"]`)?.scrollIntoView({ block: "nearest" }); setTimeout(() => tick(o.just), 900); }, 500);
       // the two that can't be checked: marked done by the person
-      const mark = async key => { const next = [...new Set([...(R.profile.todo_hidden || []), "done:" + key])]; try { await upd("profiles", R.profile.id, { todo_hidden: next }); R.profile.todo_hidden = next; } catch (e) { return; } tick(key); };
+      const mark = async key => { const next = [...new Set([...(R.profile.todo_hidden || []), "done:" + key])]; try { await saveHidden(next); R.profile.todo_hidden = next; } catch (e) { return; } tick(key); };
       const link = R.pageUrl || (location.origin + location.pathname.replace(/\/edit\/?$/, "/"));
       $$("#rx-sheet [data-tshare]").forEach(b => b.onclick = async () => {
         if (navigator.share) { try { await navigator.share({ title: R.profile.display_name, url: link }); mark("share"); } catch (e) {} return; }

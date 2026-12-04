@@ -581,8 +581,9 @@ function obStep(){
       if (OB.photo){ let pic; try { pic = await heroPhoto(OB.photo); } catch(e){ pic = OB.photo; } row.photo_url = await upload(pic, `profiles/${id}-${Date.now()}.jpg`); if (OB.pos) row.photo_pos = OB.pos; }
       if (OB.logo && (OB.lgs || 1) !== 1) row.photo_pos = { ...(row.photo_pos || {}), lg: OB.lgs };   // logo size on the page
       if (OB.logo?.out){ const stamp = Date.now(); if (OB.logo.src) row.logo_src_url = await upload(OB.logo.src, `profiles/${id}-logo-${stamp}-src.png`); row.logo_url = await upload(OB.logo.out, `profiles/${id}-logo-${stamp}-${OB.logo.mode}.png`); row.logo_style = OB.logo.mode; }
-      if (OB.test) row.is_test = true;   // an admin trying the sign-up
+
       await upd("profiles", id, row);
+      if (OB.test) await ins("profile_admin", { profile_id:id, is_test:true }).catch(() => {});   // an admin trying the sign-up: a test page
       // date of birth is private (fans only ever see the age, if the person allows it)
       if (!TEAM && OB.dob) await api("profile_private?on_conflict=profile_id", { method:"POST", headers:{ Prefer:"resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ profile_id:id, birth_date:OB.dob, updated_at:new Date().toISOString() }) });
       const picked = [...OB.picked]; let ci = 0;

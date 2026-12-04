@@ -180,7 +180,7 @@ async function f2Sessions(site: string, events: any[], years: number[], fia?: st
       const ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(qualifying,race)&select=id,type,label,local_start&order=local_start`);
       for (const o of ours) out.push({ event_id: ev.id, folder: `f2-${rd.path.split("/").pop()}-${norm(o.label).replace(/\s/g, "-")}`, label: o.label, type: o.type, date: o.local_start.slice(0, 10), when: o.local_start.slice(0, 16), load: async () => {
         // first the FIA's own results page for this session (every session, any time, with car numbers)
-        let fiaNote = "";
+        let fiaNote = "", fiaTried = "";
         if (fia) {
           const kind = o.type === "qualifying" ? "qualifying-classification" : /sprint/i.test(o.label) ? "sprint-race-classification" : "feature-race-classification";
           // the FIA sometimes names a round differently (F2 site "yas-marina" = FIA "yas-island"): results_source.fia_rounds maps them
@@ -197,7 +197,7 @@ async function f2Sessions(site: string, events: any[], years: number[], fia?: st
               }) };
             }
           } catch (_) { /* the F2 page below */ }
-          fiaNote = "FIA page not published yet";
+          fiaNote = "FIA page not published yet"; fiaTried = fu;
         }
         // otherwise the Results box of the round page, when it shows this session
         const p = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" } }); if (!p.ok) return null;
@@ -207,11 +207,11 @@ async function f2Sessions(site: string, events: any[], years: number[], fia?: st
         // the box shows only the top 5, but the page carries the full classification of that session as data
         // (what "Show all" expands): read every driver from it
         const full = f2Embedded(page);
-        if (full.length > 5) return { url, official: true, source: "Round page (full data)", note: fiaNote, rows: full };
+        if (full.length > 5) return { url, official: true, source: "Round page (full data)", note: fiaNote, tried: fiaTried, rows: full };
         const { head, rows } = htmlTable(part);
         const iPos = head.findIndex(h => /^POS/.test(h)), iDrv = head.findIndex(h => /DRIVER/.test(h)), iTime = head.findIndex(h => /TIME/.test(h));
         if (iDrv < 0) return null;
-        return { url, official: true, source: "Round page (top 5 only)", note: fiaNote, rows: rows.map(c => {
+        return { url, official: true, source: "Round page (top 5 only)", note: fiaNote, tried: fiaTried, rows: rows.map(c => {
           const pos = parseInt(c[iPos], 10), t = (c[iTime] || "") + " " + (c[iPos] || "");
           const status = /\bDQ|DSQ/i.test(t) ? "dsq" : /\bDNS/i.test(t) ? "dns" : /\bDNF/i.test(t) ? "dnf" : isNaN(pos) ? "nc" : "classified";
           return { pos: isNaN(pos) ? null : pos, pic: isNaN(pos) ? null : pos, num: "", cls: "", status, drivers: norm(c[iDrv]) };
@@ -347,7 +347,7 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
       try { got = await s.load(); } catch (_) { got = null; }
       if (!got || !got.rows.length) { out.missing.push(`${ev.name}: ${s.label}`); out.log.push({ race: ev.name, session: s.label, rows: 0 }); continue; }
       // what the admin page shows: where each session was read, and how many cars it had
-      out.log.push({ race: ev.name, session: s.label, rows: got.rows.length, url: got.url, source: got.source || "", note: got.note || "" });
+      out.log.push({ race: ev.name, session: s.label, rows: got.rows.length, url: got.url, source: got.source || "", note: got.note || "", tried: got.tried || "" });
       const rows = rookieFix(got.rows), pick = { url: got.url, official: got.official };
       if (opt.dry) (out as any).read = [...((out as any).read || []), `${ev.name} · ${s.label}: ${rows.length} rows`];
       out.sessions++;

@@ -169,6 +169,24 @@
   .head-card img{height:44px;max-width:110px;object-fit:contain}
   .head-card .links{display:flex;gap:14px;flex-wrap:wrap;font-size:13px}
   .head-card .links a{color:var(--dim)}
+  .rs-card{margin-top:22px;padding:18px}
+  .rs-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+  .rs-h>div{display:flex;align-items:center;gap:10px}
+  .rs-t{font:700 18px 'Barlow Condensed';text-transform:uppercase;letter-spacing:.03em}
+  .rs-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:22px}
+  @media(max-width:760px){.rs-cols{grid-template-columns:1fr}}
+  .rs-k{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin-bottom:8px}
+  .rs-pl{margin:0;padding-left:18px;display:grid;gap:10px;font-size:14px}
+  .rs-pl a{color:var(--text);font-weight:600}
+  .rs-pl .muted{font-size:13px;margin-top:2px;line-height:1.4}
+  .rs-sum{font-size:14px;margin-bottom:10px}
+  .rs-race{border-top:1px solid var(--line);padding:8px 0}
+  .rs-rn{font-weight:600;font-size:14px;margin-bottom:4px}
+  .rs-l{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:13px;padding:2px 0}
+  .rs-s{min-width:96px;color:var(--dim)}
+  .rs-n{font-variant-numeric:tabular-nums}
+  .rs-src a{color:var(--text)}
+  .rs-note{color:var(--warn)}
   /* drawer */
   .drawer{position:fixed;top:0;right:0;bottom:0;width:min(720px,100vw);background:#111216;border-left:1px solid var(--line);z-index:30;transform:translateX(100%);transition:transform .22s ease;display:flex;flex-direction:column;box-shadow:-20px 0 50px rgba(0,0,0,.45)}
   body.drawer-on .drawer{transform:none}
@@ -703,6 +721,56 @@ async function loadList(){
   if (pn) pn.onclick = () => { CQ.page++; loadList(); };
 }
 
+// ---------- Results agent card (championship page): where it looks, what it found last time ----------
+const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch(e){ return u || ""; } };
+function resultsPlaces(rs, y){
+  if (!rs) return [];
+  const P = (t, u, d) => ({ t, u, d });
+  switch (rs.provider){
+    case "f2web": return [
+      rs.fia && P("FIA official classification", `https://www.fia.com/events/${rs.fia}/season-${y}/${rs.fia_calendar || ""}`, `Full results of every session. ${rs.fia_calendar ? "Rounds are matched by their dates on the FIA calendar, so a different round name doesn't matter." : "Rounds are matched by name (no FIA calendar page set)."}`),
+      P(`Round page on ${hostOf(rs.site)}`, `${rs.site}/en/racing/${y}`, "Used while the FIA page isn't out yet. The agent reads the full classification hidden in the page, not just the top 5 shown.") ].filter(Boolean);
+    case "alkamel": return [P(`Al Kamel official result files`, rs.url || `https://${rs.client}.alkamelsystems.com/`, `Folder “${rs.folder}”. Read exactly, no AI.`)];
+    case "f1web": return [P("Formula 1 official results", "https://www.formula1.com/en/results", "Read exactly, no AI.")];
+    case "web": return [P(`Results page on ${hostOf(rs.url)}`, rs.url, rs.how || "Read by AI.")];
+    case "wsk": return [P(`Results page on ${hostOf(rs.url)}`, rs.url, rs.how || "PDFs read by AI.")];
+    case "browser": return [P(`Results on ${hostOf(rs.url)}`, rs.url, rs.how || "Can't be read yet.")];
+    default: return rs.url ? [P(hostOf(rs.url), rs.url, rs.how || "")] : [];
+  }
+}
+async function resultsCard(s){
+  const box = $("#s-res"); if (!box) return;
+  const [[row], [run]] = await Promise.all([
+    api(`series?id=eq.${s.id}&select=results_source`).catch(() => [{}]),
+    api(`check_runs?series_id=eq.${s.id}&kind=eq.results&select=ran_at,finished_at,result,summary,error,trace&order=ran_at.desc&limit=1`).catch(() => [])
+  ]);
+  if (!$("#s-res")) return;
+  const rs = row?.results_source, places = resultsPlaces(rs, YEAR), canRead = rs && rs.provider !== "browser";
+  const st = !rs ? ["", "Not set up"] : !canRead ? ["warn", "Can't read yet"] : run?.result === "error" ? ["bad", "Last check failed"] : run ? ["good", "Working"] : ["", "Not checked yet"];
+  const log = run?.trace?.log || [];
+  const byRace = {}; for (const l of log) (byRace[l.race] = byRace[l.race] || []).push(l);
+  const line = l => `<div class="rs-l"><span class="rs-s">${esc(l.session)}</span>${l.rows ? `<span class="rs-n">${l.rows} cars</span><span class="rs-src">${l.url ? `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.source || hostOf(l.url))} ↗</a>` : esc(l.source || "")}</span>${l.note ? `<span class="rs-note" title="${esc(l.tried || "")}">${esc(l.note)}</span>` : ""}` : `<span class="rs-n muted">Not published yet</span>`}</div>`;
+  const last = !run ? `<div class="muted">The agent hasn't read any results for this championship yet.</div>`
+    : `<div class="rs-sum"><b>${esc(ago(run.ran_at))}</b> <span class="muted">· ${esc(run.error ? "Error: " + run.error : run.summary || "")}</span></div>
+       ${Object.keys(byRace).length ? Object.entries(byRace).map(([r, ls]) => `<div class="rs-race"><div class="rs-rn">${esc(r)}</div>${ls.map(line).join("")}</div>`).join("")
+         : (run.trace?.missing || []).length ? `<div class="muted">Not published yet: ${esc(run.trace.missing.join(", "))}</div>` : ""}`;
+  box.innerHTML = `<div class="card rs-card"><div class="rs-h"><div><div class="rs-t">Results agent</div><span class="chip ${st[0]}">${st[1]}</span></div>
+      ${canRead ? `<button class="btn" id="rs-go" title="Reads the results of this championship's races of the last 7 days">Check now</button>` : ""}</div>
+    <div class="rs-cols"><div><div class="rs-k">Where it looks</div>${places.length ? `<ol class="rs-pl">${places.map(p => `<li><a href="${esc(p.u)}" target="_blank" rel="noopener">${esc(p.t)} ↗</a><div class="muted">${esc(p.d)}</div></li>`).join("")}</ol>` : `<div class="muted">No source yet. The agent suggests one in the Review queue once an athlete races in this championship.</div>`}</div>
+      <div><div class="rs-k">Last check</div>${last}</div></div></div>`;
+  const go = $("#rs-go");
+  if (go) go.onclick = async () => {
+    go.disabled = true; go.textContent = "Checking…";
+    try {
+      const t = await token();
+      const r = await fetch(`${C.url}/functions/v1/results`, { method:"POST", headers:{ apikey:C.key, Authorization:`Bearer ${t}`, "Content-Type":"application/json" }, body: JSON.stringify({ action:"check", series_id:s.id }) });
+      const j = await r.json().catch(() => ({}));
+      toast(j.error ? "Check failed: " + j.error : j.note || j.skipped || `${j.sessions || 0} sessions read · ${j.published || 0} new or updated`);
+    } catch(e){ toast("Check failed: " + e.message); }
+    resultsCard(s);
+  };
+}
+
 // ---------- Championship page (races inside) ----------
 let SEASON = {};
 async function championshipPage(slug, openId, focus){
@@ -724,7 +792,9 @@ async function championshipPage(slug, openId, focus){
       <span class="grow"></span><button class="btn" id="e-import">Import calendar</button><button class="btn pri" id="e-add">+ Add race</button></div>
     <div id="e-up">${upcoming.length ? table(upcoming) : `<div class="card empty">No upcoming races. Add them one by one or import the whole calendar.</div>`}</div>
     <div id="e-res" hidden></div>
+    <div id="s-res"></div>
     ${past.length ? `<details id="e-past" style="margin-top:22px"><summary class="btn sm" style="list-style:none;display:inline-flex">Past races (${past.length})</summary><div style="margin-top:10px">${table(past)}</div></details>` : ""}`;
+  resultsCard(s);
   $("#s-edit").onclick = () => editSeries(s, src);
   $("#s-tt").onclick = async () => { $("#s-tt").disabled = true; await findTimetables(s.id); };
   $("#s-ai").onclick = () => { runAgent({ action:"discover", series_id:s.id }, `Checking ${s.name} calendar`, s.id); $("#s-ai").disabled = true; $("#s-ai").textContent = "Checking…"; };

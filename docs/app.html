@@ -613,7 +613,7 @@ function obLogo(){
   const box = $("#ob-lgw"); if (!box) return;
   const url = obLogoUrl();
   box.innerHTML = `${rnxThumbBtn(rnxLogoThumb(url, "Logo", OB.photoUrl, { ...(OB.pos || { x:50, y:35, z:1 }), lg: OB.lgs || 1 }, obTitle()), "ob-lgbox", url ? "Change logo" : "Add logo")}
-    <div class="ob-tl"><span class="f">Logo <span class="muted" style="font-weight:500">· optional</span></span>${url ? `<button type="button" class="ob-lnk" id="ob-lg">Change</button><button type="button" class="ob-lnk" id="ob-lgc">Adjust</button><button type="button" class="ob-x" id="ob-lgx">Remove</button>` : `<button type="button" class="ob-lnk" id="ob-lg">Add logo</button><span class="ob-hint">We remove the background</span>`}</div>`;
+    <div class="ob-tl"><span class="f">Logo</span>${url ? `<button type="button" class="ob-lnk" id="ob-lg">Change</button><button type="button" class="ob-lnk" id="ob-lgc">Adjust</button><button type="button" class="ob-x" id="ob-lgx">Remove</button>` : `<button type="button" class="ob-lnk" id="ob-lg">Add logo</button><span class="ob-hint">Optional</span>`}</div>`;
   const ed = o => rnxLogoEditor({ photo: OB.photoUrl, pos: OB.pos, size: OB.lgs || 1, title: obTitle(), getToken: token, ...o });
   $("#ob-lg").onclick = async () => { obSave(); const f = await obPick(); if (!f) return; const r = await ed({ file: f, mode: OB.logo?.mode || "original" }); if (r) { OB.logo = { src: r.src, out: r.out, mode: r.mode }; OB.lgs = r.size || 1; } obLogo(); };
   $("#ob-lgbox").onclick = () => $("#ob-lg").click();

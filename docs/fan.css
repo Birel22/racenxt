@@ -710,12 +710,11 @@ html.embed .wtl-pill{display:none}
 .pc-open svg{width:16px;height:16px}
 .pc-load + .pc-open{display:flex;justify-content:center;margin:0 0 6px}
 
-/* share corner on race cards: a soft tab in the top-right corner, same icon as the Social media page */
+/* share: a quiet icon button in the card's own button row (same look as the buttons next to it) */
 .ev.ev2{border-radius:14px}
 .countdown{border-radius:16px}
-.ev.ev2 .share-btn,.countdown .cd-share{position:absolute;top:-1px;right:-1px;transform:none;width:42px;height:36px;padding:0 0 2px 2px;display:grid;place-items:center;border:1px solid var(--line);border-radius:0 14px 0 16px;background:rgba(var(--tint),.045);color:var(--muted);opacity:1;cursor:pointer;transition:color .15s,background .15s,border-color .15s}
-.countdown .cd-share{border-radius:0 16px 0 16px}
-.ev.ev2 .share-btn:hover,.ev.ev2 .share-btn:focus-visible,.countdown .cd-share:hover,.countdown .cd-share:focus-visible{color:var(--text);border-color:var(--line2);background:rgba(var(--tint),.09)}
-.ev.ev2 .share-btn:active,.countdown .cd-share:active{transform:scale(.96)}
-.ev.ev2 .share-btn svg,.countdown .cd-share svg{width:15px;height:15px}
-.ev.ev2 .ev-head{padding-right:30px}
+.share-btn.ev-sh,.share-btn.cd-share{position:static;transform:none;top:auto;right:auto;opacity:1}
+.ev.ev2 .share-btn.ev-sh svg{width:14px;height:14px}
+.countdown .share-btn.cd-share{flex:none;width:44px;padding:0;justify-content:center;color:var(--muted)}
+.countdown .share-btn.cd-share:hover,.countdown .share-btn.cd-share:focus-visible{color:var(--text)}
+.countdown .share-btn.cd-share svg{width:16px;height:16px}

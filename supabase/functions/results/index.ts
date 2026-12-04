@@ -1,5 +1,5 @@
 // Results agent: reads the official result files of the timing company and puts each subscribed athlete's
-// qualifying and race results on their page. No AI: Al Kamel (IMSA, WEC family, ELMS, Asian Le Mans, Le Mans Cup…)
+// practice, qualifying and race results on their page. No AI: Al Kamel (IMSA, WEC family, ELMS, Asian Le Mans, Le Mans Cup…)
 // publishes CSV classifications listed in a public manifest.
 //
 // POST { action: "due" }                      + x-cron-secret -> called by the agent's tick: races of the last 3 days
@@ -48,7 +48,8 @@ function akSessions(files: { rel: string }[], folder: string) {
     if (!by.has(key)) {
       const m = p[i].match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})_(.+)$/)!;
       const label = m[6].trim();
-      const type = /2nd best/i.test(label) ? null : /qualif/i.test(label) ? "qualifying" : (/\brace\b|\bcourse\b|\bgara\b|\brennen\b/i.test(label) && !/practice|warm|test|pre-?race/i.test(label)) ? "race" : null;
+      const type = /2nd best/i.test(label) ? null : /qualif/i.test(label) ? "qualifying" : (/\brace\b|\bcourse\b|\bgara\b|\brennen\b/i.test(label) && !/practice|warm|test|pre-?race/i.test(label)) ? "race"
+        : /warm/i.test(label) ? "warmup" : /practice|essais|libre|libera|training|\bFP\s*\d|\bP\d\b/i.test(label) && !/test/i.test(label) ? "practice" : null;
       by.set(key, { key, folder: p[i], label, type, date: `${m[1]}-${m[2]}-${m[3]}`, when: `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}`, files: [] });
     }
     by.get(key).files.push({ rel: f.rel, sub: p.slice(i + 1, -1).join("/"), base: p[p.length - 1] });
@@ -133,11 +134,13 @@ async function f1Sessions(events: any[], years: number[]) {
     }).filter(Boolean) as any[];
     for (const ev of events.filter(e => +e.start_date.slice(0, 4) === y)) {
       const race = races.find(x => x.date >= ev.start_date && x.date <= addDays(ev.end_date || ev.start_date, 1)); if (!race) continue;
-      const ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(qualifying,race)&select=id,type,label,local_start&order=local_start`);
+      const ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(practice,qualifying,race,warmup)&select=id,type,label,local_start&order=local_start`);
+      const prac = ours.filter(o => o.type === "practice");
       for (const o of ours) {
-        const sprint = /sprint/i.test(o.label), page = o.type === "race" ? (sprint ? "sprint-results" : "race-result") : (sprint ? "sprint-qualifying" : "qualifying");
+        if (o.type === "warmup") continue;
+        const sprint = /sprint/i.test(o.label), page = o.type === "practice" ? `practice/${prac.indexOf(o) + 1}` : o.type === "race" ? (sprint ? "sprint-results" : "race-result") : (sprint ? "sprint-qualifying" : "qualifying");
         const url = `${F1}${race.base}/${page}`;
-        out.push({ event_id: ev.id, folder: `f1-${race.id}-${page}`, label: o.label, type: o.type, date: o.local_start.slice(0, 10), when: o.local_start.slice(0, 16), load: async () => {
+        out.push({ event_id: ev.id, folder: `f1-${race.id}-${page.replace("/", "-")}`, label: o.label, type: o.type, date: o.local_start.slice(0, 10), when: o.local_start.slice(0, 16), load: async () => {
         const p = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" } }); if (!p.ok) return null;
           const { head, rows } = htmlTable(await p.text());
           const iPos = head.findIndex(h => /^POS/.test(h)), iNo = head.findIndex(h => /^NO/.test(h)), iDrv = head.findIndex(h => /DRIVER/.test(h)), iTime = head.findIndex(h => /TIME|RETIRED/.test(h));
@@ -177,11 +180,11 @@ async function f2Sessions(site: string, events: any[], years: number[], fia?: st
       const rd = rounds.find(x => x.end >= ev.start_date && x.end <= addDays(ev.end_date || ev.start_date, 1)); if (!rd) continue;
       const url = site + rd.path;
       const fr = fiaByDate.find(x => x.end >= ev.start_date && x.end <= addDays(ev.end_date || ev.start_date, 1));
-      const ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(qualifying,race)&select=id,type,label,local_start&order=local_start`);
+      const ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(practice,qualifying,race,warmup)&select=id,type,label,local_start&order=local_start`);
       for (const o of ours) out.push({ event_id: ev.id, folder: `f2-${rd.path.split("/").pop()}-${norm(o.label).replace(/\s/g, "-")}`, label: o.label, type: o.type, date: o.local_start.slice(0, 10), when: o.local_start.slice(0, 16), load: async () => {
         // first the FIA's own results page for this session (every session, any time, with car numbers)
         let fiaNote = "", fiaTried = "";
-        if (fia) {
+        if (fia && o.type !== "practice" && o.type !== "warmup") {   // the FIA publishes no practice page: practice comes from the round page
           const kind = o.type === "qualifying" ? "qualifying-classification" : /sprint/i.test(o.label) ? "sprint-race-classification" : "feature-race-classification";
           // the FIA sometimes names a round differently (F2 site "yas-marina" = FIA "yas-island"): results_source.fia_rounds maps them
           const slug = rd.path.split("/").pop()!, fu = `https://www.fia.com/events/${fia}/season-${y}/${fr?.slug || fiaRounds[slug] || slug}/${kind}`;
@@ -246,7 +249,7 @@ async function webSessions(series: any, events: any[]) {
   const classes = [...new Set(cl.map(c => c.category).filter(Boolean))];   // the categories our athletes race in (karting: one results PDF per category)
   const out: any[] = [];
   for (const ev of events) {
-    let ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(qualifying,race)&select=id,type,label,local_start&order=local_start`);
+    let ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(practice,qualifying,race,warmup)&select=id,type,label,local_start&order=local_start`);
     if (!ours.length) ours = [{ id: ev.id, type: "race", label: "Final", local_start: `${ev.end_date || ev.start_date}T18:00:00` }];   // no schedule in the app: the final classification
     const have: any[] = await db(`results?event_id=eq.${ev.id}&official=eq.true&select=session_key`);
     for (const o of ours) {
@@ -340,7 +343,7 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
     const off = tz[0] ? Date.parse(tz[0].local_start.slice(0, 19) + "Z") - Date.parse(tz[0].start_utc) : 0;
     const started = (when: string) => Date.parse(when.slice(0, 16) + ":00Z") - off <= Date.now();
     const evSess = sessions.filter(s => (s.event_id ? s.event_id === ev.id : s.date >= addDays(ev.start_date, -1) && s.date <= addDays(ev.end_date || ev.start_date, 1)) && started(s.when));
-    const ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(qualifying,race)&select=id,type,label,local_start`);
+    const ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(practice,qualifying,race,warmup)&select=id,type,label,local_start`);
     const existing: any[] = await db(`results?event_id=eq.${ev.id}&select=id,profile_id,session_key,car_key,official,pos_class,pos_overall,pos_rookie,status`);
     for (const s of evSess) {
       let got: any = null;
@@ -417,7 +420,7 @@ async function due() {
   const from = new Date(Date.now() - 72 * 36e5).toISOString(), to = new Date(Date.now() - 5 * 60000).toISOString();
   const evs: any[] = await db(`events?series_id=in.(${list.map(s => s.id).join(",")})&owner_profile_id=is.null&start_date=lte.${today()}&end_date=gte.${addDays(today(), -4)}&select=id,series_id,end_date`);
   if (!evs.length) return { checked: [] };
-  const ses: any[] = await db(`session_times?event_id=in.(${evs.map(e => e.id).join(",")})&type=in.(qualifying,race)&end_utc=gte.${from}&end_utc=lte.${to}&select=id,event_id,end_utc`);
+  const ses: any[] = await db(`session_times?event_id=in.(${evs.map(e => e.id).join(",")})&type=in.(practice,qualifying,race,warmup)&end_utc=gte.${from}&end_utc=lte.${to}&select=id,event_id,end_utc`);
   const seen: any[] = await db(`results_checks?event_id=in.(${evs.map(e => e.id).join(",")})&select=key,checked_at`);
   const last = new Map(seen.map(x => [x.key, Date.parse(x.checked_at)]));
   const todo = new Map<string, Set<string>>();   // championship → races to read now

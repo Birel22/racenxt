@@ -638,7 +638,22 @@ async function dashboard(){
     wkSer.length ? api(`entries?series_id=in.(${wkSer.join(",")})&select=series_id,year`).catch(() => []) : []
   ]);
   const ser = Object.fromEntries(D.series.map(s => [s.id, s]));
+  // season openers in the next 7 days: a reminder to check the results agent before results start coming in
+  // (only championships an athlete races in this season)
+  const openers = await (async () => {
+    const cand = await api(`events?series_id=not.is.null&owner_profile_id=is.null&start_date=gte.${TODAY}&start_date=lte.${in7}&select=id,series_id,year,name,start_date,end_date`).catch(() => []);
+    if (!cand.length) return [];
+    const sids = [...new Set(cand.map(e => e.series_id))], yrs = [...new Set(cand.map(e => e.year))];
+    const [first, ent, rsrc] = await Promise.all([
+      api(`events?series_id=in.(${sids.join(",")})&owner_profile_id=is.null&year=in.(${yrs.join(",")})&select=id,series_id,year,start_date&order=start_date`).catch(() => []),
+      api(`entries?series_id=in.(${sids.join(",")})&year=in.(${yrs.join(",")})&select=series_id,year`).catch(() => []),
+      api(`series?id=in.(${sids.join(",")})&select=id,results_source`).catch(() => [])
+    ]);
+    return cand.filter(e => first.find(f => f.series_id === e.series_id && f.year === e.year)?.id === e.id && ent.some(x => x.series_id === e.series_id && x.year === e.year))
+      .map(e => ({ ...e, src: rsrc.find(x => x.id === e.series_id)?.results_source }));
+  })();
   const items = [
+    ...openers.map(e => ({ lvl: e.src && e.src.provider !== "browser" ? "warn" : "bad", when:e.start_date, html:`<b>${esc(ser[e.series_id]?.name)}</b> season starts ${fmtRange(e.start_date, e.end_date)} <span class="muted">· ${esc(e.name)}</span>`, tag: !e.src ? "Season opener · no results source" : e.src.provider === "browser" ? "Season opener · results can't be read yet" : "Season opener · check results agent", href:`#/championships/${ser[e.series_id]?.slug}` })),
     ...soon.map(e => ({ lvl:"warn", when:e.start_date, html:`<b>${esc(ser[e.series_id]?.name)} ${esc(e.name)}</b> <span class="muted">${fmtRange(e.start_date, e.end_date)}</span>`, tag:[e.session_count ? "" : "No schedule", e.watch_status === "missing" ? "No where to watch" : ""].filter(Boolean).join(" · "), href:`#/championships/${ser[e.series_id]?.slug}/${e.id}/${e.session_count ? "watch" : "schedule"}` })),
     // championship requests: promised within 24 h, so also shown here (they're handled in the Review queue)
     ...reqs.map(r => { const h = 24 - (Date.now() - new Date(r.created_at)) / 36e5; return { lvl:"bad", html:`<b>${esc(r.name)}</b> <span class="muted">requested ${ago(r.created_at)} · ${h > 0 ? `${Math.ceil(h)} h left of the 24` : `${Math.floor(-h)} h late`}</span>`, tag:"Championship request", href:"#/review" }; }),

@@ -1663,7 +1663,7 @@ const RES_TASK = (series: any, notes: string) => `Championship: ${series.name}${
 Official website: ${series.website_url || "unknown"}
 Today: ${new Date().toISOString().slice(0, 10)}
 ${notes}Task: find WHERE this championship publishes its official RESULTS: the classification of each qualifying and race session (position, car number, drivers), published after the session.
-ONLY two kinds of places count, in this order of preference:
+First figure out how THIS championship publishes its results: does it have an official timing provider with a results site (one file or PDF per session)? Or only its own website? ONLY these two kinds of places count, in this order of preference:
   1. The OFFICIAL TIMING PROVIDER's results site, where every session's classification is published as files or PDFs (best: exact and free to read). E.g. <championship>.alkamelsystems.com (Al Kamel), the timing company's results archive, a "Documents / Classifications" page with one PDF per session.
   2. The championship's OWN official website: its results section (PDF classifications first, otherwise result tables).
 - Look the way a fan would: the "Results" / "Classifications" / "Documents" section of the official website, its live timing link, then search "<championship> results" and "<championship> classification" (also try the organiser's name). If the official site links to a timing provider's results site with files or PDFs, that is the answer.
@@ -1676,20 +1676,10 @@ JSON schema: {"found": boolean, "results_url": string|null (the page or site whe
 async function resultsSourceRun(series: any, src: any, runId: string, repair?: { how: string; missing: string[] }) {
   const old: any[] = await db(`proposals?series_id=eq.${series.id}&kind=eq.results_source&status=in.(rejected,pending)&select=status,payload,reason&order=created_at.desc&limit=10`).catch(() => []) || [];
   const notes = [src?.agent_instructions ? `Instructions from the whatsthelink team:\n${src.agent_instructions}\n` : "", ...old.filter(o => o.status === "rejected").map(o => `Already rejected by the team: ${o.payload?.url || ""}${o.reason ? ` (why: ${o.reason})` : ""}\n`),
+    await resultsExperience(series.id),
     repair ? `REPAIR: our results reader used to read this championship from: ${repair.how}\nIt found nothing for these finished sessions: ${repair.missing.join("; ")}.\nFind where the official results of THESE sessions are published now (the site may have moved or changed). If they are simply not published yet anywhere, answer found=false.\n` : ""].join("");
-  // 1. official timing files we can already reach (Al Kamel sites we know): free, no AI search at all
-  if (!repair || series.results_source?.provider !== "alkamel") {
-    const known = await akKnown(series);
-    if (known && !old.some(o => o.payload?.provider === "alkamel" && o.payload?.client === known.client && o.payload?.folder === known.folder)) {
-      const [dup0] = await db(`proposals?series_id=eq.${series.id}&kind=eq.results_source&status=eq.pending&select=id&limit=1`).catch(() => [null]);
-      if (dup0) return { result: "no_change", summary: "Results: a proposal is already waiting for review.", usage: {}, pages: [], trace: {} };
-      known.tier = TIER.alkamel; known.sample = await resultsSample(series.id, known);
-      if (repair) known.repair = `Results stopped coming in (${repair.missing.slice(0, 3).join("; ")}). Was: ${repair.how}`;
-      await ins("proposals", { run_id: runId, series_id: series.id, kind: "results_source", payload: known, evidence: { url: known.url, excerpt: `Official timing result files on Al Kamel, folder "${known.folder}". Found without AI.` } });
-      return { result: "proposal", summary: "Found: official timing files (Al Kamel), no AI needed.", usage: {}, pages: [], trace: {} };
-    }
-  }
-  // 2–3. otherwise the AI looks: the timing provider's result files first, the official website after
+  // the first search is neutral: the AI finds where this championship publishes results (timing provider or official site),
+  // helped by what we've learned from the championships we already read (resultsExperience)
   const { out, usage, trace } = await ask(SYS(), RES_TASK(series, notes), 8, [STRONG], 5);
   if (!out?.found || !okUrl(out.results_url)) return { result: "no_change", summary: "Results: no official results page found.", usage, pages: [], trace: { ...trace, answer: out } };
   if (old.some(o => sameUrl(o.payload?.url, out.results_url))) return { result: "no_change", summary: "Results: same page as before (already proposed or rejected).", usage, pages: [], trace: { ...trace, answer: out } };
@@ -1743,17 +1733,18 @@ async function akRecipe(client: string, series: any, exampleUrl?: string | null)
     return folder ? { provider: "alkamel", client, folder, url: `https://${client}.alkamelsystems.com/`, example_url: exampleUrl || null, how: `Al Kamel result files, folder "${folder}" (read exactly, no AI)` } : null;
   } catch (_) { return null; }
 }
-// step 1 before any AI: the Al Kamel sites we already know (from championships read there and timing links we saved)
-async function akKnown(series: any) {
-  const [a, b, c] = await Promise.all([
-    db(`series?results_source->>provider=eq.alkamel&select=results_source`).catch(() => []),
-    db(`series?timing_url=ilike.*alkamel*&select=timing_url`).catch(() => []),
-    db(`events?timing_url=ilike.*alkamel*&select=timing_url&limit=200`).catch(() => [])]);
-  const clients = new Set<string>();
-  for (const r of a || []) if (r.results_source?.client) clients.add(r.results_source.client);
-  for (const r of [...(b || []), ...(c || [])]) { const m = host(r.timing_url).match(/^([a-z0-9-]+)\.alkamel(?:systems|cloud)\.com$/i); if (m && !/^livetiming/i.test(m[1])) clients.add(m[1]); }
-  for (const cl of clients) { const pl = await akRecipe(cl, series); if (pl) return pl; }
-  return null;
+// what the agent has learned so far: where the championships we already read publish their results (approved recipes).
+// Given to the AI as a hint, never as a rule: it still looks at THIS championship first. Grows with every approval.
+async function resultsExperience(seriesId: string) {
+  const rows: any[] = await db(`series?results_source=not.is.null&id=neq.${seriesId}&select=name,results_source`).catch(() => []) || [];
+  const by: Record<string, string[]> = {};
+  for (const r of rows) {
+    const rs = r.results_source || {}; if (rs.provider === "browser") continue;
+    const where = rs.provider === "alkamel" ? `Al Kamel result files (${rs.client}.alkamelsystems.com)` : rs.provider === "f1web" ? "formula1.com results pages" : rs.provider === "f2web" ? `${host(rs.site || "")} + FIA classifications` : rs.provider === "wsk" ? "WSK result PDFs (wskarting.it)" : `official results page (${host(rs.url || "")})`;
+    (by[where] = by[where] || []).push(r.name);
+  }
+  const lines = Object.entries(by).map(([w, n]) => `- ${w}: ${n.join(", ")}`);
+  return lines.length ? `What we already know works (other championships, approved by the team). A hint only: check where THIS championship really publishes. If it uses one of these timing providers too, that's usually the best choice:\n${lines.join("\n")}\n` : "";
 }
 // reads one past session with a recipe (results function, nothing saved): { race, session, cars, rows: top 5 } or { none: why }
 async function resultsSample(seriesId: string, src: any, example?: { name?: string; date?: string }) {

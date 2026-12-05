@@ -587,9 +587,11 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
     const evSess = sessions.filter(s => (s.event_id ? s.event_id === ev.id : s.date >= addDays(ev.start_date, -1) && s.date <= addDays(ev.end_date || ev.start_date, 1)) && ended(s.when));
     const ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(practice,qualifying,race,warmup)&select=id,type,label,local_start`);
     const existing: any[] = await db(`results?event_id=eq.${ev.id}&select=id,profile_id,session_key,car_key,official,pos_class,pos_overall,pos_rookie,status`);
-    for (const s of evSess) {
+    // a setup test reads every session of the race at the same time (one after another would pass the 150 s limit)
+    const pre = opt.sample ? await Promise.all(evSess.map(s => s.load().catch(() => null))) : null;
+    for (const [i, s] of evSess.entries()) {
       let got: any = null;
-      try { got = await s.load(); } catch (_) { got = null; }
+      if (pre) got = pre[i]; else try { got = await s.load(); } catch (_) { got = null; }
       if ((!got || !got.rows?.length) && s._alt) { try { got = await s._alt.load(); if (got) got.source = `Backup: ${got.source || "official website"}`; } catch (_) { got = null; } }
       if (!got || !got.rows.length) { out.missing.push(`${ev.name}: ${s.label}`); out.log.push({ race: ev.name, session: s.label, rows: 0 }); if (opt.sample) { const sm = (out as any).sample = (out as any).sample || { race: ev.name, date: ev.start_date, sessions: [] }; sm.sessions.push({ session: s.label, none: true }); } continue; }
       // quick checks before anything is published: a real classification has several cars and positions that don't repeat

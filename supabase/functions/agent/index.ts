@@ -1691,6 +1691,11 @@ async function resultsSourceRun(series: any, src: any, runId: string) {
       if (folder) pl = { provider: "alkamel", client, folder, url: out.results_url, example_url: out.example_url, how: `Al Kamel result files, folder "${folder}" (read exactly, no AI)` };
     } catch (_) { /* read it as a web page */ }
   }
+  // sites we already have an exact reader for (free, no AI)
+  if (!pl && /(^|\.)formula1\.com$/i.test(h)) pl = { provider: "f1web", url: out.results_url, example_url: out.example_url, how: "Formula 1 official results pages (read exactly, no AI)" };
+  const f23 = h.match(/^fiaformula([23])\.com$/i);
+  if (!pl && f23) pl = { provider: "f2web", site: `https://www.fiaformula${f23[1]}.com`, fia: `formula-${f23[1]}-championship`, ...(f23[1] === "2" ? { fia_calendar: "fia-formula-2" } : {}), url: out.results_url, example_url: out.example_url, how: "Official site results data + FIA classifications (read exactly, no AI)" };
+  if (!pl && /(^|\.)wskarting\.it$/i.test(h)) pl = { provider: "wsk", url: out.results_url, example_url: out.example_url, how: "WSK results page: the qualifying, prefinal and final PDFs of the athlete's category, read by AI (about 1 cent each)" };
   if (!pl) {
     if (!(await pageAlive(out.results_url)) || (out.example_url && !(await pageAlive(out.example_url)))) return { result: "no_change", summary: "Results: the page found doesn't open.", usage, pages: [], trace: { ...trace, answer: out } };
     pl = out.example_url
@@ -1699,8 +1704,19 @@ async function resultsSourceRun(series: any, src: any, runId: string) {
   }
   const [dup] = await db(`proposals?series_id=eq.${series.id}&kind=eq.results_source&status=eq.pending&select=id&limit=1`).catch(() => [null]);
   if (dup) return { result: "no_change", summary: "Results: a proposal is already waiting for review.", usage, pages: [], trace: { ...trace, answer: out } };
+  // test the recipe on the last finished race before proposing it: the Review queue shows what it read
+  if (pl.provider !== "browser") pl.sample = await resultsSample(series.id, pl);
   await ins("proposals", { run_id: runId, series_id: series.id, kind: "results_source", payload: pl, evidence: { url: out.results_url, excerpt: [out.notes, out.example_session && `Example: ${out.example_session}`].filter(Boolean).join(" · ") || `Results of ${series.name}` } });
   return { result: "proposal", summary: "Found: where the results are published.", usage, pages: [], trace: { ...trace, answer: out } };
+}
+// reads one past session with a recipe (results function, nothing saved): { race, session, cars, rows: top 5 } or { none: why }
+async function resultsSample(seriesId: string, src: any) {
+  try {
+    const [row] = await db(`agent_secrets?key=eq.cron&select=value`);
+    const r = await fetch(`${SB}/functions/v1/results`, { method: "POST", headers: { "x-cron-secret": row.value, "Content-Type": "application/json" }, body: JSON.stringify({ action: "sample", series_id: seriesId, src }) });
+    const j = await r.json().catch(() => null);
+    return j?.sample || { none: j?.error || j?.note || (j?.missing?.length ? `Nothing read for: ${j.missing.slice(0, 3).join(", ")}` : "Nothing read from the last race") };
+  } catch (e) { return { none: String((e as Error).message || e).slice(0, 200) }; }
 }
 // a championship with athletes and no results source yet: look for it once (a few per day at most)
 async function resultsSourceDue() {

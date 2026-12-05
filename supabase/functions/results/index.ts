@@ -378,7 +378,7 @@ async function athletes(seriesId: string, years: number[], names?: string[]) {
 const lastName = (p: any) => norm(p.last_name || String(p.display_name || "").split(/\s+/).slice(-1)[0]);
 const sameCls = (a: string, b: string) => { const x = norm(a).replace(/\s/g, ""), y = norm(b).replace(/\s/g, ""); return !x || !y || x === y || x.includes(y) || y.includes(x); };
 
-async function processSeries(series: any, events: any[], runId?: string, opt: { dry?: boolean; entryYear?: number; names?: string[] } = {}) {
+async function processSeries(series: any, events: any[], runId?: string, opt: { dry?: boolean; entryYear?: number; names?: string[]; sample?: boolean } = {}) {
   const src = series.results_source || {};
   const years = [...new Set(events.map(e => e.year || +e.start_date.slice(0, 4)))];
   let sessions: any[];
@@ -392,8 +392,8 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
   else return { skipped: "no results source" };
   const ath = await athletes(series.id, opt.entryYear ? [opt.entryYear] : years, opt.names);
   const out = { sessions: 0, published: 0, unchanged: 0, missing: [] as string[], found: [] as any[], log: [] as any[] };
-  if (!ath.length) return { ...out, note: "no subscribed athlete in this championship" };
-  for (const ev of events) {
+  if (!ath.length && !opt.sample) return { ...out, note: "no subscribed athlete in this championship" };
+  evLoop: for (const ev of events) {
     // session times are local to the circuit: turn them into real time before asking "has it started?"
     // (Abu Dhabi is UTC+4: comparing local 15:00 with UTC "now" held the qualifying back by 4 hours)
     const tz: any[] = await db(`session_times?event_id=eq.${ev.id}&start_utc=not.is.null&select=local_start,start_utc,end_utc&order=local_start`).catch(() => []) || [];
@@ -413,6 +413,8 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
       // what the admin page shows: where each session was read, and how many cars it had
       out.log.push({ race: ev.name, session: s.label, rows: got.rows.length, url: got.url, source: got.source || "", note: got.note || "", tried: got.tried || "" });
       const rows = rookieFix(got.rows), pick = { url: got.url, official: got.official };
+      // setup test: the first classification read is the sample shown in the Review queue (one session is enough)
+      if (opt.sample) { (out as any).sample = { race: ev.name, date: ev.start_date, session: s.label, url: got.url, source: got.source || "", cars: rows.length, rows: [...rows].sort((a, b) => (a.pos ?? 999) - (b.pos ?? 999)).slice(0, 5).map(r => ({ pos: r.pos, num: r.num, drivers: r.drivers, cls: r.cls || "" })) }; out.sessions++; break evLoop; }
       if (opt.dry) (out as any).read = [...((out as any).read || []), `${ev.name} · ${s.label}: ${rows.length} rows`];
       out.sessions++;
       const t = Date.parse(s.when + ":00Z");
@@ -517,6 +519,16 @@ Deno.serve(async (req: Request) => {
   try {
     if (b.action === "due") return json(await due());
     if (b.action === "series") { const y = +b.year || new Date().getUTCFullYear(); return json(await run(String(b.series_id), `year=eq.${y}&start_date=lte.${today()}`, "results")); }
+    if (b.action === "sample") {   // setup test of a recipe (b.src) on the championship's last finished races: writes nothing
+      const [series] = await db(`series?id=eq.${b.series_id}&select=id,name,results_source`);
+      if (!series) return json({ error: "championship not found" }, 404);
+      if (b.src) series.results_source = b.src;
+      const events: any[] = (await db(`events?series_id=eq.${b.series_id}&owner_profile_id=is.null&end_date=lt.${today()}&select=id,name,year,round,start_date,end_date&order=start_date.desc&limit=2`)).reverse();
+      if (!events.length) return json({ series: series.name, note: "no finished race to test on" });
+      const r: any = await processSeries(series, events.slice(-1), undefined, { dry: true, sample: true });
+      if (!r.sample && events.length > 1) Object.assign(r, await processSeries(series, events.slice(0, 1), undefined, { dry: true, sample: true }));
+      return json({ series: series.name, ...r });
+    }
     if (b.action === "test") {   // dry run: shows what would be published, writes nothing
       const [series] = await db(`series?id=eq.${b.series_id}&select=id,name,results_source`);
       const events: any[] = await db(`events?series_id=eq.${b.series_id}&owner_profile_id=is.null&year=eq.${+b.year}&start_date=lte.${today()}&select=id,name,year,round,start_date,end_date&order=start_date`);

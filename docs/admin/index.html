@@ -183,6 +183,7 @@
   .rs-race{border-top:1px solid var(--line);padding:8px 0}
   .rs-rn{font-weight:600;font-size:14px;margin-bottom:4px}
   .rs-l{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:13px;padding:2px 0}
+  .rs-test{margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:13px}.rs-test.bad{border-color:var(--bad)}.rs-tt{margin:6px 0;border-collapse:collapse}.rs-tt td{padding:2px 12px 2px 0}
   .rs-miss{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
   .rs-s{min-width:96px;color:var(--dim)}
   .rs-n{font-variant-numeric:tabular-nums}
@@ -743,6 +744,11 @@ async function loadList(){
   if (pn) pn.onclick = () => { CQ.page++; loadList(); };
 }
 
+// the setup test shown on a "Where results are published" proposal: what the recipe read from the last race
+const rsSample = sm => !sm ? "" : sm.none ? `<div class="rs-test bad"><b>Test on the last race:</b> nothing read. <span class="muted">${esc(sm.none)}</span></div>`
+  : `<div class="rs-test"><b>Test on the last race:</b> ${esc(sm.race)} · ${esc(sm.session)} <span class="muted">· ${sm.cars} cars${sm.source ? " · " + esc(sm.source) : ""}</span>
+     <table class="rs-tt">${(sm.rows || []).map(r => `<tr><td>${r.pos ?? "–"}</td><td class="muted">#${esc(r.num || "")}</td><td>${esc(String(r.drivers || "").replace(/\b\w/g, c => c.toUpperCase()))}</td>${r.cls ? `<td class="muted">${esc(r.cls)}</td>` : ""}</tr>`).join("")}</table>
+     ${sm.url ? `<div class="muted" style="font-size:12px">Read from ${linkHtml(sm.url)}</div>` : ""}</div>`;
 // ---------- Results agent card (championship page): where it looks, what it found last time ----------
 const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch(e){ return u || ""; } };
 function resultsPlaces(rs, y){
@@ -1521,7 +1527,7 @@ async function review(slug){
         : p.kind === "cars" ? carsView(p) + `<div class="now" hidden></div>`
         : p.kind === "class_format" ? classFormatView(p) + `<div class="now" hidden></div>`
         : p.kind === "series_status" ? seriesStatusView(p)
-        : p.kind === "results_source" ? `<div class="rv-col prop"><div class="rv-ch">Where the agent will read the results</div><div class="pv"><div style="margin:2px 0"><span class="muted">Results page:</span> ${linkHtml(pl.url)}</div>${pl.example_url ? `<div style="margin:2px 0"><span class="muted">Example it opened:</span> ${linkHtml(pl.example_url)}</div>` : ""}<div style="margin:6px 0 0"><span class="muted">How:</span> ${esc(pl.how || pl.provider)}</div></div></div>`
+        : p.kind === "results_source" ? `<div class="rv-col prop"><div class="rv-ch">Where the agent will read the results</div><div class="pv"><div style="margin:2px 0"><span class="muted">Results page:</span> ${linkHtml(pl.url)}</div>${pl.example_url ? `<div style="margin:2px 0"><span class="muted">Example it opened:</span> ${linkHtml(pl.example_url)}</div>` : ""}<div style="margin:6px 0 0"><span class="muted">How:</span> ${esc(pl.how || pl.provider)}</div>${pl.repair ? `<div style="margin:6px 0 0"><span class="chip warn">Repair</span> <span class="muted">${esc(pl.repair)}</span></div>` : ""}${rsSample(pl.sample)}</div></div>`
         : p.kind === "series_links" ? rvDiff("Loading…", linkPick(pl, SERIES_LK))
         : p.kind === "watch_link" ? rvDiff("Loading…", linkPick(pl, RACE_LK))
         : p.kind === "timetable" ? `<div class="tz-note">${tzLine(p.events?.venues?.timezone, p.events?.start_date)}</div>${rvDiff("Loading…", ttTable(pl.sessions || []))}<div class="rv-legend"><i></i>New or changed</div>`

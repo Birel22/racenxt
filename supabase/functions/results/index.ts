@@ -410,6 +410,10 @@ async function webSessions(series: any, events: any[]) {
         const r = await fetch(`${SB}/functions/v1/agent`, { method: "POST", headers: { "x-cron-secret": sec.value, "Content-Type": "application/json" }, body: JSON.stringify({ action: "read_results", series_id: series.id, event_name: ev.name, date: o.local_start.slice(0, 10), label: o.label, type: o.type, classes: classes }) });
         const j = await r.json().catch(() => null);
         if (!j?.found || !j.rows?.length) return null;
+        // only official places: the result must come from the championship's own results site (same domain), never a news site
+        const site = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, "").split(".").slice(-2).join("."); } catch (_) { return ""; } };
+        const okSites = [series.results_source?.url, series.results_source?.example_url].filter(Boolean).map(site);
+        if (j.url && !okSites.includes(site(j.url))) return null;
         const seen = new Map<string, number>();
         return { url: j.url, official: !!j.final, ai: true, source: "Read by AI", rows: j.rows.map((x: any) => {
           const st = ["classified", "dnf", "dns", "dsq", "nc"].includes(x.status) ? x.status : "classified", cls = x.cls || "";

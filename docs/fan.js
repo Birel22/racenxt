@@ -120,7 +120,7 @@ const resCell = r => { const main = `<span class="tt-pos${podium(r)}" title="${T
 function monthHtml(k, evs, multiY){
   return [k].map(k => { const m = +k.slice(5,7)-1, yr = +k.slice(0,4); return `
     <section class="month">
-      <h2>${MONTHS[LANG][m]}${multiY && yr !== SEASON ? ` <span class="yr">${yr}</span>` : ""}</h2>
+      <h2>${MONTHS[LANG][m]}${multiY && yr !== +String(SEASON).slice(-4) ? ` <span class="yr">${yr}</span>` : ""}</h2>
       <div class="events">
         ${evs.map(ev => { const dl = dateLabel(ev); return `
           <article class="ev ev2 ${ev.series}${d(ev.e) < today ? " past" : ""}" id="race-${ev.id}">

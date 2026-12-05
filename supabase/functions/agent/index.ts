@@ -521,7 +521,7 @@ ${(series.classes || []).length ? `Known classes: ${series.classes.join(", ")}\n
 ${src?.agent_instructions ? `Instructions from the whatsthelink team:\n${src.agent_instructions}\n` : ""}${(series.undated_rounds || []).length ? `At the last check these rounds had no exact date yet: ${(series.undated_rounds || []).map((t: any) => [t.year, t.round ? `round ${t.round}` : "", t.name || t.circuit, t.when].filter(Boolean).join(" ")).join("; ")}. Look specifically for their dates (official calendar first, then the press fallback below). Still undated: keep them in "tbc".\n` : ""}
 Task: the race calendar, nothing else.
 1. Find the official website of this championship. It may be published by its organiser together with other championships (e.g. a "Cup Series" running several classes): then use the organiser's calendar and keep only this championship's rounds.
-2. Read the official calendar for ${year} and ${year + 1} (only seasons officially published). Give every round that is still to come (today is ${new Date().toISOString().slice(0, 10)}); skip rounds already raced, we only show what's coming. When this year's season is over, next season's calendar is what matters: look hard for it. Next season's calendar is often announced in a news article on the official site before the calendar page changes: search for "${series.short_name || series.name} ${year + 1} calendar" too.
+2. Read the official calendar of the season in progress and of the next season (only seasons officially published). A season can run across two calendar years (e.g. from November or December ${year} to February or July ${year + 1}, like some winter endurance series): then all its rounds belong to that one season, including the ones in ${year}. Name each season the way the championship's own website does, with its year or years: "${year + 1}" for a season inside one calendar year, "${year}-${year + 1}" for a season across two (the official "${year}/${String(year + 1).slice(2)}" or "Season ${year}-${String(year + 1).slice(2)}" is written "${year}-${year + 1}"). If the official site calls it by one year only, use that year, even when the season once crossed two years. Give every round that is still to come (today is ${new Date().toISOString().slice(0, 10)}); skip rounds already raced, we only show what's coming. When this year's season is over, next season's calendar is what matters: look hard for it. Next season's calendar is often announced in a news article on the official site before the calendar page changes: search for "${series.short_name || series.name} ${year + 1} calendar" and "${series.short_name || series.name} ${year}-${String(year + 1).slice(2)} calendar" too.
 3. For each race weekend: round number (if one weekend holds two or more championship rounds, a "double header" e.g. Formula E rounds 6 and 7 on the same weekend: "round" is the first and "round_to" the last; otherwise "round_to" is null), the race's own name WITHOUT the championship name, the year, the round number or title sponsors (e.g. "4 Hours of Jerez", "Qatar Grand Prix"; not "4 Hours of Jerez by ALMS", "Formula 1 Qatar Airways Qatar Grand Prix 2026" or "Qatar Grand Prix (FIA Formula 2 Round 13)"; if the official name is only the championship and a round, use the name the championship's own calendar gives that round, e.g. "Spa-Francorchamps", "Mugello", "Le Castellet"; if it gives none, the circuit's usual name in racing, e.g. "Spa-Francorchamps", "Paul Ricard". Nothing else: never the municipality the circuit is in when racing doesn't call it that, e.g. not "Stavelot" for Spa or "Scarperia e San Piero" for Mugello), first and last day of the race weekend (YYYY-MM-DD), race length label if published (e.g. "4h", "24h", "2 × 30 min"), and the circuit: official circuit name, town, country, ISO 3166 two-letter country code, IANA time zone (e.g. Europe/Paris) and approximate latitude/longitude.
 4. Test days, prologues and other events that are not races of this championship are not rounds: leave them out.
 5. A round without a confirmed date (TBC, or only a month) goes in "tbc" with what is known. Never invent or copy a date from another championship.
@@ -532,9 +532,9 @@ Task: the race calendar, nothing else.
 10. If you find NO race still to come (this year's season is over and next season's calendar has none for this championship), find out why from the organiser's official news: was it renamed, replaced by another series (give that series' exact official name), merged, cancelled, paused for a year, or simply not announced yet? Put the answer in "series_status" with the official page that says it. If races are coming, "series_status" is null.
 JSON schema:
 {"website_url": string|null, "calendar_url": string|null, "announcement_url": string|null, "classes": [string],
- "seasons": [{"year": number, "events": [{"round": number|null, "round_to": number|null, "name": string, "start_date": "YYYY-MM-DD", "end_date": "YYYY-MM-DD", "duration_label": string|null, "source": "official"|"press", "sources": [string],
+ "seasons": [{"label": "YYYY" or "YYYY-YYYY", "events": [{"round": number|null, "round_to": number|null, "name": string, "start_date": "YYYY-MM-DD", "end_date": "YYYY-MM-DD", "duration_label": string|null, "source": "official"|"press", "sources": [string],
    "circuit": {"name": string, "city": string|null, "country": string, "country_code": string|null, "timezone": string, "lat": number|null, "lng": number|null}}]}],
- "tbc": [{"year": number, "round": number|null, "name": string|null, "circuit": string|null, "when": string|null}],
+ "tbc": [{"year": number (the season's last year), "round": number|null, "name": string|null, "circuit": string|null, "when": string|null}],
  "series_status": {"status": "renamed"|"replaced"|"merged"|"cancelled"|"paused"|"not_announced", "new_name": string|null, "url": string|null, "details": string}|null,
  "doubts": [string], "notes": string}`;
 }
@@ -689,11 +689,18 @@ function fixClasses(all: string[], ev: any): string[] | null {
   return l.length && l.length < all.length ? l : null;
 }
 const sameCls = (a: any, b: any) => (a || []).map(clsKey).sort().join("|") === (b || []).map(clsKey).sort().join("|");
+// a season is stored under its last year: "2027" → 2027, "2026-2027" / "2026/27" → 2027 (its December 2026 rounds too)
+function seasonKey(s: any) {
+  const m = String(s?.label ?? s?.year ?? "").match(/(\d{4})(?:\s*[-\/–]\s*(\d{4}|\d{2})(?!\d))?/);
+  if (!m) return null;
+  return m[2] ? +(m[2].length === 2 ? m[1].slice(0, 2) + m[2] : m[2]) : +m[1];
+}
+const splitLabel = (s: any) => { const m = String(s?.label || "").match(/(\d{4})\s*[-\/–]\s*(\d{4}|\d{2})(?!\d)/); return !!m && seasonKey(s) === +m[1] + 1; };
 async function computeCalendar(series: any, src: any) {
   const year = new Date().getUTCFullYear();
   const user = discoverPrompt(series, src, year);
   const { out, usage, trace } = await ask(SYS(), user, 10);
-  const found = (out.seasons || []).flatMap((s: any) => (s.events || []).map((e: any) => ({ ...e, year: s.year || +String(e.start_date).slice(0, 4) })))
+  const found = (out.seasons || []).flatMap((s: any) => (s.events || []).map((e: any) => ({ ...e, year: seasonKey(s) || +String(e.start_date).slice(0, 4) })))
     .map((e: any) => ({ ...e, name: cleanName(e.name, series) })).filter((e: any) => e.name && okDate(e.start_date) && okDate(e.end_date || e.start_date))
     .map((e: any) => {
       const tz = e.circuit?.timezone || "";
@@ -714,7 +721,7 @@ async function computeCalendar(series: any, src: any) {
         addUsage(usage, img.usage);
         for (const x of img.events) {
           if (!okDate(x.start_date) || !okDate(x.end_date || x.start_date)) continue;
-          const yr = +String(x.start_date).slice(0, 4);
+          const yr = +String(x.start_date).slice(0, 4) + ((series.split_season || (out.seasons || []).some(splitLabel)) && +String(x.start_date).slice(5, 7) >= 7 ? 1 : 0);
           const ex = found.find((e: any) => e.year === yr && sameCircuit(`${e.circuit?.name || ""} ${e.circuit?.city || ""} ${e.name || ""}`, `${x.circuit?.name || ""} ${x.circuit?.city || ""} ${x.name || ""}`));
           if (ex && ex.source !== "press") continue; // the official text wins
           const ev = { ...(ex || {}), round: x.round ?? ex?.round ?? null, round_to: x.round_to ?? ex?.round_to ?? null, name: ex?.name || cleanName(x.name || x.circuit?.name || "", series), year: yr,
@@ -766,6 +773,9 @@ async function discover(series: any, src: any, runId: string, kind = "discover")
   { const y0 = new Date().getUTCFullYear();
     const und = (out.tbc || []).filter((t: any) => t && (+t.year || y0) >= y0).slice(0, 20).map((t: any) => ({ year: +t.year || null, round: Number.isFinite(+t.round) && +t.round > 0 ? +t.round : null, name: t.name || null, circuit: t.circuit || null, when: t.when || null }));
     if (JSON.stringify(und) !== JSON.stringify(series.undated_rounds || [])) await patch("series", `id=eq.${series.id}`, { undated_rounds: und }).catch(() => {}); }
+  // a championship whose seasons cross two calendar years (official name "2026-2027"): labels show both years
+  { const split = (out.seasons || []).some(splitLabel), one = (out.seasons || []).some((x: any) => (x.events || []).length && !splitLabel(x));
+    if (split !== !!series.split_season && (split || one)) await patch("series", `id=eq.${series.id}`, { split_season: split }).catch(() => {}); }
   const domain = host(site || "");
   const props: string[] = [];
 

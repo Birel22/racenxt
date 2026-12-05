@@ -140,19 +140,34 @@
     let loc = v && v.name ? { id: ev.venue_id, name: v.name, city: v.city || "", country: v.country || "", cc: v.country_code || "" } : null;
     const hm = (t, add) => { const [h, m] = t.split(":").map(Number), x = (h * 60 + m + add) % 1440; return `${String(Math.floor(x / 60)).padStart(2, "0")}:${String(x % 60).padStart(2, "0")}`; };
     let LK = (ev?.links || []).filter(l => l && l.url).map(l => ({ label: l.label || "", url: l.url })), lcomp = null;
+    let step = 1, goStep = () => {};
+    const step1Ok = () => {
+      if (!X.need("#rx-en", "Give the event a name.")) return false;
+      if (!D.start) { alert("Choose the dates."); X.$("#rx-dbtn").focus(); return false; }
+      if (X.$("#rx-lcomp")) { alert("Save or cancel the open link first."); window.rnxReveal?.(X.$("#rx-lcomp")); return false; }
+      return true;
+    };
     let S = ses.map(x => ({ day: x.local_start.slice(0, 10), start: x.local_start.slice(11, 16), end: x.duration_min && x.duration_min !== 60 ? hm(x.local_start.slice(11, 16), x.duration_min) : "", label: x.label }));
+    // two steps: 1 the event (name, dates, place, car, note, links), 2 its schedule on a full-height page
+    const OPT = `<span class="rx-opt">Optional</span>`;
     const r = await X.sheet(isNew ? "Add a custom event" : "Edit custom event", `
-      <div><label class="rx-f" for="rx-en">Name</label><input id="rx-en" value="${X.esc(ev?.name || "")}" autocomplete="off" autocorrect="off" data-form-type="other" data-1p-ignore enterkeyhint="done" maxlength="80" placeholder="e.g. Autograph session"><div class="rx-help">As fans will see it: a test, a media day, an autograph session…</div></div>
-      <div><label class="rx-f" id="rx-dl">Dates</label><input type="hidden" id="rx-es" value="${X.esc(D.start)}"><input type="hidden" id="rx-ee" value="${X.esc(D.end)}">
-        <button type="button" class="rx-field" id="rx-dbtn" aria-labelledby="rx-dl rx-dtx" aria-expanded="false">${CALI}<span id="rx-dtx"></span><em id="rx-dn"></em></button>
-        <div class="rx-cal" id="rx-cal" hidden></div></div>
-      <div><label class="rx-f" for="rx-eq">Location</label><input type="hidden" id="rx-eloc" value="">
-        <div id="rx-lw"></div><div class="rx-help">Search a circuit, a venue, a city or an address. Optional.</div></div>
-      <div><label class="rx-f">Vehicle</label><input type="hidden" id="rx-ecar" value=""><div id="rx-carw"></div></div>
-      <div><label class="rx-f" for="rx-eno">Note on the card</label><input id="rx-eno" value="${X.esc(ev?.note || "")}" autocomplete="off" maxlength="90" placeholder="e.g. Free entry · Fan zone stand 4"><div class="rx-help">Optional. Shown under the event on your page.</div></div>
-      <div><label class="rx-f">Links</label><input type="hidden" id="rx-ljson" value=""><div id="rx-lkw"></div></div>
-      <div><label class="rx-f">Schedule</label><input type="hidden" id="rx-sjson" value=""><div id="rx-sw"></div></div>`,
-      { ok: isNew ? "Add event" : "Save", del: !isNew && X.ROLE === "owner" ? "Delete" : null, delText: `Delete ${ev?.name || "this event"}?`,
+      <div class="rx-st" id="rx-st1">
+        <div><label class="rx-f" for="rx-en">Event name</label><input id="rx-en" value="${X.esc(ev?.name || "")}" autocomplete="off" autocorrect="off" data-form-type="other" data-1p-ignore enterkeyhint="done" maxlength="80" placeholder="e.g. Autograph session"><div class="rx-help">As fans will see it.</div></div>
+        <div class="rx-dl2">
+          <div class="rx-dl2-d"><label class="rx-f" id="rx-dl">Dates</label><input type="hidden" id="rx-es" value="${X.esc(D.start)}"><input type="hidden" id="rx-ee" value="${X.esc(D.end)}">
+            <button type="button" class="rx-field" id="rx-dbtn" aria-labelledby="rx-dl rx-dtx" aria-expanded="false">${CALI}<span id="rx-dtx"></span><em id="rx-dn"></em></button></div>
+          <div class="rx-cal" id="rx-cal" hidden></div>
+          <div class="rx-dl2-l"><label class="rx-f" for="rx-eq">Location ${OPT}</label><input type="hidden" id="rx-eloc" value=""><div id="rx-lw"></div></div>
+        </div>
+        <div><label class="rx-f">Vehicle ${OPT}</label><input type="hidden" id="rx-ecar" value=""><div id="rx-carw"></div></div>
+        <div><label class="rx-f" for="rx-eno">Note on card ${OPT}</label><input id="rx-eno" value="${X.esc(ev?.note || "")}" autocomplete="off" maxlength="90" placeholder="e.g. Free entry · Fan zone stand 4"></div>
+        <div><label class="rx-f">Links ${OPT}</label><input type="hidden" id="rx-ljson" value=""><div id="rx-lkw"></div></div>
+      </div>
+      <div class="rx-st" id="rx-st2" hidden>
+        <div id="rx-sum"></div>
+        <div><input type="hidden" id="rx-sjson" value=""><div id="rx-sw"></div></div>
+      </div>`,
+      { ok: isNew ? "Next" : "Save", del: !isNew && X.ROLE === "owner" ? "Delete" : null, delText: `Delete ${ev?.name || "this event"}?`,
         after() {
           // dates
           const cal = rangeCal(X.$("#rx-cal"), D);
@@ -196,7 +211,7 @@
             X.$("#rx-ecar").value = car ? car.v.id + "|" + (carFile ? "new" : car.photo) : "";
             if (car) {
               const img = carFile ? URL.createObjectURL(carFile) : car.photo;
-              X.$("#rx-carw").innerHTML = `<div class="rx-loc rx-carc">${img ? `<img src="${X.esc(img)}" alt="">` : `<span class="rx-loc-i">${CARI}</span>`}<span class="rx-loc-t"><b>${X.esc(car.v.name)}</b><small><button type="button" class="rx-link" id="rx-ecph">${img ? "Change photo" : "Add photo"}</button></small></span><button type="button" class="rx-link" id="rx-ecx">Remove</button></div><div class="rx-help">Fans see it next to Schedule on the card.</div>`;
+              X.$("#rx-carw").innerHTML = `<div class="rx-loc rx-carc">${img ? `<img src="${X.esc(img)}" alt="">` : `<span class="rx-loc-i">${CARI}</span>`}<span class="rx-loc-t"><b>${X.esc(car.v.name)}</b><small><button type="button" class="rx-link" id="rx-ecph">${img ? "Change photo" : "Add photo"}</button></small></span><button type="button" class="rx-link" id="rx-ecx">Remove</button></div>`;
               X.$("#rx-ecx").onclick = () => { car = null; carFile = null; drawCar(); };
               X.$("#rx-ecph").onclick = async () => { const f = await X.pickFile(); if (f) { carFile = f; drawCar(); } };
               return;
@@ -217,7 +232,7 @@
                 <label class="rx-cl">Link<input id="rx-lurl" type="url" value="${X.esc(l.url)}" inputmode="url" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="https://" enterkeyhint="done" data-form-type="other" data-1p-ignore></label>
                 <div class="rx-comp-f">${lcomp >= 0 ? `<button type="button" class="rx-link bad" id="rx-lrm">Remove</button>` : ""}<span style="flex:1"></span><button type="button" class="rx-b" id="rx-lcx">Cancel</button><button type="button" class="rx-b pri" id="rx-lok">${lcomp >= 0 ? "Save link" : "Add link"}</button></div></div>`;
             } else if (LK.length < 8) h += `<button type="button" class="rx-b rx-add-s" id="rx-lon">${X.PLUS.replace("<svg", '<svg width="16" height="16"')} ${LK.length ? "Add another link" : "Add a link"}</button>`;
-            h += `<div class="rx-help">${LK.length ? "Shown as buttons on the event card. Tap one to change it." : "Optional. Any link you want, shown as a button on the event card."}</div>`;
+            if (!LK.length && lcomp === null) h += `<div class="rx-help">Shown as buttons on the event card.</div>`;
             X.$("#rx-lkw").innerHTML = h;
             if (X.$("#rx-lon")) X.$("#rx-lon").onclick = () => { lcomp = -1; drawLinks(); X.$("#rx-lname").focus(); window.rnxReveal?.(X.$("#rx-lcomp")); };
             X.$$("#rx-lkw [data-l]").forEach(b => b.onclick = () => { lcomp = +b.dataset.l; drawLinks(); window.rnxReveal?.(X.$("#rx-lcomp")); });
@@ -238,34 +253,34 @@
             };
           }
           drawLinks();
-          // schedule: a clean list, and one small form to add or change a time
-          let comp = null; // null = closed, -1 = new time, n = editing S[n]
+          // schedule: every day of the event, its times, and its own "Add a time"; one small form opens in place
+          let comp = null, compDay = null; // comp: null = closed, -1 = new time on compDay, n = editing S[n]
           const TIMES = []; for (let m = 0; m < 1440; m += 15) TIMES.push(`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
           const opts = (sel, first) => { const l = sel && !TIMES.includes(sel) ? [...TIMES, sel].sort() : TIMES; return (first ? `<option value="">${first}</option>` : "") + l.map(t => `<option value="${t}"${t === sel ? " selected" : ""}>${X.HM(t)}</option>`).join(""); };
           const sortS = () => S.sort((a, b) => (a.day + a.start).localeCompare(b.day + b.start));
+          const form = x => `<div class="rx-comp" id="rx-comp"><b class="rx-comp-t">${comp >= 0 ? "Change time" : "New time"}</b>
+                <label class="rx-cl">What<input id="rx-cw" value="${X.esc(x.label)}" placeholder="e.g. Autograph session" maxlength="60" autocomplete="off" enterkeyhint="done" data-form-type="other" data-1p-ignore></label>
+                <div class="rx-c2"><label class="rx-cl">Starts<select id="rx-cs">${opts(x.start, "Choose")}</select></label><label class="rx-cl">Ends<select id="rx-ce">${opts(x.end, "No end time")}</select></label></div>
+                <div class="rx-comp-f">${comp >= 0 ? `<button type="button" class="rx-link bad" id="rx-crm">Remove</button>` : ""}<span style="flex:1"></span><button type="button" class="rx-b" id="rx-ccx">Cancel</button><button type="button" class="rx-b pri" id="rx-cok">${comp >= 0 ? "Save time" : "Add time"}</button></div></div>`;
           function drawSched() {
             const days = daysOf(D.start, D.end || D.start);
             X.$("#rx-sjson").value = JSON.stringify(S);
             const off = S.filter(x => !days.includes(x.day));
-            const list = days.filter(d => S.some(x => x.day === d)).map(d => `<div class="rx-sday"><div class="rx-sday-h"><b>${dayLbl(d)}</b></div>${S.map((x, i) => x.day === d && i !== comp ? `<button type="button" class="rx-srow2" data-e="${i}"><span class="tm">${X.esc(X.HM(x.start))}${x.end ? `<small>– ${X.esc(X.HM(x.end))}</small>` : ""}</span><span class="lb">${X.esc(x.label)}</span>${X.CHEV}</button>` : "").join("")}</div>`).join("");
-            let html = list + (off.length ? `<div class="rx-help warn">${off.length} time${off.length > 1 ? "s are" : " is"} outside the new dates and won't be saved.</div>` : "");
-            if (comp !== null) {
-              const x = comp >= 0 ? S[comp] : { day: (S.length && days.includes(S[S.length - 1].day) ? S[S.length - 1].day : days[0]), start: S.length ? S[S.length - 1].end || hm(S[S.length - 1].start, 60) : "09:00", end: "", label: "" };
-              html += `<div class="rx-comp" id="rx-comp"><b class="rx-comp-t">${comp >= 0 ? "Change time" : "New time"}</b>
-                ${days.length > 1 ? `<div class="rx-chips" role="radiogroup" aria-label="Day">${days.map(d => `<button type="button" role="radio" data-day="${d}" aria-checked="${d === x.day}">${dayLbl(d).replace(/ \w+$/, "")}<small>${MONTHS[+d.slice(5, 7) - 1]}</small></button>`).join("")}</div>` : ""}
-                <label class="rx-cl">What<input id="rx-cw" value="${X.esc(x.label)}" placeholder="e.g. Autograph session" maxlength="60" autocomplete="off" enterkeyhint="done" data-form-type="other" data-1p-ignore></label>
-                <div class="rx-c2"><label class="rx-cl">Starts<select id="rx-cs">${opts(x.start, "Choose")}</select></label><label class="rx-cl">Ends<select id="rx-ce">${opts(x.end, "No end time")}</select></label></div>
-                <div class="rx-comp-f">${comp >= 0 ? `<button type="button" class="rx-link bad" id="rx-crm">Remove</button>` : ""}<span style="flex:1"></span><button type="button" class="rx-b" id="rx-ccx">Cancel</button><button type="button" class="rx-b pri" id="rx-cok">${comp >= 0 ? "Save time" : "Add time"}</button></div></div>`;
-            } else if (days.length) {
-              html += `<button type="button" class="rx-b rx-add-s" id="rx-son">${X.PLUS.replace("<svg", '<svg width="16" height="16"')} ${S.length ? "Add another time" : "Add a time"}</button>`;
-            }
-            html += `<div class="rx-help">${days.length ? (S.length ? "Local time at the place. Tap a time to change it." : "Optional. Times fans can add to their calendar.") : "Choose the dates first."}</div>`;
+            let html = `<div class="rx-help">${loc ? `Local time in ${X.esc(loc.city || loc.name)}. Fans can add these times to their calendar.` : `Add the location first, so the times are in local time. <button type="button" class="rx-link" id="rx-sloc">Add location</button>`}</div>`;
+            html += days.map(d => {
+              const n = S.filter(x => x.day === d).length;
+              const last = [...S].reverse().find(x => x.day === d);
+              return `<section class="rx-sday"><div class="rx-sday-h"><b>${dayLbl(d)}</b>${n ? `<small>${n} time${n > 1 ? "s" : ""}</small>` : ""}</div>
+                ${S.map((x, i) => x.day !== d ? "" : i === comp ? form(x) : `<button type="button" class="rx-srow2" data-e="${i}"><span class="tm">${X.esc(X.HM(x.start))}${x.end ? `<small>– ${X.esc(X.HM(x.end))}</small>` : ""}</span><span class="lb">${X.esc(x.label)}</span>${X.CHEV}</button>`).join("")}
+                ${comp === -1 && compDay === d ? form({ day: d, start: last ? last.end || hm(last.start, 60) : "09:00", end: "", label: "" }) : `<button type="button" class="rx-sadd" data-add="${d}">${X.PLUS.replace("<svg", '<svg width="15" height="15"')} Add a time</button>`}</section>`;
+            }).join("");
+            if (off.length) html += `<div class="rx-help warn">${off.length} time${off.length > 1 ? "s are" : " is"} outside the new dates and won't be saved.</div>`;
             X.$("#rx-sw").innerHTML = html;
-            if (X.$("#rx-son")) X.$("#rx-son").onclick = () => { comp = -1; drawSched(); X.$("#rx-cw").focus(); X.$("#rx-comp").scrollIntoView({ block: "nearest", behavior: "smooth" }); };
-            X.$$("#rx-sw [data-e]").forEach(b => b.onclick = () => { comp = +b.dataset.e; drawSched(); X.$("#rx-comp").scrollIntoView({ block: "nearest", behavior: "smooth" }); });
+            if (X.$("#rx-sloc")) X.$("#rx-sloc").onclick = () => { setStep(1); X.$("#rx-eq")?.focus(); };
+            X.$$("#rx-sw [data-add]").forEach(b => b.onclick = () => { comp = -1; compDay = b.dataset.add; drawSched(); X.$("#rx-cw").focus(); window.rnxReveal?.(X.$("#rx-comp")); });
+            X.$$("#rx-sw [data-e]").forEach(b => b.onclick = () => { comp = +b.dataset.e; drawSched(); window.rnxReveal?.(X.$("#rx-comp")); });
             if (comp === null) return;
-            let day = comp >= 0 ? S[comp].day : X.$('#rx-comp [aria-checked="true"]')?.dataset.day || days[0];
-            X.$$("#rx-comp [data-day]").forEach(b => b.onclick = () => { day = b.dataset.day; X.$$("#rx-comp [data-day]").forEach(o => o.setAttribute("aria-checked", o === b)); });
+            const day = comp >= 0 ? S[comp].day : compDay;
             X.$("#rx-cs").onchange = () => { const s = X.$("#rx-cs").value, e = X.$("#rx-ce").value; if (e && s && e <= s) X.$("#rx-ce").value = ""; };
             X.$("#rx-cw").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); X.$("#rx-cw").blur(); } };
             X.$("#rx-ccx").onclick = () => { comp = null; drawSched(); };
@@ -280,16 +295,40 @@
               sortS(); comp = null; drawSched();
             };
           }
+          // the two steps: footer buttons change with the step (new: Cancel / Next, then Back / Create event; editing: Schedule / Save, then Back / Save)
+          const okB = X.$("#rx-ok"), cxB = X.$("#rx-cancel"), delB = X.$("#rx-del");
+          function drawSum() {
+            const where = loc ? loc.city && loc.city !== loc.name ? `${loc.name}, ${loc.city}` : loc.name : "";
+            X.$("#rx-sum").innerHTML = `<div class="rx-loc rx-sum"><span class="rx-loc-i">${CALI}</span><span class="rx-loc-t"><b>${X.esc(X.$("#rx-en").value.trim())}</b><small>${X.esc([rangeText(D.start, D.end || D.start), where].filter(Boolean).join(" · "))}</small></span><button type="button" class="rx-link" id="rx-sedit">Edit</button></div>`;
+            X.$("#rx-sedit").onclick = () => setStep(1);
+          }
+          function setStep(n) {
+            step = n;
+            if (n === 1 && comp !== null) { comp = null; drawSched(); }
+            X.$("#rx-st1").hidden = n !== 1; X.$("#rx-st2").hidden = n !== 2;
+            X.$("#rx-sheet").classList.toggle("rx-tall", n === 2);
+            X.$("#rx-l").textContent = `Step ${n} of 2`;
+            X.$("#rx-t").textContent = n === 2 ? "Schedule" : isNew ? "Add a custom event" : "Edit custom event";
+            okB.textContent = n === 1 && isNew ? "Next" : isNew ? "Create event" : "Save";
+            cxB.textContent = n === 2 ? "Back" : isNew ? "Cancel" : "Schedule";
+            if (delB) delB.hidden = n === 2;
+            if (n === 2) { drawSum(); drawSched(); }
+            X.$("#rx-b").scrollTop = 0;
+          }
+          X.$("#rx-f").addEventListener("click", e => {
+            const b = e.target.closest("button");
+            if (b === okB && step === 1 && isNew) { e.stopPropagation(); if (step1Ok()) setStep(2); }
+            else if (b === cxB && (step === 2 || !isNew)) { e.stopPropagation(); if (step === 2) setStep(1); else if (step1Ok()) setStep(2); }
+          }, true);
+          goStep = setStep; setStep(1);
           drawSched();
         },
         collect() {
-          if (!X.need("#rx-en", "Give the event a name.")) return null;
-          if (!D.start) { alert("Choose the dates."); X.$("#rx-dbtn").focus(); return null; }
+          if (!step1Ok()) return null;
           const days = daysOf(D.start, D.end || D.start);
-          if (X.$("#rx-lcomp")) { alert("Save or cancel the open link first."); window.rnxReveal?.(X.$("#rx-lcomp")); return null; }
-          if (X.$("#rx-comp")) { alert("Add or cancel the time you're editing in the schedule first."); X.$("#rx-comp").scrollIntoView({ block: "nearest" }); return null; }
+          if (X.$("#rx-comp")) { alert("Add or cancel the time you're editing first."); window.rnxReveal?.(X.$("#rx-comp")); return null; }
           const times = S.filter(x => days.includes(x.day));
-          if (times.length && !loc) { alert("Add the location, so the times are in the right local time."); X.$("#rx-eq")?.focus(); return null; }
+          if (times.length && !loc) { alert("Add the location, so the times are in the right local time."); goStep(1); X.$("#rx-eq")?.focus(); return null; }
           return { name: X.$("#rx-en").value.trim(), start_date: D.start, end_date: D.end || D.start, year: +D.start.slice(0, 4), note: X.$("#rx-eno").value.trim() || null, links: LK, vehicle_id: car?.v?.id || null, car_photo_url: car ? car.photo || null : null, loc, times };
         } });
     if (!r) return;

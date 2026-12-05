@@ -521,7 +521,8 @@
     const data = () => {
       const e = S2.ev, t = (X.R.timetables || {})[e.id];
       return { name: p.display_name, series: seriesName(e.series), event: nmOf(e.name), venue: (e.where || "").split(" · ")[0], country: nmOf(e.country), start: e.s, end: e.e, today: X.TODAY, tz: t ? t.tz : "",
-        sessions: t ? t.sessions.map(s => ({ date: s.date, time: X.HM(s.time), utc: s.utc, label: nmOf(s.label), type: s.type })) : [] };
+        // sessions already over are left out: nobody posts a session that's finished
+        sessions: t ? t.sessions.filter(s => !s.utc || Date.parse(s.utc) + (s.min || 60) * 60000 > Date.now()).map(s => ({ date: s.date, time: X.HM(s.time), utc: s.utc, label: nmOf(s.label), type: s.type })) : [] };
     };
     let logos = [], athLogo = null, serLogo = null;
     const opts = (ghost, k = S2.kind) => ({ photo: S2.photo, logo: athLogo, seriesLogo: serLogo, focal: focal(), frame: frame(), tz2: saved.tz2 ? { zone: saved.tz2, city: saved.tz2city || (TZS.find(z => z[1] === saved.tz2) || [""])[0] || saved.tz2.split("/").pop().replace(/_/g, " ") } : null, logos, ghost, layout: S2.layout, show: Object.assign({}, saved.show, { sched: schedOf(k) }), custom: customOf(), session: k === "day" ? saved.daySess[evKey()] || null : null });
@@ -531,6 +532,8 @@
     const blobOf = k => { S2.blobs[k] = null; const c = document.createElement("canvas"); drawK(c, k, data(), opts(false, k)); c.toBlob(b => { S2.blobs[k] = b; }, k === "clear" ? "image/png" : "image/jpeg", .92); };
     // every card drawn again right now (not waiting for the next frame): used once the AI has placed the text
     function redrawAll() { cancelAnimationFrame(raf); const d = data(); KINDS4.forEach(k => { drawK(canv[k], k, d, opts(true, k)); blobOf(k); }); if (S2.adj) drawK(adjC, S2.kind, d, opts(true)); }
+    // the page left open: a session that ends drops off the cards by itself
+    { let liveN = null; const tid = setInterval(() => { if (!document.getElementById("wt-sh-ev")) return clearInterval(tid); const n = data().sessions.length; if (liveN !== null && n !== liveN) redrawAll(); liveN = n; }, 60000); }
     function render(quick) {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {

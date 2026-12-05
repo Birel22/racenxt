@@ -114,7 +114,9 @@
       }
     }
     const first = prof.kind === "team" ? prof.display_name : (prof.first_name || prof.display_name.split(" ")[0]);
-    const season = Math.max(...entries.map(e => e.year), ...events.map(e => e.year), new Date().getFullYear());
+    const sy = Math.max(...entries.map(e => e.year), ...events.map(e => e.year), new Date().getFullYear());
+    // only championships whose season crosses two years (e.g. 2026-2027): the page says so
+    const top = entries.filter(e => e.year === sy), season = top.length && top.every(e => e.series?.split_season) ? `${sy - 1}-${sy}` : sy;
     // championship colours chosen by the athlete
     const css = Object.entries(color).map(([k, c]) => `.ev.${k},.tt-head.${k},.countdown.${k}{--c:${c}}`).join("\n");
     const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);

@@ -1799,7 +1799,7 @@ async function tslRecipe(url: string, series: any) {
   if (!club) return null;
   // the championship's heading on the latest round page
   let list = await get(`${T}/Results/${club}/${y}`); if (!/\/event\/\d+/.test(list)) list = await get(`${T}/Results/${club}/${y - 1}`);
-  const ids = [...list.matchAll(/href="\/event\/(\d+)"/g)].map(m => m[1]);
+  const ids = [...list.split(/<b>\s*Testing\s*<\/b>/i)[0].matchAll(/href="\/event\/(\d+)"/g)].map(m => m[1]);
   // the group's list also has test days and other events: look at a few round pages until one has this championship's section
   let head = "", best = 0;
   for (const id of [...new Set([evId, ...ids.slice(-3).reverse(), ids[0]].filter(Boolean))]) {

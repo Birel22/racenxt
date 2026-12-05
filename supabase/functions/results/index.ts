@@ -328,7 +328,8 @@ async function tslSessions(series: any, src: any, events: any[], years: number[]
   const out: any[] = [];
   for (const y of years) {
     const r = await fetch(`${TSL}/Results/${src.club}/${y}`, { headers: { "user-agent": "Mozilla/5.0" } }); if (!r.ok) continue;
-    const rounds = [...(await r.text()).matchAll(/<a href="\/event\/(\d+)"[\s\S]*?<i>([^<]+)<\/i>/g)].map(m => ({ id: m[1], ...(tslDates(m[2], y) || {}) })).filter((x: any) => x.end);
+    // only the "Races" part of the list (test days follow it, sometimes on a race weekend's dates)
+    const rounds = [...(await r.text()).split(/<b>\s*Testing\s*<\/b>/i)[0].matchAll(/<a href="\/event\/(\d+)"[\s\S]*?<i>([^<]+)<\/i>/g)].map(m => ({ id: m[1], ...(tslDates(m[2], y) || {}) })).filter((x: any) => x.end);
     for (const ev of events.filter(e => +(e.start_date || "").slice(0, 4) === y || +(e.end_date || "").slice(0, 4) === y)) {
       const rd: any = rounds.find((x: any) => x.end >= ev.start_date && x.start <= addDays(ev.end_date || ev.start_date, 1)); if (!rd) continue;
       const url = `${TSL}/event/${rd.id}`;

@@ -125,15 +125,27 @@ async function f1Sessions(events: any[], years: number[]) {
   const out: any[] = [];
   for (const y of years) {
     const r = await fetch(`${F1}/en/results/${y}/races`, { headers: { "user-agent": "Mozilla/5.0" } }); if (!r.ok) continue;
-    const { raw } = htmlTable(await r.text());
+    const html = await r.text(), { raw } = htmlTable(html);
     // each finished Grand Prix: its link and its date
     const races = [...raw.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)].map(m => {
       const href = m[1].match(/href="(\/en\/results\/\d{4}\/races\/(\d+)\/([^/"]+))\/race-result"/);
       const d = strip(m[1]).match(/\b(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i);
-      return href && d ? { base: href[1], id: href[2], date: `${y}-${MON[d[2].toLowerCase()]}-${d[1].padStart(2, "0")}` } : null;
+      return href && d ? { base: href[1], id: href[2], slug: href[3], date: `${y}-${MON[d[2].toLowerCase()]}-${d[1].padStart(2, "0")}` } : null;
     }).filter(Boolean) as any[];
+    // the table only lists a Grand Prix once its race is over; the race menu above it lists every one, in calendar order.
+    // A weekend in progress (practice, qualifying done, race not yet) is found there.
+    const menu: { base: string; id: string; slug: string }[] = [];
+    for (const m of html.matchAll(new RegExp(`href="(/en/results/${y}/races/(\\d+)/([a-z0-9-]+))/race-result"`, "g"))) if (!menu.some(x => x.id === m[2])) menu.push({ base: m[1], id: m[2], slug: m[3] });
+    const open = menu.filter(x => !races.some(f => f.id === x.id));
     for (const ev of events.filter(e => +e.start_date.slice(0, 4) === y)) {
-      const race = races.find(x => x.date >= ev.start_date && x.date <= addDays(ev.end_date || ev.start_date, 1)); if (!race) continue;
+      let race = races.find(x => x.date >= ev.start_date && x.date <= addDays(ev.end_date || ev.start_date, 1));
+      if (!race && ev.start_date <= today() && today() <= addDays(ev.end_date || ev.start_date, 1) && open.length) {
+        // by name (menu "abu-dhabi" = our "Abu Dhabi Grand Prix", or the venue's city / country); else the next race on the calendar
+        const [vv] = await db(`events?id=eq.${ev.id}&select=venues(name,city,country)`).catch(() => [null]);
+        const words = " " + norm([ev.name, vv?.venues?.name, vv?.venues?.city, vv?.venues?.country].filter(Boolean).join(" ")) + " ";
+        race = open.find(x => words.includes(" " + x.slug.replace(/-/g, " ") + " ")) || open[0];
+      }
+      if (!race) continue;
       const ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(practice,qualifying,race,warmup)&select=id,type,label,local_start&order=local_start`);
       const prac = ours.filter(o => o.type === "practice");
       for (const o of ours) {

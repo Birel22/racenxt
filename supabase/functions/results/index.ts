@@ -247,7 +247,8 @@ async function f2Data(pageUrl: string, o: any) {
   try {
     const p = await fetch(pageUrl, { headers: { "user-agent": "Mozilla/5.0" } }); if (!p.ok) return null;
     const txt = (await p.text()).replace(/\\+"/g, '"').replace(/\\+u0026/g, "&");
-    const base = txt.match(/"baseUrl":"(https:\/\/[^"]+)"/)?.[1], key = txt.match(/"key":\{"public":"([^"]+)"/)?.[1], path = txt.match(/"results":"(\/v\d+\/core-fom-results)"/)?.[1] || "/v2/core-fom-results";
+    // the results service's address sits right before its key (the page has other "baseUrl"s, e.g. the cookie service)
+    const svc = txt.match(/"baseUrl":"(https:\/\/[^"]+)","key":\{"public":"([^"]+)"/), base = svc?.[1], key = svc?.[2], path = txt.match(/"results":"(\/v\d+\/core-fom-results)"/)?.[1] || "/v2/core-fom-results";
     if (!base || !key) return null;
     const want = o.type === "practice" || o.type === "warmup" ? "practice" : o.type === "qualifying" ? "qualifying" : "race";
     const t0 = Date.parse(o.local_start.slice(0, 16) + ":00Z");

@@ -1663,37 +1663,47 @@ const RES_TASK = (series: any, notes: string) => `Championship: ${series.name}${
 Official website: ${series.website_url || "unknown"}
 Today: ${new Date().toISOString().slice(0, 10)}
 ${notes}Task: find WHERE this championship publishes its official RESULTS: the classification of each qualifying and race session (position, car number, drivers), published after the session.
-- Look the way a fan would: the "Results" section of the official website, then search "<championship> results" and "<championship> classification" (also try the organiser's name). It can be on the championship's own site, its organiser's site or its official timing provider's results site (e.g. <championship>.alkamelsystems.com, tsl-timing.com results, a results page of the timing company).
+ONLY two kinds of places count, in this order of preference:
+  1. The OFFICIAL TIMING PROVIDER's results site, where every session's classification is published as files or PDFs (best: exact and free to read). E.g. <championship>.alkamelsystems.com (Al Kamel), the timing company's results archive, a "Documents / Classifications" page with one PDF per session.
+  2. The championship's OWN official website: its results section (PDF classifications first, otherwise result tables).
+- Look the way a fan would: the "Results" / "Classifications" / "Documents" section of the official website, its live timing link, then search "<championship> results" and "<championship> classification" (also try the organiser's name). If the official site links to a timing provider's results site with files or PDFs, that is the answer.
 - The live timing site is NOT automatically where the results are: only give it if it really shows past sessions' classifications.
 - Prove it with a real example from the MOST RECENT finished round${series._last ? ` (the last one was on ${series._last})` : ""}: one qualifying or race session whose full classification you opened.
 - "results_url": the site's main results address, the one that opens on the current season, never a link to an older season.
 - If the results site is an app that shows nothing when you open it (tables only appear inside a browser), still give it, with "example_url": null and say so in "notes".
 - Never a news article, Wikipedia, a fan or stats site (motorsport.com, autosport…), or a results PDF of one single event as the "results_url".
-JSON schema: {"found": boolean, "results_url": string|null (the page or site where the results of every round are listed), "example_url": string|null (the classification of one real past session), "example_session": string|null (e.g. "2026 Round 3 Barcelona – Race 1"), "example_date": string|null (that session's date, YYYY-MM-DD), "format": "files"|"web_page"|"pdf"|null, "notes": string|null (one short sentence: how the results are organised)}`;
+JSON schema: {"found": boolean, "results_url": string|null (the page or site where the results of every round are listed: the timing provider's results site when there is one), "timing_results_url": string|null (the official timing provider's results site with files/PDFs, if you saw one, even if you give another results_url), "example_url": string|null (the classification of one real past session), "example_session": string|null (e.g. "2026 Round 3 Barcelona – Race 1"), "example_date": string|null (that session's date, YYYY-MM-DD), "format": "files"|"web_page"|"pdf"|null, "notes": string|null (one short sentence: how the results are organised)}`;
 async function resultsSourceRun(series: any, src: any, runId: string, repair?: { how: string; missing: string[] }) {
   const old: any[] = await db(`proposals?series_id=eq.${series.id}&kind=eq.results_source&status=in.(rejected,pending)&select=status,payload,reason&order=created_at.desc&limit=10`).catch(() => []) || [];
   const notes = [src?.agent_instructions ? `Instructions from the whatsthelink team:\n${src.agent_instructions}\n` : "", ...old.filter(o => o.status === "rejected").map(o => `Already rejected by the team: ${o.payload?.url || ""}${o.reason ? ` (why: ${o.reason})` : ""}\n`),
     repair ? `REPAIR: our results reader used to read this championship from: ${repair.how}\nIt found nothing for these finished sessions: ${repair.missing.join("; ")}.\nFind where the official results of THESE sessions are published now (the site may have moved or changed). If they are simply not published yet anywhere, answer found=false.\n` : ""].join("");
+  // 1. official timing files we can already reach (Al Kamel sites we know): free, no AI search at all
+  if (!repair || series.results_source?.provider !== "alkamel") {
+    const known = await akKnown(series);
+    if (known && !old.some(o => o.payload?.provider === "alkamel" && o.payload?.client === known.client && o.payload?.folder === known.folder)) {
+      const [dup0] = await db(`proposals?series_id=eq.${series.id}&kind=eq.results_source&status=eq.pending&select=id&limit=1`).catch(() => [null]);
+      if (dup0) return { result: "no_change", summary: "Results: a proposal is already waiting for review.", usage: {}, pages: [], trace: {} };
+      known.tier = TIER.alkamel; known.sample = await resultsSample(series.id, known);
+      if (repair) known.repair = `Results stopped coming in (${repair.missing.slice(0, 3).join("; ")}). Was: ${repair.how}`;
+      await ins("proposals", { run_id: runId, series_id: series.id, kind: "results_source", payload: known, evidence: { url: known.url, excerpt: `Official timing result files on Al Kamel, folder "${known.folder}". Found without AI.` } });
+      return { result: "proposal", summary: "Found: official timing files (Al Kamel), no AI needed.", usage: {}, pages: [], trace: {} };
+    }
+  }
+  // 2–3. otherwise the AI looks: the timing provider's result files first, the official website after
   const { out, usage, trace } = await ask(SYS(), RES_TASK(series, notes), 8, [STRONG], 5);
   if (!out?.found || !okUrl(out.results_url)) return { result: "no_change", summary: "Results: no official results page found.", usage, pages: [], trace: { ...trace, answer: out } };
   if (old.some(o => sameUrl(o.payload?.url, out.results_url))) return { result: "no_change", summary: "Results: same page as before (already proposed or rejected).", usage, pages: [], trace: { ...trace, answer: out } };
   if (repair && series.results_source?.url && sameUrl(series.results_source.url, out.results_url) && series.results_source.provider !== "web") return { result: "no_change", summary: "Results: same place as now. The results may not be published yet, or the reader needs a fix.", usage, pages: [], trace: { ...trace, answer: out } };
-  // how our results reader will read it
+  // how our results reader will read it: the best place first (official timing files), the official website after
   const h = host(out.results_url);
   let pl: any = null;
-  const ak = h.match(/^([a-z0-9-]+)\.(alkamelsystems|alkamelcloud)\.com$/i);
-  if (ak && !/^livetiming/i.test(ak[1])) {
-    const client = ak[1].replace(/\.results$/, "");
-    try {
-      const idx = await (await fetch(`https://files.alkamelcloud.com/${client}/manifests/results.json`)).json();
-      const last = (idx?.seasons || []).slice(-1)[0];
-      const man = last ? await (await fetch(`https://files.alkamelcloud.com/${last.manifestUrl}`)).json() : null;
-      const names = new Set<string>(); const walk = (n: any[]) => { for (const f of n || []) { if (f?.url) { const p = String(f.url).split("/"), i = p.findIndex((x: string) => /^\d{12}_/.test(x)); if (i > 1) names.add(p[i - 1].replace(/^\d+_/, "")); } walk(f?.children); } };
-      walk(man?.folders);
-      const want = [series.name, series.short_name, ...(series.aliases || [])].map(lfold).filter(Boolean);
-      const folder = [...names].find(n => want.some(w => lfold(n) === w)) || [...names].find(n => want.some(w => lfold(n).includes(w) || w.includes(lfold(n))));
-      if (folder) pl = { provider: "alkamel", client, folder, url: out.results_url, example_url: out.example_url, how: `Al Kamel result files, folder "${folder}" (read exactly, no AI)` };
-    } catch (_) { /* read it as a web page */ }
+  // an Al Kamel address anywhere in the answer (results page, timing site, example, notes)
+  const akHosts = [out.results_url, out.timing_results_url, out.example_url, ...(String(out.notes || "").match(/[a-z0-9-]+\.alkamel(?:systems|cloud)\.com/gi) || [])].map(u => okUrl(u) ? host(u as string) : String(u || "").toLowerCase());
+  for (const hh of akHosts) {
+    const ak = hh.match(/^([a-z0-9-]+)\.(alkamelsystems|alkamelcloud)\.com$/i);
+    if (!ak || /^livetiming/i.test(ak[1])) continue;
+    pl = await akRecipe(ak[1].replace(/\.results$/, ""), series, out.example_url);
+    if (pl) break;
   }
   // sites we already have an exact reader for (free, no AI)
   if (!pl && /(^|\.)formula1\.com$/i.test(h)) pl = { provider: "f1web", url: out.results_url, example_url: out.example_url, how: "Formula 1 official results pages (read exactly, no AI)" };
@@ -1709,10 +1719,41 @@ async function resultsSourceRun(series: any, src: any, runId: string, repair?: {
   const [dup] = await db(`proposals?series_id=eq.${series.id}&kind=eq.results_source&status=eq.pending&select=id&limit=1`).catch(() => [null]);
   if (dup) return { result: "no_change", summary: "Results: a proposal is already waiting for review.", usage, pages: [], trace: { ...trace, answer: out } };
   // test the recipe on the last finished race before proposing it: the Review queue shows what it read
+  pl.tier = TIER[pl.provider] || "";
   pl.sample = await resultsSample(series.id, pl, { name: out.example_session, date: out.example_date });
   if (repair) pl.repair = `Results stopped coming in (${repair.missing.slice(0, 3).join("; ")}). Was: ${repair.how}`;
   await ins("proposals", { run_id: runId, series_id: series.id, kind: "results_source", payload: pl, evidence: { url: out.results_url, excerpt: [out.notes, out.example_session && `Example: ${out.example_session}`].filter(Boolean).join(" · ") || `Results of ${series.name}` } });
   return { result: "proposal", summary: "Found: where the results are published.", usage, pages: [], trace: { ...trace, answer: out } };
+}
+// ---- the order of preference for results (Louis' rule) ----
+// 1. Official timing provider's result files (Al Kamel, WSK…): exact, free.  2. Exact readers we built for official sites
+// (formula1.com, fiaformula2/3.com): free.  3. The championship's official results page: PDFs / tables read for free when
+// possible, AI only when that fails (paid).  Never news, Wikipedia, fan or stats sites.
+const TIER: Record<string, string> = { alkamel: "1 · Official timing files (free, exact)", wsk: "1 · Official result PDFs (AI reads the PDFs, ~1 cent each)", f1web: "2 · Official site, exact reader (free)", f2web: "2 · Official site, exact reader (free)", web: "3 · Official results page (free when it's a table or PDF, AI otherwise)", browser: "3 · Official results page, only readable in a browser" };
+// Al Kamel: does this client's latest season have a folder with this championship's name? -> the recipe
+async function akRecipe(client: string, series: any, exampleUrl?: string | null) {
+  try {
+    const idx = await (await fetch(`https://files.alkamelcloud.com/${client}/manifests/results.json`)).json();
+    let seasons: any[] = idx?.seasons || [];
+    if (idx?.type === "series_index") for (const x of idx.series || []) { try { seasons = seasons.concat((await (await fetch(`https://files.alkamelcloud.com/${x.indexUrl}`)).json())?.seasons || []); } catch (_) { /* skip */ } }
+    const names = new Set<string>(); const walk = (n: any[]) => { for (const f of n || []) { if (f?.url) { const p = String(f.url).split("/"), i = p.findIndex((x: string) => /^\d{12}_/.test(x)); if (i > 1) names.add(p[i - 1].replace(/^\d+_/, "")); } walk(f?.children); } };
+    for (const last of seasons.slice(-2)) { try { walk((await (await fetch(`https://files.alkamelcloud.com/${last.manifestUrl}`)).json())?.folders); } catch (_) { /* season not readable */ } }
+    const want = [series.name, series.short_name, ...(series.aliases || [])].map(lfold).filter(Boolean);
+    const folder = [...names].find(n => want.some(w => lfold(n) === w)) || [...names].find(n => want.some(w => w.length >= 6 && (lfold(n).includes(w) || w.includes(lfold(n)))));
+    return folder ? { provider: "alkamel", client, folder, url: `https://${client}.alkamelsystems.com/`, example_url: exampleUrl || null, how: `Al Kamel result files, folder "${folder}" (read exactly, no AI)` } : null;
+  } catch (_) { return null; }
+}
+// step 1 before any AI: the Al Kamel sites we already know (from championships read there and timing links we saved)
+async function akKnown(series: any) {
+  const [a, b, c] = await Promise.all([
+    db(`series?results_source->>provider=eq.alkamel&select=results_source`).catch(() => []),
+    db(`series?timing_url=ilike.*alkamel*&select=timing_url`).catch(() => []),
+    db(`events?timing_url=ilike.*alkamel*&select=timing_url&limit=200`).catch(() => [])]);
+  const clients = new Set<string>();
+  for (const r of a || []) if (r.results_source?.client) clients.add(r.results_source.client);
+  for (const r of [...(b || []), ...(c || [])]) { const m = host(r.timing_url).match(/^([a-z0-9-]+)\.alkamel(?:systems|cloud)\.com$/i); if (m && !/^livetiming/i.test(m[1])) clients.add(m[1]); }
+  for (const cl of clients) { const pl = await akRecipe(cl, series); if (pl) return pl; }
+  return null;
 }
 // reads one past session with a recipe (results function, nothing saved): { race, session, cars, rows: top 5 } or { none: why }
 async function resultsSample(seriesId: string, src: any, example?: { name?: string; date?: string }) {
@@ -1760,7 +1801,9 @@ async function resultsSourceDue() {
   const rows: any[] = await db(`entries?year=in.(${y},${y + 1})&select=series_id,profiles!inner(published,profile_admin(is_test)),series!inner(id,results_source)`).catch(() => []) || [];
   const ids = [...new Set(rows.filter(r => r.profiles?.published && !r.profiles?.profile_admin?.is_test && !r.series?.results_source).map(r => r.series_id))];
   for (const id of ids) {
-    const [p] = await db(`proposals?series_id=eq.${id}&kind=eq.results_source&status=in.(pending,rejected)&created_at=gte.${new Date(Date.now() - 30 * 864e5).toISOString()}&select=id&limit=1`).catch(() => [null]);
+    // waiting for review: wait. Rejected WITH a reason: search again the next day, the reason guides the search;
+    // rejected without a reason: leave it for 30 days
+    const [p] = await db(`proposals?series_id=eq.${id}&kind=eq.results_source&or=(status.eq.pending,and(status.eq.rejected,reason.is.null,created_at.gte.${new Date(Date.now() - 30 * 864e5).toISOString()}),and(status.eq.rejected,reviewed_at.gte.${new Date(Date.now() - 864e5).toISOString()}))&select=id&limit=1`).catch(() => [null]);
     if (p) continue;
     const [r] = await db(`check_runs?series_id=eq.${id}&kind=eq.results&summary=like.Results:*&ran_at=gte.${new Date(Date.now() - 7 * 864e5).toISOString()}&select=id&limit=1`).catch(() => [null]);
     if (r) continue;

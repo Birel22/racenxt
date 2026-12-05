@@ -1649,6 +1649,8 @@ async function tick(secret: string) {
   try { const n = await linkHealth(2); if (n) started.push({ kind: "link_health", checked: n }); } catch (_) { /* next tick */ }
   // where a championship publishes its results: looked for once per championship, then approved in the Review queue
   try { const rs = await resultsSourceDue(); if (rs) { fetch(`${SB}/functions/v1/agent`, { method: "POST", headers: { "x-cron-secret": secret, "Content-Type": "application/json" }, body: JSON.stringify({ action: "results_source", series_id: rs }) }).catch(() => {}); started.push({ kind: "results_source", series_id: rs }); } } catch (_) { /* next tick */ }
+  // repair: a championship whose results stopped coming in (watchdog orange): the AI looks once a day at most
+  try { const rp = await resultsRepairDue(); if (rp) { fetch(`${SB}/functions/v1/agent`, { method: "POST", headers: { "x-cron-secret": secret, "Content-Type": "application/json" }, body: JSON.stringify({ action: "results_repair", series_id: rp }) }).catch(() => {}); started.push({ kind: "results_repair", series_id: rp }); } } catch (_) { /* next tick */ }
   // results of the last 3 days' races (the results agent decides what's due; it runs without AI)
   fetch(`${SB}/functions/v1/results`, { method: "POST", headers: { "x-cron-secret": secret, "Content-Type": "application/json" }, body: JSON.stringify({ action: "due" }) }).catch(() => {});
   return json({ started });
@@ -1668,12 +1670,14 @@ ${notes}Task: find WHERE this championship publishes its official RESULTS: the c
 - If the results site is an app that shows nothing when you open it (tables only appear inside a browser), still give it, with "example_url": null and say so in "notes".
 - Never a news article, Wikipedia, a fan or stats site (motorsport.com, autosport…), or a results PDF of one single event as the "results_url".
 JSON schema: {"found": boolean, "results_url": string|null (the page or site where the results of every round are listed), "example_url": string|null (the classification of one real past session), "example_session": string|null (e.g. "2026 Round 3 Barcelona – Race 1"), "format": "files"|"web_page"|"pdf"|null, "notes": string|null (one short sentence: how the results are organised)}`;
-async function resultsSourceRun(series: any, src: any, runId: string) {
+async function resultsSourceRun(series: any, src: any, runId: string, repair?: { how: string; missing: string[] }) {
   const old: any[] = await db(`proposals?series_id=eq.${series.id}&kind=eq.results_source&status=in.(rejected,pending)&select=status,payload,reason&order=created_at.desc&limit=10`).catch(() => []) || [];
-  const notes = [src?.agent_instructions ? `Instructions from the whatsthelink team:\n${src.agent_instructions}\n` : "", ...old.filter(o => o.status === "rejected").map(o => `Already rejected by the team: ${o.payload?.url || ""}${o.reason ? ` (why: ${o.reason})` : ""}\n`)].join("");
+  const notes = [src?.agent_instructions ? `Instructions from the whatsthelink team:\n${src.agent_instructions}\n` : "", ...old.filter(o => o.status === "rejected").map(o => `Already rejected by the team: ${o.payload?.url || ""}${o.reason ? ` (why: ${o.reason})` : ""}\n`),
+    repair ? `REPAIR: our results reader used to read this championship from: ${repair.how}\nIt found nothing for these finished sessions: ${repair.missing.join("; ")}.\nFind where the official results of THESE sessions are published now (the site may have moved or changed). If they are simply not published yet anywhere, answer found=false.\n` : ""].join("");
   const { out, usage, trace } = await ask(SYS(), RES_TASK(series, notes), 8, [STRONG], 5);
   if (!out?.found || !okUrl(out.results_url)) return { result: "no_change", summary: "Results: no official results page found.", usage, pages: [], trace: { ...trace, answer: out } };
   if (old.some(o => sameUrl(o.payload?.url, out.results_url))) return { result: "no_change", summary: "Results: same page as before (already proposed or rejected).", usage, pages: [], trace: { ...trace, answer: out } };
+  if (repair && series.results_source?.url && sameUrl(series.results_source.url, out.results_url) && series.results_source.provider !== "web") return { result: "no_change", summary: "Results: same place as now. The results may not be published yet, or the reader needs a fix.", usage, pages: [], trace: { ...trace, answer: out } };
   // how our results reader will read it
   const h = host(out.results_url);
   let pl: any = null;
@@ -1706,6 +1710,7 @@ async function resultsSourceRun(series: any, src: any, runId: string) {
   if (dup) return { result: "no_change", summary: "Results: a proposal is already waiting for review.", usage, pages: [], trace: { ...trace, answer: out } };
   // test the recipe on the last finished race before proposing it: the Review queue shows what it read
   if (pl.provider !== "browser") pl.sample = await resultsSample(series.id, pl);
+  if (repair) pl.repair = `Results stopped coming in (${repair.missing.slice(0, 3).join("; ")}). Was: ${repair.how}`;
   await ins("proposals", { run_id: runId, series_id: series.id, kind: "results_source", payload: pl, evidence: { url: out.results_url, excerpt: [out.notes, out.example_session && `Example: ${out.example_session}`].filter(Boolean).join(" · ") || `Results of ${series.name}` } });
   return { result: "proposal", summary: "Found: where the results are published.", usage, pages: [], trace: { ...trace, answer: out } };
 }
@@ -1717,6 +1722,37 @@ async function resultsSample(seriesId: string, src: any) {
     const j = await r.json().catch(() => null);
     return j?.sample || { none: j?.error || j?.note || (j?.missing?.length ? `Nothing read for: ${j.missing.slice(0, 3).join(", ")}` : "Nothing read from the last race") };
   } catch (e) { return { none: String((e as Error).message || e).slice(0, 200) }; }
+}
+// repair: the watchdog (results_health) says a championship's results stopped coming in. The AI looks again, once a day
+// at most per championship and one championship per tick; whatever it finds goes to the Review queue with a new test.
+async function resultsRepairDue() {
+  const h: any[] = await db("rpc/results_health", { method: "POST", body: "{}" }).catch(() => []) || [];
+  for (const x of h.filter(x => x.status === "orange" && (x.missing || []).length)) {
+    const [r] = await db(`check_runs?series_id=eq.${x.series_id}&kind=eq.results_repair&ran_at=gte.${new Date(Date.now() - 864e5).toISOString()}&select=id&limit=1`).catch(() => [null]);
+    if (r) continue;
+    const [p] = await db(`proposals?series_id=eq.${x.series_id}&kind=eq.results_source&status=eq.pending&select=id&limit=1`).catch(() => [null]);
+    if (p) continue;
+    return x.series_id;
+  }
+  return null;
+}
+async function resultsRepairStart(seriesId: string) {
+  const [series] = await db(`series?id=eq.${seriesId}&select=*`); if (!series) return json({ error: "not found" }, 404);
+  const h: any[] = await db("rpc/results_health", { method: "POST", body: "{}" }).catch(() => []) || [];
+  const me = h.find(x => x.series_id === seriesId);
+  if (!me?.missing?.length) return json({ skipped: "nothing missing" });
+  const [src] = await db(`series_sources?series_id=eq.${seriesId}&select=*`).catch(() => [null]);
+  const rs = series.results_source || {};
+  const repair = { how: `${rs.url || rs.site || ""} (${rs.how || rs.provider || ""})`, missing: me.missing.map((m: any) => `${m.race} ${m.session}`) };
+  const [run] = await ins("check_runs", { series_id: seriesId, kind: "results_repair", result: "running", pages: [] });
+  try {
+    const r: any = await resultsSourceRun(series, src, run.id, repair);
+    await patch("check_runs", `id=eq.${run.id}`, { result: r.result, summary: r.summary, usage: r.usage, trace: r.trace, finished_at: new Date().toISOString() });
+    return json({ run_id: run.id, ...r, trace: undefined });
+  } catch (e) {
+    await patch("check_runs", `id=eq.${run.id}`, { result: "error", error: String((e as Error).message || e).slice(0, 300), finished_at: new Date().toISOString() }).catch(() => {});
+    return json({ error: String((e as Error).message || e) }, 500);
+  }
 }
 // a championship with athletes and no results source yet: look for it once (a few per day at most)
 async function resultsSourceDue() {
@@ -1877,7 +1913,7 @@ Deno.serve(async (req) => {
   if (cron) {
     // with the cron secret, the full test run can also be started from the database (no admin sign-in needed)
     const b = await req.json().catch(() => ({}));
-    if (!["test_all", "test_one", "classes", "links", "check_event", "cars", "cars_run", "class_format", "specs", "results_source", "read_results", "read_pdfs"].includes(b.action)) return tick(cron);
+    if (!["test_all", "test_one", "classes", "links", "check_event", "cars", "cars_run", "class_format", "specs", "results_source", "results_repair", "read_results", "read_pdfs"].includes(b.action)) return tick(cron);
     const [row] = await db(`agent_secrets?key=eq.cron&select=value`);
     if (!row || row.value !== cron) return json({ error: "bad secret" }, 403);
     if (!AKEY) return json({ error: "ANTHROPIC_API_KEY is not set" }, 500);
@@ -1886,6 +1922,7 @@ Deno.serve(async (req) => {
     if (b.action === "classes" || b.action === "links" || b.action === "check_event") return startJob(b);
     if (b.action === "specs") return specsStart();
     if (b.action === "results_source") return resultsSourceStart(String(b.series_id || ""));
+    if (b.action === "results_repair") return resultsRepairStart(String(b.series_id || ""));
     if (b.action === "read_results") return readResultsWeb(b);
     if (b.action === "read_pdfs") return readResultPdfs(b);
     if (b.action === "cars" || b.action === "class_format") return bgStart(b.action, b.series_id);

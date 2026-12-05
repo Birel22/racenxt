@@ -183,6 +183,7 @@
   .rs-race{border-top:1px solid var(--line);padding:8px 0}
   .rs-rn{font-weight:600;font-size:14px;margin-bottom:4px}
   .rs-l{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:13px;padding:2px 0}
+  .rs-miss{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
   .rs-s{min-width:96px;color:var(--dim)}
   .rs-n{font-variant-numeric:tabular-nums}
   .rs-src a{color:var(--text)}
@@ -623,6 +624,8 @@ window.addEventListener("hashchange", route);
 async function dashboard(){
   const in7 = new Date(Date.now() + 7*864e5).toISOString().slice(0,10);
   const reqs = await api(`championship_requests?status=eq.pending&select=id,name,created_at&order=created_at`).catch(() => []);
+  // results watchdog: championships whose results aren't coming in (orange) or can't be read / repair failed (red)
+  const rh = (await rpc("results_health").catch(() => [])) || [];
   const [soon, errs, pages, thisYr, nextYr] = await Promise.all([
     api(`event_overview?series_id=not.is.null&end_date=gte.${TODAY}&start_date=lte.${in7}&or=(session_count.eq.0,watch_status.eq.missing)&select=id,series_id,name,start_date,end_date,session_count,watch_status&order=start_date`),
     api(`series_overview?last_check_result=eq.error&select=id,slug,short_name,name,last_check_at`),
@@ -657,6 +660,7 @@ async function dashboard(){
     ...soon.map(e => ({ lvl:"warn", when:e.start_date, html:`<b>${esc(ser[e.series_id]?.name)} ${esc(e.name)}</b> <span class="muted">${fmtRange(e.start_date, e.end_date)}</span>`, tag:[e.session_count ? "" : "No schedule", e.watch_status === "missing" ? "No where to watch" : ""].filter(Boolean).join(" · "), href:`#/championships/${ser[e.series_id]?.slug}/${e.id}/${e.session_count ? "watch" : "schedule"}` })),
     // championship requests: promised within 24 h, so also shown here (they're handled in the Review queue)
     ...reqs.map(r => { const h = 24 - (Date.now() - new Date(r.created_at)) / 36e5; return { lvl:"bad", html:`<b>${esc(r.name)}</b> <span class="muted">requested ${ago(r.created_at)} · ${h > 0 ? `${Math.ceil(h)} h left of the 24` : `${Math.floor(-h)} h late`}</span>`, tag:"Championship request", href:"#/review" }; }),
+    ...rh.filter(h => h.status !== "green").map(h => ({ lvl: h.status === "red" ? "bad" : "warn", html:`<b>${esc(h.name)}</b> <span class="muted">${esc(h.reason)}${(h.missing || []).length ? " · " + esc(h.missing.slice(0, 3).map(m => `${m.race} ${m.session}`).join(", ")) + (h.missing.length > 3 ? "…" : "") : ""}</span>`, tag: h.status === "red" ? "Results · can't read" : "Results missing", href:`#/championships/${h.slug}` })),
     ...errs.map(s => ({ lvl:"bad", html:`<b>${esc(s.name)}</b> agent check failed <span class="muted">${ago(s.last_check_at)}</span>`, tag:"Agent error", href:`#/championships/${s.slug}` })),
   ];
   const col = { warn:"var(--warn)", bad:"var(--bad)", "":"var(--mute)" };
@@ -718,16 +722,19 @@ async function loadList(){
   if (CQ.sport) f.push(`sport=eq.${encodeURIComponent(CQ.sport)}`);
   if (CQ.attn) f.push(`or=(missing_soon.gt.0,pending_proposals.gt.0,last_check_result.eq.error)`);
   const from = CQ.page * PAGE;
-  const [{ rows, total }, fol, tim] = await Promise.all([api(`series_overview?select=*&order=name&${f.join("&")}`, { headers:{ Prefer:"count=exact", Range:`${from}-${from + PAGE - 1}` }, withCount:true }), rpc("series_followers").catch(() => []), api("series?select=id,timing_url,results_source").catch(() => [])]);
+  const [{ rows, total }, fol, tim, rhl] = await Promise.all([api(`series_overview?select=*&order=name&${f.join("&")}`, { headers:{ Prefer:"count=exact", Range:`${from}-${from + PAGE - 1}` }, withCount:true }), rpc("series_followers").catch(() => []), api("series?select=id,timing_url,results_source").catch(() => []), rpc("results_health").catch(() => [])]);
   const TIM = Object.fromEntries((tim || []).map(x => [x.id, x.timing_url]));
   const RES = Object.fromEntries((tim || []).map(x => [x.id, x.results_source]));
+  const RH = Object.fromEntries((rhl || []).map(x => [x.series_id, x]));
+  const resDot = id => { const h = RH[id]; if (!h) return dot(RES[id] && RES[id].provider !== "browser", RES[id] ? (RES[id].provider === "browser" ? "Results site found, but it needs the server browser to be read" : "Results are tracked") : "Results not tracked yet");
+    return `<span class="light" style="background:var(--${h.status === "green" ? "good" : h.status === "red" ? "bad" : "warn"});margin:0" title="${esc(h.reason)}"></span>`; };
   const dot = (on, t) => `<span class="light" style="background:${on ? "var(--good)" : "var(--bad)"};margin:0" title="${t}"></span>`;
   const FOL = Object.fromEntries((fol || []).map(x => [x.series_id, x]));
   const folCell = s => { const x = FOL[s.id]; return x?.published ? `<b>${x.published}</b>${x.total > x.published ? ` <span class="muted">+${x.total - x.published}</span>` : ""}` : x?.total ? `<span class="muted">0 +${x.total}</span>` : `<span class="muted">0</span>`; };
   const status = s => s.last_check_result === "error" ? ["bad","Agent error"] : s.pending_proposals > 0 ? ["warn", `${s.pending_proposals} to review`] : s.missing_soon > 0 ? ["warn","Schedule missing"] : s.last_check_at ? ["good","Up to date"] : ["","Not checked yet"];
   const col = { good:"var(--good)", warn:"var(--warn)", bad:"var(--bad)", "":"var(--mute)" };
   $("#c-list").innerHTML = rows.length ? `<div class="tbl"><table class="c-tbl"><tr><th style="width:52px"></th><th>Championship</th><th class="c-n" title="Athletes with a published page racing in it this season or next (+ pages not published yet)">Subscribers</th><th class="c-n hide-m">Live timing</th><th class="c-n hide-m" title="Green: the results agent reads this championship's official results">Results</th><th class="c-n">${YEAR}</th><th class="c-n">${YEAR+1}</th><th>Status</th></tr>
-    ${rows.map(s => { const st = status(s); return `<tr class="click" data-slug="${esc(s.slug)}"><td>${s.logo_url ? `<img class="logo-sm" src="${esc(s.logo_url)}" alt="">` : `<div class="logo-ph">${esc(s.short_name.slice(0,4))}</div>`}</td><td><span class="c-nm"><b>${esc(s.name)}</b>${s.short_name && s.short_name !== s.name ? ` <span class="dim">(${esc(s.short_name)})</span>` : ""}<span class="c-sp" title="${esc(SPORT[s.sport]?.l || "")}">${sportIcon(s.sport)}</span></span></td><td class="c-n nowrap">${folCell(s)}</td><td class="c-n hide-m">${dot(TIM[s.id], TIM[s.id] ? "Has a live timing link" : "No live timing link")}</td><td class="c-n hide-m">${dot(RES[s.id] && RES[s.id].provider !== "browser", RES[s.id] ? (RES[s.id].provider === "browser" ? "Results site found, but it needs the server browser to be read" : "Results are tracked") : "Results not tracked yet")}</td><td class="c-n">${s.races_this_year || '<span class="muted">0</span>'}</td><td class="c-n">${s.races_next_year || '<span class="muted">0</span>'}</td><td class="nowrap"><span class="light" style="background:${col[st[0]]}"></span>${st[1]}</td></tr>`; }).join("")}</table></div>
+    ${rows.map(s => { const st = status(s); return `<tr class="click" data-slug="${esc(s.slug)}"><td>${s.logo_url ? `<img class="logo-sm" src="${esc(s.logo_url)}" alt="">` : `<div class="logo-ph">${esc(s.short_name.slice(0,4))}</div>`}</td><td><span class="c-nm"><b>${esc(s.name)}</b>${s.short_name && s.short_name !== s.name ? ` <span class="dim">(${esc(s.short_name)})</span>` : ""}<span class="c-sp" title="${esc(SPORT[s.sport]?.l || "")}">${sportIcon(s.sport)}</span></span></td><td class="c-n nowrap">${folCell(s)}</td><td class="c-n hide-m">${dot(TIM[s.id], TIM[s.id] ? "Has a live timing link" : "No live timing link")}</td><td class="c-n hide-m">${resDot(s.id)}</td><td class="c-n">${s.races_this_year || '<span class="muted">0</span>'}</td><td class="c-n">${s.races_next_year || '<span class="muted">0</span>'}</td><td class="nowrap"><span class="light" style="background:${col[st[0]]}"></span>${st[1]}</td></tr>`; }).join("")}</table></div>
     <div class="pager">${from + 1}–${Math.min(from + PAGE, total)} of ${total} <button class="btn sm" id="pg-prev"${CQ.page ? "" : " disabled"}>‹</button><button class="btn sm" id="pg-next"${from + PAGE < total ? "" : " disabled"}>›</button></div>`
     : `<div class="card empty">No championship found.</div>`;
   $$("[data-slug]").forEach(r => r.onclick = () => location.hash = `#/championships/${r.dataset.slug}`);
@@ -744,7 +751,7 @@ function resultsPlaces(rs, y){
   switch (rs.provider){
     case "f2web": return [
       rs.fia && P("FIA official classification", `https://www.fia.com/events/${rs.fia}/season-${y}/${rs.fia_calendar || ""}`, `Full results of every session. ${rs.fia_calendar ? "Rounds are matched by their dates on the FIA calendar, so a different round name doesn't matter." : "Rounds are matched by name (no FIA calendar page set)."}`),
-      P(`Round page on ${hostOf(rs.site)}`, `${rs.site}/en/racing/${y}`, "Used while the FIA page isn't out yet. The agent reads the full classification hidden in the page, not just the top 5 shown.") ].filter(Boolean);
+      P(`Results data of ${hostOf(rs.site)}`, `${rs.site}/en/racing/${y}`, "Every session, practice included, from the data the site's own pages load. Used for practice, and while the FIA page isn't out yet.") ].filter(Boolean);
     case "alkamel": return [P(`Al Kamel official result files`, rs.url || `https://${rs.client}.alkamelsystems.com/`, `Folder “${rs.folder}”. Read exactly, no AI.`)];
     case "f1web": return [P("Formula 1 official results", "https://www.formula1.com/en/results", "Read exactly, no AI.")];
     case "web": return [P(`Results page on ${hostOf(rs.url)}`, rs.url, rs.how || "Read by AI.")];
@@ -755,13 +762,16 @@ function resultsPlaces(rs, y){
 }
 async function resultsCard(s){
   const box = $("#s-res"); if (!box) return;
-  const [[row], [run]] = await Promise.all([
+  const [[row], [run], rhs] = await Promise.all([
     api(`series?id=eq.${s.id}&select=results_source`).catch(() => [{}]),
-    api(`check_runs?series_id=eq.${s.id}&kind=eq.results&select=ran_at,finished_at,result,summary,error,trace&order=ran_at.desc&limit=1`).catch(() => [])
+    api(`check_runs?series_id=eq.${s.id}&kind=eq.results&select=ran_at,finished_at,result,summary,error,trace&order=ran_at.desc&limit=1`).catch(() => []),
+    rpc("results_health").catch(() => [])
   ]);
+  const hl = (rhs || []).find(x => x.series_id === s.id);
   if (!$("#s-res")) return;
   const rs = row?.results_source, places = resultsPlaces(rs, YEAR), canRead = rs && rs.provider !== "browser";
-  const st = !rs ? ["", "Not set up"] : !canRead ? ["warn", "Can't read yet"] : run?.result === "error" ? ["bad", "Last check failed"] : run ? ["good", "Working"] : ["", "Not checked yet"];
+  const st = hl ? [hl.status === "green" ? "good" : hl.status === "red" ? "bad" : "warn", hl.reason] : !rs ? ["", "Not set up"] : !canRead ? ["warn", "Can't read yet"] : run?.result === "error" ? ["bad", "Last check failed"] : run ? ["good", "Working"] : ["", "Not checked yet"];
+  const missHtml = (hl?.missing || []).length ? `<div class="rs-miss"><div class="rs-k">No result yet</div>${hl.missing.map(m => `<div class="rs-l"><span class="rs-s">${esc(m.race)} · ${esc(m.session)}</span><span class="rs-n muted">ended ${esc(ago(m.ended))}</span></div>`).join("")}</div>` : "";
   const log = run?.trace?.log || [];
   const byRace = {}; for (const l of log) (byRace[l.race] = byRace[l.race] || []).push(l);
   const line = l => `<div class="rs-l"><span class="rs-s">${esc(l.session)}</span>${l.rows ? `<span class="rs-n">${l.rows} cars</span><span class="rs-src">${l.url ? `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.source || hostOf(l.url))} ↗</a>` : esc(l.source || "")}</span>${l.note ? `<span class="rs-note" title="${esc(l.tried || "")}">${esc(l.note)}</span>` : ""}` : `<span class="rs-n muted">Not published yet</span>`}</div>`;
@@ -772,7 +782,7 @@ async function resultsCard(s){
   box.innerHTML = `<div class="card rs-card"><div class="rs-h"><div><div class="rs-t">Results agent</div><span class="chip ${st[0]}">${st[1]}</span></div>
       ${canRead ? `<button class="btn" id="rs-go" title="Reads the results of this championship's races of the last 7 days">Check now</button>` : ""}</div>
     <div class="rs-cols"><div><div class="rs-k">Where it looks</div>${places.length ? `<ol class="rs-pl">${places.map(p => `<li><a href="${esc(p.u)}" target="_blank" rel="noopener">${esc(p.t)} ↗</a><div class="muted">${esc(p.d)}</div></li>`).join("")}</ol>` : `<div class="muted">No source yet. The agent suggests one in the Review queue once an athlete races in this championship.</div>`}</div>
-      <div><div class="rs-k">Last check</div>${last}</div></div></div>`;
+      <div><div class="rs-k">Last check</div>${last}</div></div>${missHtml}</div>`;
   const go = $("#rs-go");
   if (go) go.onclick = async () => {
     go.disabled = true; go.textContent = "Checking…";

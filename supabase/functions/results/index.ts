@@ -225,11 +225,11 @@ async function f2Sessions(site: string, events: any[], years: number[], fia?: st
         // the box shows only the top 5, but the page carries the full classification of that session as data
         // (what "Show all" expands): read every driver from it
         const full = f2Embedded(page);
-        if (full.length > 5) return { url, official: true, source: "Round page (full data)", note: fiaNote, tried: fiaTried, rows: full };
+        if (full.length > 5) return { url, official: false, source: "Round page (full data)", note: fiaNote, tried: fiaTried, rows: full };
         const { head, rows } = htmlTable(part);
         const iPos = head.findIndex(h => /^POS/.test(h)), iDrv = head.findIndex(h => /DRIVER/.test(h)), iTime = head.findIndex(h => /TIME/.test(h));
         if (iDrv < 0) return null;
-        return { url, official: true, source: "Round page (top 5 only)", note: fiaNote, tried: fiaTried, rows: rows.map(c => {
+        return { url, official: false, source: "Round page (top 5 only)", note: fiaNote, tried: fiaTried, rows: rows.map(c => {
           const pos = parseInt(c[iPos], 10), t = (c[iTime] || "") + " " + (c[iPos] || "");
           const status = /\bDQ|DSQ/i.test(t) ? "dsq" : /\bDNS/i.test(t) ? "dns" : /\bDNF/i.test(t) ? "dnf" : isNaN(pos) ? "nc" : "classified";
           return { pos: isNaN(pos) ? null : pos, pic: isNaN(pos) ? null : pos, num: "", cls: "", status, drivers: norm(c[iDrv]) };
@@ -359,6 +359,16 @@ async function wskSessions(series: any, url: string, events: any[]) {
   return out;
 }
 
+// ---------- checks before saving ----------
+function looksWrong(rows: any[], groups = false) {
+  if (rows.length < 3) return `only ${rows.length} car${rows.length === 1 ? "" : "s"}`;
+  const pos = rows.filter(r => r.status === "classified" && r.pos != null).map(r => `${norm(r.cls)}|${r.pos}`);
+  if (!pos.length) return "no positions";
+  if (!groups && new Set(pos).size < pos.length * 0.9) return "positions repeat";
+  if (!rows.some(r => r.drivers || r.num)) return "no driver names or car numbers";
+  return "";
+}
+
 // ---------- matching ----------
 async function athletes(seriesId: string, years: number[], names?: string[]) {
   if (names?.length) return names.map((n, i) => ({ id: "t" + i, year: years[0], car_number: "", category: "", profile_id: "test-" + i, profiles: { display_name: n, last_name: n.split(/\s+/).slice(-1)[0] } }));   // dry runs only
@@ -397,6 +407,9 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
       let got: any = null;
       try { got = await s.load(); } catch (_) { got = null; }
       if (!got || !got.rows.length) { out.missing.push(`${ev.name}: ${s.label}`); out.log.push({ race: ev.name, session: s.label, rows: 0 }); continue; }
+      // quick checks before anything is published: a real classification has several cars and positions that don't repeat
+      const bad = looksWrong(got.rows, s.folder.startsWith("wsk-"));   // karting prefinals A and B share positions
+      if (bad) { out.missing.push(`${ev.name}: ${s.label}`); out.log.push({ race: ev.name, session: s.label, rows: 0, url: got.url, source: got.source || "", note: `Not used: ${bad}` }); continue; }
       // what the admin page shows: where each session was read, and how many cars it had
       out.log.push({ race: ev.name, session: s.label, rows: got.rows.length, url: got.url, source: got.source || "", note: got.note || "", tried: got.tried || "" });
       const rows = rookieFix(got.rows), pick = { url: got.url, official: got.official };

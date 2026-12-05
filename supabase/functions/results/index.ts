@@ -194,6 +194,8 @@ async function f2Sessions(site: string, events: any[], years: number[], fia?: st
       const fr = fiaByDate.find(x => x.end >= ev.start_date && x.end <= addDays(ev.end_date || ev.start_date, 1));
       const ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(practice,qualifying,race,warmup)&select=id,type,label,local_start&order=local_start`);
       for (const o of ours) out.push({ event_id: ev.id, folder: `f2-${rd.path.split("/").pop()}-${norm(o.label).replace(/\s/g, "-")}`, label: o.label, type: o.type, date: o.local_start.slice(0, 10), when: o.local_start.slice(0, 16), load: async () => {
+        // practice: the site's own results data (every session, any time); the FIA has no practice page
+        if (o.type === "practice" || o.type === "warmup") { const d = await f2Data(url, o); if (d) return d; }
         // first the FIA's own results page for this session (every session, any time, with car numbers)
         let fiaNote = "", fiaTried = "";
         if (fia && o.type !== "practice" && o.type !== "warmup") {   // the FIA publishes no practice page: practice comes from the round page
@@ -214,7 +216,8 @@ async function f2Sessions(site: string, events: any[], years: number[], fia?: st
           } catch (_) { /* the F2 page below */ }
           fiaNote = "FIA page not published yet"; fiaTried = fu;
         }
-        // otherwise the Results box of the round page, when it shows this session
+        // then the site's own results data, then the Results box of the round page
+        { const d = await f2Data(url, o); if (d) return { ...d, note: fiaNote, tried: fiaTried }; }
         const p = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" } }); if (!p.ok) return null;
         const page = await p.text(), i = page.indexOf(">Results</h2>"); if (i < 0) return null;
         const part = page.slice(i), shown = strip(part.match(/class="[^"]*_label"[^>]*>([^<]+)</)?.[1] || "");
@@ -235,6 +238,37 @@ async function f2Sessions(site: string, events: any[], years: number[], fia?: st
     }
   }
   return out;
+}
+
+// The F2 / F3 round page lists every session of the weekend with the address of its results data
+// ("f2/practice?meeting=1302&session=0"), and the address + public key of the results service the page itself uses.
+// We read both from the page each time (nothing stored), then ask the service for that session.
+async function f2Data(pageUrl: string, o: any) {
+  try {
+    const p = await fetch(pageUrl, { headers: { "user-agent": "Mozilla/5.0" } }); if (!p.ok) return null;
+    const txt = (await p.text()).replace(/\\+"/g, '"').replace(/\\+u0026/g, "&");
+    const base = txt.match(/"baseUrl":"(https:\/\/[^"]+)"/)?.[1], key = txt.match(/"key":\{"public":"([^"]+)"/)?.[1], path = txt.match(/"results":"(\/v\d+\/core-fom-results)"/)?.[1] || "/v2/core-fom-results";
+    if (!base || !key) return null;
+    const want = o.type === "practice" || o.type === "warmup" ? "practice" : o.type === "qualifying" ? "qualifying" : "race";
+    const t0 = Date.parse(o.local_start.slice(0, 16) + ":00Z");
+    let best: any = null;
+    for (const m of txt.matchAll(/"startTime":"([0-9T:-]+)"[^{}]*?"value":"([a-z0-9]+\/([a-z]+)\?meeting=\d+&session=\d+)"/g)) {
+      if (m[3] !== want) continue;
+      const d = Math.abs(Date.parse(m[1].slice(0, 16) + ":00Z") - t0);
+      if (d <= 3 * 36e5 && (!best || d < best.d)) best = { d, v: m[2] };
+    }
+    if (!best) return null;
+    const u = `${base}${path}/${best.v}`;
+    const r = await fetch(u, { headers: { apikey: key, locale: "en", "user-agent": "Mozilla/5.0" } }); if (!r.ok) return null;
+    const res: any[] = (await r.json())?.sessionResults?.results || [];
+    if (!res.length) return null;
+    const rows = res.map(x => {
+      const pos = parseInt(x.positionNumber ?? x.positionValue, 10), code = String(x.completionStatusCode || "").toUpperCase();
+      const status = /DSQ|DQ/.test(code) ? "dsq" : /DNS/.test(code) ? "dns" : /DNF|RET/.test(code) ? "dnf" : isNaN(pos) ? "nc" : "classified";
+      return { pos: isNaN(pos) ? null : pos, pic: isNaN(pos) ? null : pos, num: carNo(x.racingNumber), cls: "", status, drivers: norm(`${x.driverFirstName || ""} ${x.driverLastName || ""}`) };
+    });
+    return { url: pageUrl, official: !res.some(x => /provisional/i.test(x.version || "")), source: "Site results data", rows };
+  } catch (_) { return null; }
 }
 
 // The F2 / F3 round page embeds the shown session's full classification as JSON (escaped inside a script):

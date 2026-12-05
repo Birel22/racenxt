@@ -597,11 +597,12 @@ async function due() {
   const ses: any[] = await db(`session_times?event_id=in.(${evs.map(e => e.id).join(",")})&type=in.(practice,qualifying,race,warmup)&end_utc=gte.${from}&end_utc=lte.${to}&select=id,event_id,end_utc`);
   const seen: any[] = await db(`results_checks?event_id=in.(${evs.map(e => e.id).join(",")})&select=key,checked_at`);
   const last = new Map(seen.map(x => [x.key, Date.parse(x.checked_at)]));
-  // a session that already has a result (official or not) is done: no more checks
-  const got: any[] = await db(`results?event_id=in.(${evs.map(e => e.id).join(",")})&select=event_id,session_id`);
-  const hasRes = new Set(got.flatMap(r => [r.session_id, r.event_id]));
-  const todo = new Map<string, Set<string>>();   // championship → races to read now
+  // a session with its official result is done: no more checks. A provisional one keeps being checked (free sources)
+  // until the official classification replaces it; read by AI, any result ends the checks (each read costs)
   const isAi = (sid: string) => list.find(x => x.id === sid)?.results_source?.provider === "web";
+  const got: any[] = await db(`results?event_id=in.(${evs.map(e => e.id).join(",")})&select=event_id,session_id,official`);
+  const hasRes = new Set(got.filter(r => r.official || isAi(evs.find(e => e.id === r.event_id)?.series_id)).flatMap(r => [r.session_id, r.event_id]));
+  const todo = new Map<string, Set<string>>();   // championship → races to read now
   for (const s of ses) { const ev0 = evs.find(e => e.id === s.event_id); if (hasRes.has(s.id) || !dueNow(Date.parse(s.end_utc), last.get(s.id) ?? null, Date.now(), isAi(ev0.series_id))) continue; const ev = ev0; (todo.get(ev.series_id) || todo.set(ev.series_id, new Set()).get(ev.series_id)!).add(ev.id); }
   // a race without a schedule in the app: once a day for 3 days after its last day
   for (const ev of evs) if (!ses.some(s => s.event_id === ev.id) && !hasRes.has(ev.id) && dueNow(Date.parse(ev.end_date + "T22:00:00Z"), last.get(ev.id) ?? null)) (todo.get(ev.series_id) || todo.set(ev.series_id, new Set()).get(ev.series_id)!).add(ev.id);

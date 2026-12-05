@@ -84,7 +84,9 @@ async function claude(model: string, system: string, user: string, maxFetch: num
       headers: { "x-api-key": AKEY, "anthropic-version": "2023-06-01", "anthropic-beta": "web-fetch-2025-09-10", "content-type": "application/json" },
       body: JSON.stringify({ model, max_tokens: 16000, system, messages, tools }),
     });
-    const j = await r.json();
+    // read the answer as text first: an empty or non-JSON reply (overloaded, gateway error) gets a clear error, not "Unexpected end of JSON input"
+    const raw = await r.text();
+    let j: any = null; try { j = JSON.parse(raw); } catch (_) { throw new Error(`AI ${r.status}: ${raw.slice(0, 200) || "empty answer"}`); }
     if (!r.ok) throw new Error(`AI ${r.status}: ${j?.error?.message || JSON.stringify(j).slice(0, 200)}`);
     const inp = (j.usage?.input_tokens || 0) + (j.usage?.cache_read_input_tokens || 0) + (j.usage?.cache_creation_input_tokens || 0), outp = j.usage?.output_tokens || 0;
     usage.input += inp; usage.output += outp; usage.cost_usd += priceOf(model, inp, outp);
@@ -106,6 +108,7 @@ async function claude(model: string, system: string, user: string, maxFetch: num
 function parseJson(text: string) {
   const m = text.match(/```json\s*([\s\S]*?)```/) || text.match(/<json>([\s\S]*?)<\/json>/);
   const raw = m ? m[1] : text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
+  if (!raw.trim()) throw new Error(`The AI answered without the expected data: ${text.slice(0, 160) || "(empty)"}`);
   return JSON.parse(raw);
 }
 const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };

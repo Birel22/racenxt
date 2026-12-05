@@ -1670,59 +1670,104 @@ async function tick(secret: string) {
 
 // ---------- results: where a championship publishes its official results (found once, approved in the Review queue) ----------
 // Live timing and results are often on different sites: this agent looks for the RESULTS, never assumes the timing site.
-const RES_TASK = (series: any, notes: string) => `Championship: ${series.name}${series.short_name && series.short_name !== series.name ? ` (${series.short_name})` : ""}
+// The first search runs in short stages that hand over to each other (free Supabase plan: a server function may run
+// 150 s at most): a) timing company and its results (AI), b) the official website and the last round (AI),
+// c) the places as recipes (free), d) both tested on the last round, then the proposal goes to the Review queue.
+const RES_HEAD = (series: any, notes: string) => `Championship: ${series.name}${series.short_name && series.short_name !== series.name ? ` (${series.short_name})` : ""}
 Official website: ${series.website_url || "unknown"}
 Live timing link we already have: ${series.timing_url || "none (that's fine: many championships have no live timing)"}
 Today: ${new Date().toISOString().slice(0, 10)}
-${notes}Task: work out WHERE this championship's official RESULTS are published (the classification of every practice, qualifying and race session: position, car number, drivers), so that we can read them for free every weekend. Take your time, this search is done once. Go step by step:
-
-STEP 1 – Timing company. Does this championship have an official timing company? Use every clue: the live timing link above if any (which company runs it: logo, "powered by", the timing page shown inside it), the official website (footer, live timing page, the company name or logo printed on result PDFs), searches like "<championship> timing" and "<championship> live timing". Common ones: Al Kamel (alkamelsystems.com), TSL (tsl-timing.com), but there are many others. If you find none, that's a normal answer: null.
+${notes}`;
+const RES_RULES = `Rules: only the timing company's site and the championship's own official website count. Never a news article, Wikipedia, a fan or stats site (motorsport.com, autosport…), or a circuit's website. Give addresses that open on the current season, not an older one.`;
+const RES_TASK_A = (series: any, notes: string) => RES_HEAD(series, notes) + `Task: we want to read this championship's official RESULTS (every practice, qualifying and race classification) for free every weekend. This part: the TIMING COMPANY. Take your time, it's done once.
+STEP 1 – Does this championship have an official timing company? Use every clue: the live timing link above if any (which company runs it: logo, "powered by", the timing page shown inside it), the official website (footer, live timing page, the company name or logo printed on result PDFs), searches like "<championship> timing" and "<championship> live timing". Common ones: Al Kamel (alkamelsystems.com), TSL (tsl-timing.com), but there are many others. If you find none, answer null: that's normal for many championships.
 STEP 2 – If there is one: does that timing company PUBLISH THE RESULTS? Search "<timing company> <championship> results" (e.g. "tsl btcc results"). The ideal is a page per round with one file or PDF per session. Give the page that lists this championship's rounds, and one real past session's file.
-STEP 3 – ALWAYS also find the championship's OWN official website results section (it's our backup, or the main place if step 2 found nothing). Say how sessions are shown there: one PDF per session ("pdf"), a table per session on its own page ("table"), several sessions on one page switched by tabs/buttons ("tabs"), or an app that shows nothing without a browser ("app").
+${RES_RULES}
+JSON schema: {"timing_company": string|null, "timing_evidence": string|null (one short sentence: how you know), "timing_results_url": string|null (the timing company's page listing this championship's rounds), "timing_example_url": string|null (one past session's file there), "notes": string|null}`;
+const RES_TASK_B = (series: any, notes: string, a: any) => RES_HEAD(series, notes) + `Already found: ${a?.timing_company ? `timing company ${a.timing_company}${a.timing_results_url ? `, its results at ${a.timing_results_url}` : ", no results page found there"}` : "no timing company"}.
+Task: this part: the championship's OWN official website, and the last round. Take your time, it's done once.
+STEP 3 – Find the official website's RESULTS section (our backup, or the main place if no timing company publishes results). Say how sessions are shown there: one PDF per session ("pdf"), a table per session on its own page ("table"), several sessions on one page switched by tabs/buttons ("tabs"), or an app that shows nothing without a browser ("app").
 STEP 4 – The MOST RECENT finished round${series._last ? ` (the last one in our calendar ended ${series._last})` : ""} and EVERY session it has results for (we will test on all of them).
-
-Rules: only the timing company's site and the championship's own official website count. Never a news article, Wikipedia, a fan or stats site (motorsport.com, autosport…), or the circuit's website. Give the address that opens on the current season, not an older one.
-JSON schema: {"found": boolean (true if step 2 or step 3 found a results place), "timing_company": string|null, "timing_evidence": string|null (one short sentence: how you know), "timing_results_url": string|null (step 2: the timing company's page listing this championship's rounds), "timing_example_url": string|null (one past session's file there), "official_results_url": string|null (step 3), "official_example_url": string|null (one past session's results there), "official_format": "pdf"|"table"|"tabs"|"app"|null, "example_session": string|null (e.g. "2026 Round 3 Barcelona – Race 1"), "example_date": string|null (YYYY-MM-DD of that session), "example_round": {"name": string, "round": number|null, "sessions": [{"label": string (as the results site names it, e.g. "Race 2"), "type": "practice"|"qualifying"|"race"|"warmup", "date": "YYYY-MM-DD", "time": "HH:MM"|null}]}|null (step 4), "notes": string|null (one short sentence: how the results are organised)}`;
-async function resultsSourceRun(series: any, src: any, runId: string, repair?: { how: string; missing: string[] }) {
+${RES_RULES}
+JSON schema: {"official_results_url": string|null, "official_example_url": string|null (one past session's results there), "official_format": "pdf"|"table"|"tabs"|"app"|null, "example_session": string|null (e.g. "2026 Round 3 Barcelona – Race 1"), "example_date": string|null (YYYY-MM-DD of that session), "example_round": {"name": string, "round": number|null, "sessions": [{"label": string (as the results site names it, e.g. "Race 2"), "type": "practice"|"qualifying"|"race"|"warmup", "date": "YYYY-MM-DD", "time": "HH:MM"|null}]}|null, "notes": string|null}`;
+async function resultsNotes(series: any, src: any, repair?: { how: string; missing: string[] }) {
   const old: any[] = await db(`proposals?series_id=eq.${series.id}&kind=eq.results_source&status=in.(rejected,pending)&select=status,payload,reason&order=created_at.desc&limit=10`).catch(() => []) || [];
   const notes = [src?.agent_instructions ? `Instructions from the whatsthelink team:\n${src.agent_instructions}\n` : "", ...old.filter(o => o.status === "rejected").map(o => `Already rejected by the team: ${o.payload?.url || ""}${o.reason ? ` (why: ${o.reason})` : ""}\n`),
     await resultsExperience(series.id),
-    repair ? `REPAIR: our results reader used to read this championship from: ${repair.how}\nIt found nothing for these finished sessions: ${repair.missing.join("; ")}.\nFind where the official results of THESE sessions are published now (the site may have moved or changed). If they are simply not published yet anywhere, answer found=false.\n` : ""].join("");
-  // the first search, step by step (timing company → its results → the official website, always): more searches allowed, done once
-  const { out, usage, trace } = await ask(SYS(), RES_TASK(series, notes), 14, [STRONG], 10);
-  const tUrl = okUrl(out?.timing_results_url) ? out.timing_results_url : null, tEx = okUrl(out?.timing_example_url) ? out.timing_example_url : null;
-  const oUrl = okUrl(out?.official_results_url) ? out.official_results_url : null, oEx = okUrl(out?.official_example_url) ? out.official_example_url : null;
-  const done = (summary: string) => ({ result: "no_change", summary, usage, pages: [], trace: { ...trace, answer: out } });
-  if (!out?.found || (!tUrl && !tEx && !oUrl)) return done("Results: no official results place found.");
-  // main place: the timing company's results when we can read them; backup: the official website
-  let main: any = null;
-  for (const u of [tUrl, tEx, oUrl, oEx, ...(String(out.notes || "") + " " + String(out.timing_evidence || "")).match(/https?:\/\/[^\s)"]+|[a-z0-9-]+\.(?:alkamelsystems|alkamelcloud)\.com/gi) || []].filter(Boolean)) {
-    const hh = okUrl(u) ? host(u as string) : String(u).toLowerCase();
-    const ak = hh.match(/^([a-z0-9-]+)\.(alkamelsystems|alkamelcloud)\.com$/i);
-    if (ak && !/^livetiming/i.test(ak[1])) { main = await akRecipe(ak[1].replace(/\.results$/, ""), series, tEx); if (main) break; }
-    if (/(^|\.)tsl-timing\.com$/i.test(hh)) { main = await tslRecipe(u as string, series); if (main) break; }
+    repair ? `REPAIR: our results reader used to read this championship from: ${repair.how}\nIt found nothing for these finished sessions: ${repair.missing.join("; ")}.\nFind where the official results of THESE sessions are published now (the site may have moved or changed).\n` : ""].join("");
+  return { notes, old };
+}
+// hand over to the next stage (its own request, its own 150 s)
+function resultsNext(runId: string, stage: string) {
+  const go = (async () => { const [row] = await db(`agent_secrets?key=eq.cron&select=value`); await fetch(`${SB}/functions/v1/agent`, { method: "POST", headers: { "x-cron-secret": row.value, "Content-Type": "application/json" }, body: JSON.stringify({ action: "results_step", run_id: runId, stage }) }).catch(() => {}); })();
+  if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(go);
+  return go;
+}
+async function resultsStage(runId: string, stage: string) {
+  const [run] = await db(`check_runs?id=eq.${runId}&select=id,series_id,trace,result`);
+  if (!run || run.result !== "running") return;
+  const t: any = run.trace || {}, repair = t.repair;
+  const [series] = await db(`series?id=eq.${run.series_id}&select=*`);
+  const [src] = await db(`series_sources?series_id=eq.${run.series_id}&select=*`).catch(() => [null]);
+  const [lastEv] = await db(`events?series_id=eq.${run.series_id}&owner_profile_id=is.null&end_date=lt.${new Date().toISOString().slice(0, 10)}&select=end_date&order=end_date.desc&limit=1`).catch(() => [null]);
+  series._last = lastEv?.end_date || null;
+  const usage = t.usage || newUsage();
+  const save = (x: any) => patch("check_runs", `id=eq.${runId}`, { trace: { ...t, ...x, usage } });
+  const finish = (result: string, summary: string) => patch("check_runs", `id=eq.${runId}`, { result, summary, usage, trace: { ...t, usage }, finished_at: new Date().toISOString() });
+  try {
+    if (stage === "a") {
+      const { notes } = await resultsNotes(series, src, repair);
+      const r = await ask(SYS(), RES_TASK_A(series, notes), 8, [STRONG], 6); addUsage(usage, r.usage);
+      await save({ stage: "a", a: r.out, searches_a: r.trace });
+      await resultsNext(runId, "b");
+    } else if (stage === "b") {
+      const { notes } = await resultsNotes(series, src, repair);
+      const r = await ask(SYS(), RES_TASK_B(series, notes, t.a), 8, [STRONG], 5); addUsage(usage, r.usage);
+      await save({ stage: "b", b: r.out, searches_b: r.trace });
+      await resultsNext(runId, "c");
+    } else if (stage === "c") {
+      const { old } = await resultsNotes(series, src, repair);
+      const out: any = { ...(t.a || {}), ...(t.b || {}), notes: [t.a?.notes, t.b?.notes].filter(Boolean).join(" · ") };
+      const tUrl = okUrl(out.timing_results_url) ? out.timing_results_url : null, tEx = okUrl(out.timing_example_url) ? out.timing_example_url : null;
+      const oUrl = okUrl(out.official_results_url) ? out.official_results_url : null, oEx = okUrl(out.official_example_url) ? out.official_example_url : null;
+      if (!tUrl && !tEx && !oUrl) return void await finish("no_change", "Results: no official results place found.");
+      // main place: the timing company's results when we can read them; backup: the official website
+      let main: any = null;
+      for (const u of [tUrl, tEx, oUrl, oEx, ...(String(out.notes || "") + " " + String(out.timing_evidence || "")).match(/https?:\/\/[^\s)"]+|[a-z0-9-]+\.(?:alkamelsystems|alkamelcloud)\.com/gi) || []].filter(Boolean)) {
+        const hh = okUrl(u) ? host(u as string) : String(u).toLowerCase();
+        const ak = hh.match(/^([a-z0-9-]+)\.(alkamelsystems|alkamelcloud)\.com$/i);
+        if (ak && !/^livetiming/i.test(ak[1])) { main = await akRecipe(ak[1].replace(/\.results$/, ""), series, tEx); if (main) break; }
+        if (/(^|\.)tsl-timing\.com$/i.test(hh)) { main = await tslRecipe(u as string, series); if (main) break; }
+      }
+      if (!main && (tUrl || tEx)) main = { provider: "web", url: tUrl || tEx, example_url: tEx, how: `${out.timing_company || "Timing company"} results: read for free when it's a plain table or PDF, otherwise by AI (about 1–3 US cents a session)` };
+      if (main) main.timing_company = out.timing_company || null;
+      const official = oUrl ? await officialRecipe(oUrl, oEx, out.official_format) : null;
+      const pl: any = main || (official !== "dead" ? official : null);
+      if (!pl) return void await finish("no_change", official === "dead" ? "Results: the official results page found doesn't open." : "Results: no official results place found.");
+      if (main && official && official !== "dead") pl.backup = official;
+      if (old.some(o => sameUrl(o.payload?.url, pl.url) && o.payload?.provider === pl.provider)) return void await finish("no_change", "Results: same place as before (already proposed or rejected).");
+      if (repair && series.results_source?.url && sameUrl(series.results_source.url, pl.url) && series.results_source.provider === pl.provider && series.results_source.provider !== "web") return void await finish("no_change", "Results: same place as now. The results may not be published yet, or the reader needs a fix.");
+      const er = out.example_round || {};
+      const example = { name: er.name || out.example_session, date: out.example_date || (er.sessions || []).map((x: any) => x?.date).filter(Boolean).sort().pop(), round: er.round ?? null, sessions: er.sessions || [] };
+      await save({ stage: "c", pl, example, answer: out });
+      await resultsNext(runId, "d");
+    } else if (stage === "d") {
+      const pl = t.pl, out = t.answer || {};
+      const [dup] = await db(`proposals?series_id=eq.${series.id}&kind=eq.results_source&status=eq.pending&select=id&limit=1`).catch(() => [null]);
+      if (dup) return void await finish("no_change", "Results: a proposal is already waiting for review.");
+      // both places tested at the same time, on every session of the last finished round
+      pl.tier = TIER[pl.provider] || "";
+      if (pl.backup) pl.backup.tier = TIER[pl.backup.provider] || "";
+      const [s1, s2] = await Promise.all([resultsSample(series.id, { ...pl, backup: undefined }, t.example), pl.backup ? resultsSample(series.id, pl.backup, t.example) : Promise.resolve(null)]);
+      pl.sample = s1; if (pl.backup) pl.backup.sample = s2;
+      if (repair) pl.repair = `Results stopped coming in (${repair.missing.slice(0, 3).join("; ")}). Was: ${repair.how}`;
+      const what = [out.timing_company ? `Timing: ${out.timing_company}${out.timing_evidence ? ` (${out.timing_evidence})` : ""}` : "No timing company found", out.notes, out.example_session && `Example: ${out.example_session}`].filter(Boolean).join(" · ");
+      await ins("proposals", { run_id: runId, series_id: series.id, kind: "results_source", payload: pl, evidence: { url: pl.url, excerpt: what } });
+      await finish("proposal", `Found: ${pl.timing_company || pl.provider === "alkamel" || pl.provider === "tsl" ? `${pl.timing_company || "timing company"} results${pl.backup ? " + official website as backup" : ""}` : "official website results"}.`);
+    }
+  } catch (e) {
+    await patch("check_runs", `id=eq.${runId}`, { result: "error", error: `${stage}: ${String((e as Error).message || e)}`.slice(0, 300), usage, finished_at: new Date().toISOString() }).catch(() => {});
   }
-  if (!main && (tUrl || tEx)) main = { provider: "web", url: tUrl || tEx, example_url: tEx, how: `${out.timing_company || "Timing company"} results: read for free when it's a plain table or PDF, otherwise by AI (about 1–3 US cents a session)` };
-  if (main) main.timing_company = out.timing_company || null;
-  const official = oUrl ? await officialRecipe(oUrl, oEx, out.official_format) : null;
-  if (official === "dead") return done("Results: the official results page found doesn't open.");
-  const pl: any = main || official;
-  if (!pl) return done("Results: no official results place found.");
-  if (main && official) pl.backup = official;
-  if (old.some(o => sameUrl(o.payload?.url, pl.url) && o.payload?.provider === pl.provider)) return done("Results: same place as before (already proposed or rejected).");
-  if (repair && series.results_source?.url && sameUrl(series.results_source.url, pl.url) && series.results_source.provider === pl.provider && series.results_source.provider !== "web") return done("Results: same place as now. The results may not be published yet, or the reader needs a fix.");
-  const [dup] = await db(`proposals?series_id=eq.${series.id}&kind=eq.results_source&status=eq.pending&select=id&limit=1`).catch(() => [null]);
-  if (dup) return done("Results: a proposal is already waiting for review.");
-  // test both places on every session of the last finished race: the Review queue shows what each one read
-  const er = out.example_round || {};
-  const example = { name: er.name || out.example_session, date: out.example_date || (er.sessions || []).map((x: any) => x?.date).filter(Boolean).sort().pop(), round: er.round ?? null, sessions: er.sessions || [] };
-  pl.tier = TIER[pl.provider] || "";
-  pl.sample = await resultsSample(series.id, { ...pl, backup: undefined }, example);
-  if (pl.backup) { pl.backup.tier = TIER[pl.backup.provider] || ""; pl.backup.sample = await resultsSample(series.id, pl.backup, example); }
-  if (repair) pl.repair = `Results stopped coming in (${repair.missing.slice(0, 3).join("; ")}). Was: ${repair.how}`;
-  const what = [out.timing_company ? `Timing: ${out.timing_company}${out.timing_evidence ? ` (${out.timing_evidence})` : ""}` : "No timing company found", out.notes, out.example_session && `Example: ${out.example_session}`].filter(Boolean).join(" · ");
-  await ins("proposals", { run_id: runId, series_id: series.id, kind: "results_source", payload: pl, evidence: { url: pl.url, excerpt: what } });
-  return { result: "proposal", summary: `Found: ${main ? `${out.timing_company || "timing company"} results${official ? " + official website as backup" : ""}` : "official website results"}.`, usage, pages: [], trace: { ...trace, answer: out } };
 }
 // the official website's results page as a recipe: our exact readers when we have one, else free table / PDF reading (AI as last resort)
 async function officialRecipe(url: string, example: string | null, format: string | null): Promise<any> {
@@ -1829,16 +1874,8 @@ async function resultsRepairStart(seriesId: string) {
   const [src] = await db(`series_sources?series_id=eq.${seriesId}&select=*`).catch(() => [null]);
   const rs = series.results_source || {};
   const repair = { how: `${rs.url || rs.site || ""} (${rs.how || rs.provider || ""})`, missing: me.missing.map((m: any) => `${m.race} ${m.session}`) };
-  const [run] = await ins("check_runs", { series_id: seriesId, kind: "results_repair", result: "running", pages: [] });
-  const job = (async () => {
-    try {
-      const r: any = await resultsSourceRun(series, src, run.id, repair);
-      await patch("check_runs", `id=eq.${run.id}`, { result: r.result, summary: r.summary, usage: r.usage, trace: r.trace, finished_at: new Date().toISOString() });
-    } catch (e) {
-      await patch("check_runs", `id=eq.${run.id}`, { result: "error", error: String((e as Error).message || e).slice(0, 300), finished_at: new Date().toISOString() }).catch(() => {});
-    }
-  })();
-  if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(job); else await job;
+  const [run] = await ins("check_runs", { series_id: seriesId, kind: "results_repair", result: "running", pages: [], trace: { repair } });
+  await resultsNext(run.id, "a");
   return json({ run_id: run.id, started: true });
 }
 // a championship with athletes and no results source yet: look for it once (a few per day at most)
@@ -1872,17 +1909,9 @@ async function resultsSourceStart(seriesId: string) {
   const [lastEv] = await db(`events?series_id=eq.${seriesId}&owner_profile_id=is.null&end_date=lt.${new Date().toISOString().slice(0, 10)}&select=end_date&order=end_date.desc&limit=1`).catch(() => [null]);
   series._last = lastEv?.end_date || null;
   const [src] = await db(`series_sources?series_id=eq.${seriesId}&select=*`).catch(() => [null]);
-  const [run] = await ins("check_runs", { series_id: seriesId, kind: "results", result: "running", pages: [] });
-  // the step-by-step search and the tests take a few minutes: answer now, keep working in the background
-  const job = (async () => {
-    try {
-      const r: any = await resultsSourceRun(series, src, run.id);
-      await patch("check_runs", `id=eq.${run.id}`, { result: r.result, summary: r.summary, usage: r.usage, trace: r.trace, finished_at: new Date().toISOString() });
-    } catch (e) {
-      await patch("check_runs", `id=eq.${run.id}`, { result: "error", error: String((e as Error).message || e).slice(0, 300), finished_at: new Date().toISOString() }).catch(() => {});
-    }
-  })();
-  if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(job); else await job;
+  const [run] = await ins("check_runs", { series_id: seriesId, kind: "results", result: "running", pages: [], trace: {} });
+  // the step-by-step search and the tests take a few minutes: it runs in stages, each its own request
+  await resultsNext(run.id, "a");
   return json({ run_id: run.id, started: true });
 }
 // the results reader for championships published on a web page or in PDFs: AI opens the page and copies the classification
@@ -2008,7 +2037,7 @@ Deno.serve(async (req) => {
   if (cron) {
     // with the cron secret, the full test run can also be started from the database (no admin sign-in needed)
     const b = await req.json().catch(() => ({}));
-    if (!["test_all", "test_one", "classes", "links", "check_event", "cars", "cars_run", "class_format", "specs", "results_source", "results_repair", "read_results", "read_pdfs"].includes(b.action)) return tick(cron);
+    if (!["test_all", "test_one", "classes", "links", "check_event", "cars", "cars_run", "class_format", "specs", "results_source", "results_repair", "results_step", "read_results", "read_pdfs"].includes(b.action)) return tick(cron);
     const [row] = await db(`agent_secrets?key=eq.cron&select=value`);
     if (!row || row.value !== cron) return json({ error: "bad secret" }, 403);
     if (!AKEY) return json({ error: "ANTHROPIC_API_KEY is not set" }, 500);
@@ -2018,6 +2047,7 @@ Deno.serve(async (req) => {
     if (b.action === "specs") return specsStart();
     if (b.action === "results_source") return resultsSourceStart(String(b.series_id || ""));
     if (b.action === "results_repair") return resultsRepairStart(String(b.series_id || ""));
+    if (b.action === "results_step") { const job = resultsStage(String(b.run_id || ""), String(b.stage || "")); if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(job); else await job; return json({ started: true }); }
     if (b.action === "read_results") return readResultsWeb(b);
     if (b.action === "read_pdfs") return readResultPdfs(b);
     if (b.action === "cars" || b.action === "class_format") return bgStart(b.action, b.series_id);

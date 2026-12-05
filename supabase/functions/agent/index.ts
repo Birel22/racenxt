@@ -1830,14 +1830,16 @@ async function resultsRepairStart(seriesId: string) {
   const rs = series.results_source || {};
   const repair = { how: `${rs.url || rs.site || ""} (${rs.how || rs.provider || ""})`, missing: me.missing.map((m: any) => `${m.race} ${m.session}`) };
   const [run] = await ins("check_runs", { series_id: seriesId, kind: "results_repair", result: "running", pages: [] });
-  try {
-    const r: any = await resultsSourceRun(series, src, run.id, repair);
-    await patch("check_runs", `id=eq.${run.id}`, { result: r.result, summary: r.summary, usage: r.usage, trace: r.trace, finished_at: new Date().toISOString() });
-    return json({ run_id: run.id, ...r, trace: undefined });
-  } catch (e) {
-    await patch("check_runs", `id=eq.${run.id}`, { result: "error", error: String((e as Error).message || e).slice(0, 300), finished_at: new Date().toISOString() }).catch(() => {});
-    return json({ error: String((e as Error).message || e) }, 500);
-  }
+  const job = (async () => {
+    try {
+      const r: any = await resultsSourceRun(series, src, run.id, repair);
+      await patch("check_runs", `id=eq.${run.id}`, { result: r.result, summary: r.summary, usage: r.usage, trace: r.trace, finished_at: new Date().toISOString() });
+    } catch (e) {
+      await patch("check_runs", `id=eq.${run.id}`, { result: "error", error: String((e as Error).message || e).slice(0, 300), finished_at: new Date().toISOString() }).catch(() => {});
+    }
+  })();
+  if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(job); else await job;
+  return json({ run_id: run.id, started: true });
 }
 // a championship with athletes and no results source yet: look for it once (a few per day at most)
 async function resultsSourceDue() {
@@ -1871,14 +1873,17 @@ async function resultsSourceStart(seriesId: string) {
   series._last = lastEv?.end_date || null;
   const [src] = await db(`series_sources?series_id=eq.${seriesId}&select=*`).catch(() => [null]);
   const [run] = await ins("check_runs", { series_id: seriesId, kind: "results", result: "running", pages: [] });
-  try {
-    const r: any = await resultsSourceRun(series, src, run.id);
-    await patch("check_runs", `id=eq.${run.id}`, { result: r.result, summary: r.summary, usage: r.usage, trace: r.trace, finished_at: new Date().toISOString() });
-    return json({ run_id: run.id, ...r, trace: undefined });
-  } catch (e) {
-    await patch("check_runs", `id=eq.${run.id}`, { result: "error", error: String((e as Error).message || e).slice(0, 300), finished_at: new Date().toISOString() }).catch(() => {});
-    return json({ error: String((e as Error).message || e) }, 500);
-  }
+  // the step-by-step search and the tests take a few minutes: answer now, keep working in the background
+  const job = (async () => {
+    try {
+      const r: any = await resultsSourceRun(series, src, run.id);
+      await patch("check_runs", `id=eq.${run.id}`, { result: r.result, summary: r.summary, usage: r.usage, trace: r.trace, finished_at: new Date().toISOString() });
+    } catch (e) {
+      await patch("check_runs", `id=eq.${run.id}`, { result: "error", error: String((e as Error).message || e).slice(0, 300), finished_at: new Date().toISOString() }).catch(() => {});
+    }
+  })();
+  if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(job); else await job;
+  return json({ run_id: run.id, started: true });
 }
 // the results reader for championships published on a web page or in PDFs: AI opens the page and copies the classification
 async function readResultsWeb(b: any) {

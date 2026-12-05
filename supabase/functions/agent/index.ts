@@ -1780,6 +1780,8 @@ async function officialRecipe(url: string, example: string | null, format: strin
   const tabs = format === "tabs" || format === "app";
   return { provider: "web", url, example_url: example, needs_browser: tabs || undefined, how: tabs ? "Official website: sessions behind tabs/buttons. Read free with the server browser once it's set up; until then by AI (about 1–3 US cents a session)" : `Official website (${format === "pdf" ? "PDF per session" : "results tables"}): read for free when it's a plain table or PDF, otherwise by AI (about 1–3 US cents a session)` };
 }
+// a TSL group page: the "Races" list (the page also has "Testing" in its menu, and test days after the races)
+const tslRaces = (html: string) => { const parts = html.split(/<b>\s*Races\s*<\/b>/i); return parts[parts.length - 1].split(/<b>\s*Testing\s*<\/b>/i)[0]; };
 // TSL Timing: which results group (club) lists this championship, and its section's name on the round pages
 async function tslRecipe(url: string, series: any) {
   const T = "https://www.tsl-timing.com", y = new Date().getUTCFullYear();
@@ -1799,7 +1801,7 @@ async function tslRecipe(url: string, series: any) {
   if (!club) return null;
   // the championship's heading on the latest round page
   let list = await get(`${T}/Results/${club}/${y}`); if (!/\/event\/\d+/.test(list)) list = await get(`${T}/Results/${club}/${y - 1}`);
-  const ids = [...list.split(/<b>\s*Testing\s*<\/b>/i)[0].matchAll(/href="\/event\/(\d+)"/g)].map(m => m[1]);
+  const ids = [...tslRaces(list).matchAll(/href="\/event\/(\d+)"/g)].map(m => m[1]);
   // the group's list also has test days and other events: look at a few round pages until one has this championship's section
   let head = "", best = 0;
   for (const id of [...new Set([evId, ...ids.slice(-3).reverse(), ids[0]].filter(Boolean))]) {

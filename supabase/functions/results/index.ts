@@ -294,6 +294,9 @@ function f2Embedded(page: string) {
 // championship (its name as a heading) and one PDF per session ("Qualifying", "Race 1 Result"…). Free: the PDF is
 // read as text; only a PDF whose layout can't be read goes to the AI (about 1 cent).
 const TSL = "https://www.tsl-timing.com";
+// a TSL group page: the "Races" list (the page also has "Testing" in its menu, and test days after the races)
+const tslRaces = (html: string) => { const parts = html.split(/<b>\s*Races\s*<\/b>/i); return parts[parts.length - 1].split(/<b>\s*Testing\s*<\/b>/i)[0]; };
+
 function tslDates(txt: string, y: number) {
   const m = txt.match(/(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3})[a-z]*\s*(?:(\d{4}))?\s*-\s*(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3})[a-z]*\s+(\d{4})/);
   if (m && MON[m[2].toLowerCase()] && MON[m[5].toLowerCase()]) return { start: `${m[3] || m[6]}-${MON[m[2].toLowerCase()]}-${m[1].padStart(2, "0")}`, end: `${m[6]}-${MON[m[5].toLowerCase()]}-${m[4].padStart(2, "0")}` };
@@ -329,7 +332,7 @@ async function tslSessions(series: any, src: any, events: any[], years: number[]
   for (const y of years) {
     const r = await fetch(`${TSL}/Results/${src.club}/${y}`, { headers: { "user-agent": "Mozilla/5.0" } }); if (!r.ok) continue;
     // only the "Races" part of the list (test days follow it, sometimes on a race weekend's dates)
-    const rounds = [...(await r.text()).split(/<b>\s*Testing\s*<\/b>/i)[0].matchAll(/<a href="\/event\/(\d+)"[\s\S]*?<i>([^<]+)<\/i>/g)].map(m => ({ id: m[1], ...(tslDates(m[2], y) || {}) })).filter((x: any) => x.end);
+    const rounds = [...tslRaces(await r.text()).matchAll(/<a href="\/event\/(\d+)"[\s\S]*?<i>([^<]+)<\/i>/g)].map(m => ({ id: m[1], ...(tslDates(m[2], y) || {}) })).filter((x: any) => x.end);
     for (const ev of events.filter(e => +(e.start_date || "").slice(0, 4) === y || +(e.end_date || "").slice(0, 4) === y)) {
       const rd: any = rounds.find((x: any) => x.end >= ev.start_date && x.start <= addDays(ev.end_date || ev.start_date, 1)); if (!rd) continue;
       const url = `${TSL}/event/${rd.id}`;

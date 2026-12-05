@@ -423,8 +423,27 @@ async function pdfRows(url: string) {
       if (!m || +m[1] !== expect) continue;
       expect++; rows.push({ pos: +m[1], pic: +m[1], num: carNo(m[2]), cls: "", status: "classified", drivers: norm(m[3]) });
     }
-    return rows;
+    // many PDFs come out as one long line (TSL, …): follow the positions 1, 2, 3… instead
+    return rows.length >= 3 ? rows : seqRows(String(text));
   } catch (_) { return []; }
+}
+// a classification whose text has no line breaks: each car starts with its position (1, 2, 3… in order) then its number;
+// the driver names are the "Firstname SURNAME" groups in between. Cars not classified / retired / disqualified follow.
+function seqRows(text: string) {
+  const t = String(text).replace(/\s+/g, " ");
+  const names = (seg: string) => (seg.replace(/(\d)([A-Z][a-zà-ÿ])/g, "$1 $2").match(/[A-ZÀ-Ý][a-zà-ÿ'’\-]+(?: [A-ZÀ-Ý][a-zà-ÿ'’\-]+)* [A-ZÀ-Ý]{2,}[A-ZÀ-Ý'’\-]*(?: [A-ZÀ-Ý]{2,}[A-ZÀ-Ý'’\-]*)*/g) || []).join(" ");
+  const starts: any[] = []; let from = 0;
+  for (let p = 1; p < 200; p++) {
+    const re = new RegExp(`(?:^|\\s)${p}\\s+(\\d{1,4})\\s`, "g"); re.lastIndex = from;
+    const m = re.exec(t); if (!m || (starts.length && m.index - from > 600)) break;
+    starts.push({ pos: p, num: m[1], at: m.index + m[0].length }); from = m.index + m[0].length;
+  }
+  const stIdx = t.slice(from).search(/\b(NOT CLASSIFIED|DNF|DNS|DSQ|DISQUALIFIED|EXCLUDED|NC)\b/);
+  const endAll = stIdx >= 0 ? from + stIdx : t.length;
+  const rows: any[] = starts.map((x, i) => { const seg = t.slice(x.at, i + 1 < starts.length ? starts[i + 1].at : endAll); return { pos: x.pos, pic: x.pos, num: carNo(x.num), cls: "", status: "classified", drivers: norm(names(seg)) }; });
+  for (const m of t.slice(endAll).matchAll(/\b(NC|DNF|DNS|DSQ|DQ|EXC)\s+(\d{1,4})\s+([\s\S]*?)(?=\b(?:NC|DNF|DNS|DSQ|DQ|EXC)\s+\d{1,4}\s|$)/g))
+    rows.push({ pos: null, pic: null, num: carNo(m[2]), cls: "", status: /DNF/.test(m[1]) ? "dnf" : /DNS/.test(m[1]) ? "dns" : /DSQ|DQ|EXC/.test(m[1]) ? "dsq" : "nc", drivers: norm(names(m[3].slice(0, 300))) });
+  return rows;
 }
 async function genericRead(src: any, ev: any, o: any, get: Getter) {
   const home = await get(src.url); if (!home) return null;

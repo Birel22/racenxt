@@ -1940,7 +1940,13 @@ JSON schema: {"found": boolean, "url": string|null, "final": boolean (true if ma
 async function readResultPdfs(b: any) {
   const urls: string[] = (Array.isArray(b.urls) ? b.urls : []).filter(okUrl).slice(0, 3);
   if (!urls.length) return json({ found: false, rows: [] });
-  const content: any[] = urls.map(u => ({ type: "document", source: { type: "url", url: u } }));
+  // download the PDFs ourselves and hand them over (some sites' links, e.g. TSL's /file/?f=…, can't be opened by the AI)
+  const content: any[] = await Promise.all(urls.map(async u => {
+    try { const r = await fetch(u, { headers: { "user-agent": "Mozilla/5.0" } }); const buf = new Uint8Array(await r.arrayBuffer());
+      if (r.ok && buf.length < 9e6 && /pdf/i.test(r.headers.get("content-type") || "") ) { let bin = ""; for (let i = 0; i < buf.length; i += 32768) bin += String.fromCharCode(...buf.subarray(i, i + 32768)); return { type: "document", source: { type: "base64", media_type: "application/pdf", data: btoa(bin) } }; }
+    } catch (_) { /* give the link instead */ }
+    return { type: "document", source: { type: "url", url: u } };
+  }));
   content.push({ type: "text", text: `These are official results of ${b.what || "a race session"}. Copy every driver in the order of the final classification of this session (if there are several PDFs, they are separate groups: give each driver's position inside their own group).
 "num": the race number. "drivers": the driver's full name. "status": classified, dnf, dns, dsq or nc. "group": the group or heat name if the PDF is for one group (e.g. "Prefinal A"), else null.
 Answer with JSON only: {"found": boolean, "final": boolean (true unless the document says provisional/unofficial), "rows": [{"pos": number|null, "num": string, "drivers": string, "status": string, "group": string|null}]}` });

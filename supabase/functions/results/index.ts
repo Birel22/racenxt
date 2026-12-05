@@ -628,7 +628,10 @@ Deno.serve(async (req: Request) => {
       const [series] = await db(`series?id=eq.${b.series_id}&select=id,name,results_source`);
       if (!series) return json({ error: "championship not found" }, 404);
       if (b.src) series.results_source = b.src;
-      const events: any[] = (await db(`events?series_id=eq.${b.series_id}&owner_profile_id=is.null&end_date=lt.${today()}&select=id,name,year,round,start_date,end_date&order=start_date.desc&limit=2`)).reverse();
+      let events: any[] = (await db(`events?series_id=eq.${b.series_id}&owner_profile_id=is.null&end_date=lt.${today()}&select=id,name,year,round,start_date,end_date&order=start_date.desc&limit=2`)).reverse();
+      // no finished race of ours (we only keep upcoming seasons): the past race the setup agent opened, by its name and date
+      const ex = b.example, exDate = /^\d{4}-\d{2}-\d{2}$/.test(ex?.date || "") ? ex.date : "";
+      if (!events.length && exDate && exDate < today()) events = [{ id: "00000000-0000-0000-0000-000000000000", name: String(ex.name || "Last race"), year: +exDate.slice(0, 4), round: null, start_date: addDays(exDate, -2), end_date: exDate }];
       if (!events.length) return json({ series: series.name, note: "no finished race to test on" });
       const r: any = await processSeries(series, events.slice(-1), undefined, { dry: true, sample: true });
       if (!r.sample && events.length > 1) Object.assign(r, await processSeries(series, events.slice(0, 1), undefined, { dry: true, sample: true }));

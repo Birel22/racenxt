@@ -1669,7 +1669,7 @@ ${notes}Task: find WHERE this championship publishes its official RESULTS: the c
 - "results_url": the site's main results address, the one that opens on the current season, never a link to an older season.
 - If the results site is an app that shows nothing when you open it (tables only appear inside a browser), still give it, with "example_url": null and say so in "notes".
 - Never a news article, Wikipedia, a fan or stats site (motorsport.com, autosport…), or a results PDF of one single event as the "results_url".
-JSON schema: {"found": boolean, "results_url": string|null (the page or site where the results of every round are listed), "example_url": string|null (the classification of one real past session), "example_session": string|null (e.g. "2026 Round 3 Barcelona – Race 1"), "format": "files"|"web_page"|"pdf"|null, "notes": string|null (one short sentence: how the results are organised)}`;
+JSON schema: {"found": boolean, "results_url": string|null (the page or site where the results of every round are listed), "example_url": string|null (the classification of one real past session), "example_session": string|null (e.g. "2026 Round 3 Barcelona – Race 1"), "example_date": string|null (that session's date, YYYY-MM-DD), "format": "files"|"web_page"|"pdf"|null, "notes": string|null (one short sentence: how the results are organised)}`;
 async function resultsSourceRun(series: any, src: any, runId: string, repair?: { how: string; missing: string[] }) {
   const old: any[] = await db(`proposals?series_id=eq.${series.id}&kind=eq.results_source&status=in.(rejected,pending)&select=status,payload,reason&order=created_at.desc&limit=10`).catch(() => []) || [];
   const notes = [src?.agent_instructions ? `Instructions from the whatsthelink team:\n${src.agent_instructions}\n` : "", ...old.filter(o => o.status === "rejected").map(o => `Already rejected by the team: ${o.payload?.url || ""}${o.reason ? ` (why: ${o.reason})` : ""}\n`),
@@ -1709,16 +1709,16 @@ async function resultsSourceRun(series: any, src: any, runId: string, repair?: {
   const [dup] = await db(`proposals?series_id=eq.${series.id}&kind=eq.results_source&status=eq.pending&select=id&limit=1`).catch(() => [null]);
   if (dup) return { result: "no_change", summary: "Results: a proposal is already waiting for review.", usage, pages: [], trace: { ...trace, answer: out } };
   // test the recipe on the last finished race before proposing it: the Review queue shows what it read
-  pl.sample = await resultsSample(series.id, pl);
+  pl.sample = await resultsSample(series.id, pl, { name: out.example_session, date: out.example_date });
   if (repair) pl.repair = `Results stopped coming in (${repair.missing.slice(0, 3).join("; ")}). Was: ${repair.how}`;
   await ins("proposals", { run_id: runId, series_id: series.id, kind: "results_source", payload: pl, evidence: { url: out.results_url, excerpt: [out.notes, out.example_session && `Example: ${out.example_session}`].filter(Boolean).join(" · ") || `Results of ${series.name}` } });
   return { result: "proposal", summary: "Found: where the results are published.", usage, pages: [], trace: { ...trace, answer: out } };
 }
 // reads one past session with a recipe (results function, nothing saved): { race, session, cars, rows: top 5 } or { none: why }
-async function resultsSample(seriesId: string, src: any) {
+async function resultsSample(seriesId: string, src: any, example?: { name?: string; date?: string }) {
   try {
     const [row] = await db(`agent_secrets?key=eq.cron&select=value`);
-    const r = await fetch(`${SB}/functions/v1/results`, { method: "POST", headers: { "x-cron-secret": row.value, "Content-Type": "application/json" }, body: JSON.stringify({ action: "sample", series_id: seriesId, src }) });
+    const r = await fetch(`${SB}/functions/v1/results`, { method: "POST", headers: { "x-cron-secret": row.value, "Content-Type": "application/json" }, body: JSON.stringify({ action: "sample", series_id: seriesId, src, example }) });
     const j = await r.json().catch(() => null);
     return j?.sample || { none: j?.error || j?.note || (j?.missing?.length ? `Nothing read for: ${j.missing.slice(0, 3).join(", ")}` : "Nothing read from the last race") };
   } catch (e) { return { none: String((e as Error).message || e).slice(0, 200) }; }

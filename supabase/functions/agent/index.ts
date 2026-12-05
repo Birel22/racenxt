@@ -1800,12 +1800,16 @@ async function tslRecipe(url: string, series: any) {
   // the championship's heading on the latest round page
   let list = await get(`${T}/Results/${club}/${y}`); if (!/\/event\/\d+/.test(list)) list = await get(`${T}/Results/${club}/${y - 1}`);
   const ids = [...list.matchAll(/href="\/event\/(\d+)"/g)].map(m => m[1]);
-  const page = await get(`${T}/event/${evId || ids[ids.length - 1] || ""}`);
+  // the group's list also has test days and other events: look at a few round pages until one has this championship's section
   let head = "", best = 0;
-  for (const m of page.matchAll(/<h3>([^<]+)<\/h3>/g)) {
-    const hw = new Set(wantW(m[1]));
-    const sc = Math.max(...names.map(n => { const w = wantW(n); return w.length ? w.filter(x => hw.has(x)).length / w.length : 0; }));
-    if (sc > best) { best = sc; head = m[1].trim(); }
+  for (const id of [...new Set([evId, ...ids.slice(-3).reverse(), ids[0]].filter(Boolean))]) {
+    const page = await get(`${T}/event/${id}`);
+    for (const m of page.matchAll(/<h3>([^<]+)<\/h3>/g)) {
+      const hw = new Set(wantW(m[1]));
+      const sc = Math.max(...names.map(n => { const w = wantW(n); return w.length ? w.filter(x => hw.has(x)).length / w.length : 0; }));
+      if (sc > best) { best = sc; head = m[1].trim(); }
+    }
+    if (best >= 0.75) break;
   }
   if (best < 0.75) return null;
   return { provider: "tsl", club, championship: head, url: `${T}/Results/${club}/`, example_url: url, how: `TSL Timing result PDFs, section "${head}" (free; AI only for a PDF it can't read, ~1 cent)` };

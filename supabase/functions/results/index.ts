@@ -431,7 +431,9 @@ async function pdfRows(url: string) {
 // the driver names are the "Firstname SURNAME" groups in between. Cars not classified / retired / disqualified follow.
 function seqRows(text: string) {
   const t = String(text).replace(/\s+/g, " ");
-  const names = (seg: string) => (seg.replace(/(\d)([A-Z][a-zà-ÿ])/g, "$1 $2").match(/[A-ZÀ-Ý][a-zà-ÿ'’\-]+(?: [A-ZÀ-Ý][a-zà-ÿ'’\-]+)* [A-ZÀ-Ý]{2,}[A-ZÀ-Ý'’\-]*(?: [A-ZÀ-Ý]{2,}[A-ZÀ-Ý'’\-]*)*/g) || []).join(" ");
+  const NAME = "[A-ZÀ-Ý][a-zà-ÿ'’\\-]+(?: [A-ZÀ-Ý][a-zà-ÿ'’\\-]+)* [A-ZÀ-Ý]{2,}[A-ZÀ-Ý'’\\-]*(?: [A-ZÀ-Ý]{2,}[A-ZÀ-Ý'’\\-]*)*";
+  // "Firstname SURNAME" groups; when the sheet prints a nationality after drivers ("Tom INGRAM (GBR)"), only those
+  const names = (seg: string) => { const x = seg.replace(/(\d)([A-Z][a-zà-ÿ])/g, "$1 $2"); const withNat = [...x.matchAll(new RegExp(`(${NAME})\\s*\\([A-Z]{3}\\)`, "g"))].map(m => m[1]); return (withNat.length ? withNat : x.match(new RegExp(NAME, "g")) || []).join(" "); };
   const starts: any[] = []; let from = 0;
   for (let p = 1; p < 200; p++) {
     const re = new RegExp(`(?:^|\\s)${p}\\s+(\\d{1,4})\\s`, "g"); re.lastIndex = from;

@@ -100,6 +100,7 @@ async function claude(model: string, system: string, user: string, maxFetch: num
     messages.push({ role: "assistant", content: j.content });
     if (j.stop_reason === "pause_turn") continue;
     text = (j.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n");
+    if (!text.trim()) throw new Error(`AI gave no answer (stop: ${j.stop_reason}${j.stop_details ? " " + JSON.stringify(j.stop_details).slice(0, 160) : ""}; parts: ${(j.content || []).map((b: any) => b.type).join(",") || "none"})`);
     break;
   }
   usage.cost_usd = Math.round(usage.cost_usd * 10000) / 10000;

@@ -398,6 +398,7 @@ async function run(seriesId: string, filter: string, kind = "results") {
 
 // When to look again for a session's result (counted from the session's end):
 // from 5 min, every 15 min for the first hour; then once an hour until 24 h; then once a day until 3 days. Then never.
+// Stops as soon as the session has a result (see due()).
 function dueNow(endUtc: number, last: number | null, now = Date.now(), ai = false) {
   const age = now - endUtc, since = last ? now - last : Infinity;
   if (age < 5 * 60000 || age > 72 * 36e5) return false;
@@ -423,11 +424,14 @@ async function due() {
   const ses: any[] = await db(`session_times?event_id=in.(${evs.map(e => e.id).join(",")})&type=in.(practice,qualifying,race,warmup)&end_utc=gte.${from}&end_utc=lte.${to}&select=id,event_id,end_utc`);
   const seen: any[] = await db(`results_checks?event_id=in.(${evs.map(e => e.id).join(",")})&select=key,checked_at`);
   const last = new Map(seen.map(x => [x.key, Date.parse(x.checked_at)]));
+  // a session that already has a result (official or not) is done: no more checks
+  const got: any[] = await db(`results?event_id=in.(${evs.map(e => e.id).join(",")})&select=event_id,session_id`);
+  const hasRes = new Set(got.flatMap(r => [r.session_id, r.event_id]));
   const todo = new Map<string, Set<string>>();   // championship → races to read now
   const isAi = (sid: string) => list.find(x => x.id === sid)?.results_source?.provider === "web";
-  for (const s of ses) { const ev0 = evs.find(e => e.id === s.event_id); if (!dueNow(Date.parse(s.end_utc), last.get(s.id) ?? null, Date.now(), isAi(ev0.series_id))) continue; const ev = ev0; (todo.get(ev.series_id) || todo.set(ev.series_id, new Set()).get(ev.series_id)!).add(ev.id); }
+  for (const s of ses) { const ev0 = evs.find(e => e.id === s.event_id); if (hasRes.has(s.id) || !dueNow(Date.parse(s.end_utc), last.get(s.id) ?? null, Date.now(), isAi(ev0.series_id))) continue; const ev = ev0; (todo.get(ev.series_id) || todo.set(ev.series_id, new Set()).get(ev.series_id)!).add(ev.id); }
   // a race without a schedule in the app: once a day for 3 days after its last day
-  for (const ev of evs) if (!ses.some(s => s.event_id === ev.id) && dueNow(Date.parse(ev.end_date + "T22:00:00Z"), last.get(ev.id) ?? null)) (todo.get(ev.series_id) || todo.set(ev.series_id, new Set()).get(ev.series_id)!).add(ev.id);
+  for (const ev of evs) if (!ses.some(s => s.event_id === ev.id) && !hasRes.has(ev.id) && dueNow(Date.parse(ev.end_date + "T22:00:00Z"), last.get(ev.id) ?? null)) (todo.get(ev.series_id) || todo.set(ev.series_id, new Set()).get(ev.series_id)!).add(ev.id);
   const done: any[] = [];
   for (const [sid, ids] of todo) {
     done.push(await run(sid, `id=in.(${[...ids].join(",")})`));

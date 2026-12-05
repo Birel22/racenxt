@@ -289,6 +289,108 @@ function f2Embedded(page: string) {
   return out.sort((a, b) => (a.pos ?? 999) - (b.pos ?? 999));
 }
 
+// ---------- generic free readers: any results page with tables or PDF classifications ----------
+// Tried before the AI reader. From the championship's results page: follow the link that matches this race
+// (its name, round or dates), then the one that matches this session, and read a classification table or PDF there.
+// Only used when the page clearly belongs to this race and session; anything doubtful goes to the AI reader.
+type Getter = (u: string) => Promise<string | null>;
+const plainGet: Getter = async u => { try { const r = await fetch(u, { headers: { "user-agent": "Mozilla/5.0" } }); if (!r.ok || /pdf/i.test(r.headers.get("content-type") || "")) return null; return await r.text(); } catch (_) { return null; } };
+// a real browser on Browserless (free plan; token in the Supabase secret BROWSERLESS_TOKEN): for sites that only show results inside a browser
+const browserGet: Getter = async u => {
+  const t = Deno.env.get("BROWSERLESS_TOKEN"); if (!t) return null;
+  try { const r = await fetch(`https://production-sfo.browserless.io/content?token=${t}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: u, gotoOptions: { waitUntil: "networkidle2", timeout: 30000 } }) }); return r.ok ? await r.text() : null; } catch (_) { return null; }
+};
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+const GENERIC = new Set(["grand", "prix", "race", "round", "championship", "series", "cup", "trophy", "the", "and", "weekend", "event", "festival", "international", "circuit", "racing", "hours", "heures", "ore", "stunden", "miles", "laps", "rally", "of", "de", "di", "der", "des", "del", "la", "le", "von", "classic", "world", "national", "open"]);
+function pageLinks(html: string, base: string) {
+  const out: { url: string; text: string }[] = [];
+  for (const m of html.matchAll(/<a\b[^>]*href="([^"#]+)"[^>]*>([\s\S]*?)<\/a>/gi)) { try { const url = new URL(m[1].replace(/&amp;/g, "&"), base).href; if (/^https?:/.test(url)) out.push({ url, text: strip(m[2]) }); } catch (_) { /* bad link */ } }
+  return out;
+}
+function evScore(ev: any, s: string) {
+  const t = " " + norm(decodeURIComponent(s.replace(/%(?![0-9a-f]{2})/gi, ""))) + " ";
+  let n = 0;
+  for (const w of norm(ev.name).split(" ")) if (w.length >= 3 && !/^\d+$/.test(w) && !GENERIC.has(w) && t.includes(" " + w + " ")) n += 2;
+  if (ev.round && new RegExp(` (round|rd|r) ?0?${ev.round} `).test(t)) n += 2;
+  for (let d = Date.parse(ev.start_date); d <= Date.parse(ev.end_date || ev.start_date); d += 864e5) {
+    const x = new Date(d), dd = x.getUTCDate(), mm = x.getUTCMonth();
+    if (t.includes(` ${x.toISOString().slice(0, 10).replace(/-/g, " ")} `) || t.includes(` ${dd} ${MONTHS[mm]} `) || t.includes(` ${dd} ${MONTHS[mm].slice(0, 3)} `) || t.includes(` ${String(dd).padStart(2, "0")} ${String(mm + 1).padStart(2, "0")} ${x.getUTCFullYear()} `)) { n += 2; break; }
+  }
+  return n;
+}
+function sessMatch(o: any, s: string) {
+  const t = " " + norm(s) + " ", l = norm(o.label), num = (l.match(/\d+/) || [])[0];
+  const words = o.type === "qualifying" ? ["qualif", "quali"] : o.type === "practice" ? ["practice", "free practice", "essais", "training", " fp"] : o.type === "warmup" ? ["warm"] : ["race", "course", "gara", "rennen", "final", "feature", "sprint"];
+  if (!t.includes(" " + l + " ") && !words.some(w => t.includes(w))) return false;
+  if (o.type === "race" && /sprint/.test(l) !== /sprint/.test(t)) return false;
+  if (o.type !== "qualifying" && /qualif/.test(t)) return false;
+  return !num || new RegExp(`\\D${num}\\D`).test(t);
+}
+// the biggest table with a position column and a driver (or car number) column
+function tableRows(html: string) {
+  let best: any[] = [];
+  for (const t of html.match(/<table[\s\S]*?<\/table>/gi) || []) {
+    const { head, rows } = htmlTable(t);
+    const iPos = head.findIndex(h => /^(POS|P|PL|PLACE|RANK|CLT|CLASS\. ?POS|POSITION)\b/.test(h)), iNo = head.findIndex(h => /^(NO|NR|N°|NUM|NUMBER|CAR|#)\b/.test(h));
+    const iDrv = head.findIndex(h => /DRIVER|NAME|PILOT|FAHRER|RIDER|CREW/.test(h)), iCls = head.findIndex(h => /^(CLASS|CAT|CATEGORY|CLS)$/.test(h)), iTime = head.findIndex(h => /TIME|GAP|STATUS/.test(h));
+    if (iPos < 0 || (iDrv < 0 && iNo < 0)) continue;
+    const out = rows.filter(c => c.length > Math.max(iPos, iDrv, iNo)).map(c => {
+      const pos = parseInt(c[iPos], 10), st = (iTime >= 0 ? c[iTime] : "") + " " + (c[iPos] || "");
+      const status = /\bDSQ|\bDQ\b|EXCL/i.test(st) ? "dsq" : /\bDNS/i.test(st) ? "dns" : /\bDNF|RET/i.test(st) ? "dnf" : isNaN(pos) ? "nc" : "classified";
+      return { pos: isNaN(pos) ? null : pos, pic: null as number | null, num: iNo >= 0 ? carNo(c[iNo]) : "", cls: iCls >= 0 ? c[iCls] : "", status, drivers: iDrv >= 0 ? norm(c[iDrv]) : "" };
+    });
+    if (out.length > best.length) best = out;
+  }
+  // position in class: counted from the order when the table has classes
+  const seen = new Map<string, number>(); for (const r of best) if (r.status === "classified") { const k = norm(r.cls); r.pic = (seen.get(k) || 0) + 1; seen.set(k, r.pic); }
+  return best;
+}
+// a PDF classification: the text, line by line ("1  7  Driver Name  Team …"); doubtful layouts are left to the AI
+async function pdfRows(url: string) {
+  try {
+    const r = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" } }); if (!r.ok) return [];
+    const { extractText, getDocumentProxy } = await import("https://esm.sh/unpdf@0.12.1");
+    const { text } = await extractText(await getDocumentProxy(new Uint8Array(await r.arrayBuffer())), { mergePages: true });
+    const rows: any[] = []; let expect = 1;
+    for (const line of String(text).split(/\n/)) {
+      const m = line.match(/^\s*(\d{1,3})\s+(\d{1,4})\s+([A-Za-zÀ-ÿ][^\d]{3,}?)\s{1,}/);
+      if (!m || +m[1] !== expect) continue;
+      expect++; rows.push({ pos: +m[1], pic: +m[1], num: carNo(m[2]), cls: "", status: "classified", drivers: norm(m[3]) });
+    }
+    return rows;
+  } catch (_) { return []; }
+}
+async function genericRead(src: any, ev: any, o: any, get: Getter) {
+  const home = await get(src.url); if (!home) return null;
+  const isPdf = (u: string) => /\.pdf(\?|$)/i.test(u);
+  // pages of this race: the results page itself when it is about this race, and its best-matching links
+  const pages: { url: string; html: string | null }[] = [];
+  if (evScore(ev, home.slice(0, 20000)) >= 2) pages.push({ url: src.url, html: home });
+  const evLinks = pageLinks(home, src.url).map(l => ({ ...l, s: evScore(ev, l.url + " " + l.text) })).filter(l => l.s >= 2).sort((a, b) => b.s - a.s);
+  for (const l of evLinks.filter((l, i, a) => a.findIndex(x => x.url === l.url) === i).slice(0, 3)) pages.push({ url: l.url, html: isPdf(l.url) ? null : await get(l.url) });
+  for (const p of pages) {
+    // a PDF link of this race that names the session
+    if (!p.html) { if (sessMatch(o, p.url)) { const rows = await pdfRows(p.url); if (rows.length) return { url: p.url, official: false, source: "PDF on the results page", rows }; } continue; }
+    // the session's own page / PDF
+    for (const l of pageLinks(p.html, p.url).filter(l => sessMatch(o, l.text + " " + l.url)).slice(0, 3)) {
+      const rows = isPdf(l.url) ? await pdfRows(l.url) : tableRows((await get(l.url)) || "");
+      if (rows.length) return { url: l.url, official: false, source: isPdf(l.url) ? "PDF on the results page" : "Table on the results page", rows };
+    }
+    // or the race page shows the session's table itself
+    if (sessMatch(o, strip(p.html).slice(0, 20000))) { const rows = tableRows(p.html); if (rows.length) return { url: p.url, official: false, source: "Table on the results page", rows }; }
+  }
+  return null;
+}
+// championships that only show results inside a browser: the same free reading, on pages a real browser opened
+async function browserSessions(series: any, events: any[]) {
+  const out: any[] = [];
+  for (const ev of events) {
+    const ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(practice,qualifying,race,warmup)&select=id,type,label,local_start&order=local_start`);
+    for (const o of ours) out.push({ event_id: ev.id, folder: `br-${o.id}`, label: o.label, type: o.type, date: o.local_start.slice(0, 10), when: o.local_start.slice(0, 16), load: async () => Deno.env.get("BROWSERLESS_TOKEN") ? await genericRead(series.results_source, ev, o, browserGet) : null });
+  }
+  return out;
+}
+
 // ---------- any other championship: its results page, read by AI (the agent function) ----------
 async function webSessions(series: any, events: any[]) {
   const [sec] = await db(`agent_secrets?key=eq.cron&select=value`);
@@ -303,6 +405,8 @@ async function webSessions(series: any, events: any[]) {
       const key = `web-${o.id}`;
       if (have.some(h => h.session_key === key)) continue;   // final result already in: no more AI reading
       out.push({ event_id: ev.id, folder: key, label: o.label, type: o.type, date: o.local_start.slice(0, 10), when: o.local_start.slice(0, 16), load: async () => {
+        // free first: a classification table or PDF found on the results page; the AI only when that finds nothing usable
+        if (o.id !== ev.id) { const g = await genericRead(series.results_source, ev, o, plainGet); if (g && !looksWrong(g.rows)) return g; }
         const r = await fetch(`${SB}/functions/v1/agent`, { method: "POST", headers: { "x-cron-secret": sec.value, "Content-Type": "application/json" }, body: JSON.stringify({ action: "read_results", series_id: series.id, event_name: ev.name, date: o.local_start.slice(0, 10), label: o.label, type: o.type, classes: classes }) });
         const j = await r.json().catch(() => null);
         if (!j?.found || !j.rows?.length) return null;
@@ -389,6 +493,7 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
   else if (src.provider === "f2web" && src.site) sessions = await f2Sessions(src.site, events, years, src.fia, src.fia_rounds || {}, src.fia_calendar);
   else if (src.provider === "web" && src.url) sessions = await webSessions(series, events);
   else if (src.provider === "wsk" && src.url) sessions = await wskSessions(series, src.url, events);
+  else if (src.provider === "browser" && src.url) sessions = await browserSessions(series, events);
   else return { skipped: "no results source" };
   const ath = await athletes(series.id, opt.entryYear ? [opt.entryYear] : years, opt.names);
   const out = { sessions: 0, published: 0, unchanged: 0, missing: [] as string[], found: [] as any[], log: [] as any[] };

@@ -1703,13 +1703,13 @@ async function resultsSourceRun(series: any, src: any, runId: string, repair?: {
   if (!pl) {
     if (!(await pageAlive(out.results_url)) || (out.example_url && !(await pageAlive(out.example_url)))) return { result: "no_change", summary: "Results: the page found doesn't open.", usage, pages: [], trace: { ...trace, answer: out } };
     pl = out.example_url
-      ? { provider: "web", url: out.results_url, example_url: out.example_url, how: `${out.format === "pdf" ? "PDF classifications" : "Web page"} read by AI after each session (about 1–3 US cents a session)` }
-      : { provider: "browser", url: out.results_url, example_url: null, how: "This results site is an app: it only shows the tables inside a browser, so it can't be read until we add the server browser" };
+      ? { provider: "web", url: out.results_url, example_url: out.example_url, how: `${out.format === "pdf" ? "PDF classifications" : "Web page"}: read for free when it's a plain table or PDF, otherwise by AI (about 1–3 US cents a session)` }
+      : { provider: "browser", url: out.results_url, example_url: null, how: "This results site is an app: it only shows the tables inside a browser, so it's read with the server browser (Browserless)" };
   }
   const [dup] = await db(`proposals?series_id=eq.${series.id}&kind=eq.results_source&status=eq.pending&select=id&limit=1`).catch(() => [null]);
   if (dup) return { result: "no_change", summary: "Results: a proposal is already waiting for review.", usage, pages: [], trace: { ...trace, answer: out } };
   // test the recipe on the last finished race before proposing it: the Review queue shows what it read
-  if (pl.provider !== "browser") pl.sample = await resultsSample(series.id, pl);
+  pl.sample = await resultsSample(series.id, pl);
   if (repair) pl.repair = `Results stopped coming in (${repair.missing.slice(0, 3).join("; ")}). Was: ${repair.how}`;
   await ins("proposals", { run_id: runId, series_id: series.id, kind: "results_source", payload: pl, evidence: { url: out.results_url, excerpt: [out.notes, out.example_session && `Example: ${out.example_session}`].filter(Boolean).join(" · ") || `Results of ${series.name}` } });
   return { result: "proposal", summary: "Found: where the results are published.", usage, pages: [], trace: { ...trace, answer: out } };

@@ -760,9 +760,9 @@ function resultsPlaces(rs, y){
       P(`Results data of ${hostOf(rs.site)}`, `${rs.site}/en/racing/${y}`, "Every session, practice included, from the data the site's own pages load. Used for practice, and while the FIA page isn't out yet.") ].filter(Boolean);
     case "alkamel": return [P(`Al Kamel official result files`, rs.url || `https://${rs.client}.alkamelsystems.com/`, `Folder “${rs.folder}”. Read exactly, no AI.`)];
     case "f1web": return [P("Formula 1 official results", "https://www.formula1.com/en/results", "Read exactly, no AI.")];
-    case "web": return [P(`Results page on ${hostOf(rs.url)}`, rs.url, rs.how || "Read by AI.")];
+    case "web": return [P(`Results page on ${hostOf(rs.url)}`, rs.url, "Free first: a classification table or PDF found for the race and session. AI only when that finds nothing usable.")];
     case "wsk": return [P(`Results page on ${hostOf(rs.url)}`, rs.url, rs.how || "PDFs read by AI.")];
-    case "browser": return [P(`Results on ${hostOf(rs.url)}`, rs.url, rs.how || "Can't be read yet.")];
+    case "browser": return [P(`Results on ${hostOf(rs.url)}`, rs.url, "Opened in a real browser (Browserless, free plan), then read like a normal results page. Needs the BROWSERLESS_TOKEN secret in Supabase.")];
     default: return rs.url ? [P(hostOf(rs.url), rs.url, rs.how || "")] : [];
   }
 }
@@ -775,7 +775,7 @@ async function resultsCard(s){
   ]);
   const hl = (rhs || []).find(x => x.series_id === s.id);
   if (!$("#s-res")) return;
-  const rs = row?.results_source, places = resultsPlaces(rs, YEAR), canRead = rs && rs.provider !== "browser";
+  const rs = row?.results_source, places = resultsPlaces(rs, YEAR), canRead = !!rs;
   const st = hl ? [hl.status === "green" ? "good" : hl.status === "red" ? "bad" : "warn", hl.reason] : !rs ? ["", "Not set up"] : !canRead ? ["warn", "Can't read yet"] : run?.result === "error" ? ["bad", "Last check failed"] : run ? ["good", "Working"] : ["", "Not checked yet"];
   const missHtml = (hl?.missing || []).length ? `<div class="rs-miss"><div class="rs-k">No result yet</div>${hl.missing.map(m => `<div class="rs-l"><span class="rs-s">${esc(m.race)} · ${esc(m.session)}</span><span class="rs-n muted">ended ${esc(ago(m.ended))}</span></div>`).join("")}</div>` : "";
   const log = run?.trace?.log || [];

@@ -385,7 +385,7 @@ async function genericRead(src: any, ev: any, o: any, get: Getter) {
 async function browserSessions(series: any, events: any[]) {
   const out: any[] = [];
   for (const ev of events) {
-    const ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(practice,qualifying,race,warmup)&select=id,type,label,local_start&order=local_start`);
+    const ours: any[] = ev._sessions || await db(`sessions?event_id=eq.${ev.id}&type=in.(practice,qualifying,race,warmup)&select=id,type,label,local_start&order=local_start`);
     for (const o of ours) out.push({ event_id: ev.id, folder: `br-${o.id}`, label: o.label, type: o.type, date: o.local_start.slice(0, 10), when: o.local_start.slice(0, 16), load: async () => Deno.env.get("BROWSERLESS_TOKEN") ? await genericRead(series.results_source, ev, o, browserGet) : null });
   }
   return out;
@@ -398,7 +398,7 @@ async function webSessions(series: any, events: any[]) {
   const classes = [...new Set(cl.map(c => c.category).filter(Boolean))];   // the categories our athletes race in (karting: one results PDF per category)
   const out: any[] = [];
   for (const ev of events) {
-    let ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(practice,qualifying,race,warmup)&select=id,type,label,local_start&order=local_start`);
+    let ours: any[] = ev._sessions || await db(`sessions?event_id=eq.${ev.id}&type=in.(practice,qualifying,race,warmup)&select=id,type,label,local_start&order=local_start`);
     if (!ours.length) ours = [{ id: ev.id, type: "race", label: "Final", local_start: `${ev.end_date || ev.start_date}T18:00:00` }];   // no schedule in the app: the final classification
     const have: any[] = await db(`results?event_id=eq.${ev.id}&official=eq.true&select=session_key`);
     for (const o of ours) {
@@ -411,7 +411,7 @@ async function webSessions(series: any, events: any[]) {
         const j = await r.json().catch(() => null);
         if (!j?.found || !j.rows?.length) return null;
         const seen = new Map<string, number>();
-        return { url: j.url, official: !!j.final, rows: j.rows.map((x: any) => {
+        return { url: j.url, official: !!j.final, ai: true, source: "Read by AI", rows: j.rows.map((x: any) => {
           const st = ["classified", "dnf", "dns", "dsq", "nc"].includes(x.status) ? x.status : "classified", cls = x.cls || "";
           let pic: number | null = null; if (st === "classified" && x.pos) { const k = norm(cls); pic = (seen.get(k) || 0) + 1; seen.set(k, pic); }
           return { pos: x.pos ?? null, pic, num: carNo(x.num), cls, status: st, drivers: norm(x.drivers), rookie: x.rookie === true };
@@ -453,7 +453,7 @@ async function wskSessions(series: any, url: string, events: any[]) {
         const res = await fetch(`${SB}/functions/v1/agent`, { method: "POST", headers: { "x-cron-secret": sec.value, "Content-Type": "application/json" }, body: JSON.stringify({ action: "read_pdfs", series_id: series.id, urls, what: `${series.name}, ${ev.name}, ${c}, ${st.files.map(f => f.label).join(" / ")}` }) });
         const j = await res.json().catch(() => null);
         if (!j?.found || !j.rows?.length) return { rows: [], why: j?.error || "nothing read" };
-        return { url: urls[0], official: !!j.final, rows: j.rows.map((x: any) => {
+        return { url: urls[0], official: !!j.final, ai: true, source: "PDFs read by AI", rows: j.rows.map((x: any) => {
           const st2 = ["classified", "dnf", "dns", "dsq", "nc"].includes(x.status) ? x.status : "classified";
           return { pos: x.pos ?? null, pic: st2 === "classified" ? x.pos ?? null : null, num: carNo(x.num), cls: c, status: st2, drivers: norm(x.drivers) };
         }) };
@@ -498,7 +498,7 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
   const ath = await athletes(series.id, opt.entryYear ? [opt.entryYear] : years, opt.names);
   const out = { sessions: 0, published: 0, unchanged: 0, missing: [] as string[], found: [] as any[], log: [] as any[] };
   if (!ath.length && !opt.sample) return { ...out, note: "no subscribed athlete in this championship" };
-  evLoop: for (const ev of events) {
+  for (const ev of events) {
     // session times are local to the circuit: turn them into real time before asking "has it started?"
     // (Abu Dhabi is UTC+4: comparing local 15:00 with UTC "now" held the qualifying back by 4 hours)
     const tz: any[] = await db(`session_times?event_id=eq.${ev.id}&start_utc=not.is.null&select=local_start,start_utc,end_utc&order=local_start`).catch(() => []) || [];
@@ -511,7 +511,7 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
     for (const s of evSess) {
       let got: any = null;
       try { got = await s.load(); } catch (_) { got = null; }
-      if (!got || !got.rows.length) { out.missing.push(`${ev.name}: ${s.label}`); out.log.push({ race: ev.name, session: s.label, rows: 0 }); continue; }
+      if (!got || !got.rows.length) { out.missing.push(`${ev.name}: ${s.label}`); out.log.push({ race: ev.name, session: s.label, rows: 0 }); if (opt.sample) { const sm = (out as any).sample = (out as any).sample || { race: ev.name, date: ev.start_date, sessions: [] }; sm.sessions.push({ session: s.label, none: true }); } continue; }
       // quick checks before anything is published: a real classification has several cars and positions that don't repeat
       const bad = looksWrong(got.rows, s.folder.startsWith("wsk-"));   // karting prefinals A and B share positions
       if (bad) { out.missing.push(`${ev.name}: ${s.label}`); out.log.push({ race: ev.name, session: s.label, rows: 0, url: got.url, source: got.source || "", note: `Not used: ${bad}` }); continue; }
@@ -519,7 +519,12 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
       out.log.push({ race: ev.name, session: s.label, rows: got.rows.length, url: got.url, source: got.source || "", note: got.note || "", tried: got.tried || "" });
       const rows = rookieFix(got.rows), pick = { url: got.url, official: got.official };
       // setup test: the first classification read is the sample shown in the Review queue (one session is enough)
-      if (opt.sample) { (out as any).sample = { race: ev.name, date: ev.start_date, session: s.label, url: got.url, source: got.source || "", cars: rows.length, rows: [...rows].sort((a, b) => (a.pos ?? 999) - (b.pos ?? 999)).slice(0, 5).map(r => ({ pos: r.pos, num: r.num, drivers: r.drivers, cls: r.cls || "" })) }; out.sessions++; break evLoop; }
+      // setup test: every session of the test race, with its top 3 and how it was read (free or AI)
+      if (opt.sample) {
+        const sm = (out as any).sample = (out as any).sample || { race: ev.name, date: ev.start_date, sessions: [] };
+        sm.sessions.push({ session: s.label, url: got.url, source: got.source || "", free: !got.ai, cars: rows.length, rows: [...rows].sort((a, b) => (a.pos ?? 999) - (b.pos ?? 999)).slice(0, 3).map(r => ({ pos: r.pos, num: r.num, drivers: r.drivers, cls: r.cls || "" })) });
+        out.sessions++; continue;
+      }
       if (opt.dry) (out as any).read = [...((out as any).read || []), `${ev.name} · ${s.label}: ${rows.length} rows`];
       out.sessions++;
       const t = Date.parse(s.when + ":00Z");
@@ -631,10 +636,15 @@ Deno.serve(async (req: Request) => {
       let events: any[] = (await db(`events?series_id=eq.${b.series_id}&owner_profile_id=is.null&end_date=lt.${today()}&select=id,name,year,round,start_date,end_date&order=start_date.desc&limit=2`)).reverse();
       // no finished race of ours (we only keep upcoming seasons): the past race the setup agent opened, by its name and date
       const ex = b.example, exDate = /^\d{4}-\d{2}-\d{2}$/.test(ex?.date || "") ? ex.date : "";
-      if (!events.length && exDate && exDate < today()) events = [{ id: "00000000-0000-0000-0000-000000000000", name: String(ex.name || "Last race"), year: +exDate.slice(0, 4), round: null, start_date: addDays(exDate, -2), end_date: exDate }];
+      if (!events.length && exDate && exDate < today()) {
+        const ss = (Array.isArray(ex.sessions) ? ex.sessions : []).filter((x: any) => x?.label && /^\d{4}-\d{2}-\d{2}/.test(x.date || "")).slice(0, 10)
+          .map((x: any, i: number) => ({ id: `x${i}`, type: ["practice", "qualifying", "race", "warmup"].includes(x.type) ? x.type : "race", label: String(x.label), local_start: `${String(x.date).slice(0, 10)}T${/^\d{2}:\d{2}/.test(x.time || "") ? x.time.slice(0, 5) : "12:00"}:00` }));
+        const first = ss.map((x: any) => x.local_start.slice(0, 10)).sort()[0];
+        events = [{ id: "00000000-0000-0000-0000-000000000000", name: String(ex.name || "Last race"), year: +exDate.slice(0, 4), round: ex.round ?? null, start_date: first && first < exDate ? first : addDays(exDate, -2), end_date: exDate, _sessions: ss.length ? ss : undefined }];
+      }
       if (!events.length) return json({ series: series.name, note: "no finished race to test on" });
-      const r: any = await processSeries(series, events.slice(-1), undefined, { dry: true, sample: true });
-      if (!r.sample && events.length > 1) Object.assign(r, await processSeries(series, events.slice(0, 1), undefined, { dry: true, sample: true }));
+      let r: any = await processSeries(series, events.slice(-1), undefined, { dry: true, sample: true });
+      if (!r.sample?.sessions?.some((x: any) => !x.none) && events.length > 1) r = await processSeries(series, events.slice(0, 1), undefined, { dry: true, sample: true });
       return json({ series: series.name, ...r });
     }
     if (b.action === "test") {   // dry run: shows what would be published, writes nothing

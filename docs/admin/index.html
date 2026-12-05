@@ -184,6 +184,7 @@
   .rs-rn{font-weight:600;font-size:14px;margin-bottom:4px}
   .rs-l{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:13px;padding:2px 0}
   .rs-test{margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:13px}.rs-test.bad{border-color:var(--bad)}.rs-tt{margin:6px 0;border-collapse:collapse}.rs-tt td{padding:2px 12px 2px 0}
+  .rs-ts{margin-top:8px;font-size:13px}
   .rs-miss{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
   .rs-s{min-width:96px;color:var(--dim)}
   .rs-n{font-variant-numeric:tabular-nums}
@@ -746,9 +747,10 @@ async function loadList(){
 
 // the setup test shown on a "Where results are published" proposal: what the recipe read from the last race
 const rsSample = sm => !sm ? "" : sm.none ? `<div class="rs-test bad"><b>Test on the last race:</b> nothing read. <span class="muted">${esc(sm.none)}</span></div>`
-  : `<div class="rs-test"><b>Test on the last race:</b> ${esc(sm.race)} · ${esc(sm.session)} <span class="muted">· ${sm.cars} cars${sm.source ? " · " + esc(sm.source) : ""}</span>
-     <table class="rs-tt">${(sm.rows || []).map(r => `<tr><td>${r.pos ?? "–"}</td><td class="muted">#${esc(r.num || "")}</td><td>${esc(String(r.drivers || "").replace(/\b\w/g, c => c.toUpperCase()))}</td>${r.cls ? `<td class="muted">${esc(r.cls)}</td>` : ""}</tr>`).join("")}</table>
-     ${sm.url ? `<div class="muted" style="font-size:12px">Read from ${linkHtml(sm.url)}</div>` : ""}</div>`;
+  : `<div class="rs-test"><b>Test on the last race:</b> ${esc(sm.race)}${(sm.sessions || []).length ? ` <span class="muted">· ${sm.sessions.filter(x => !x.none).length} of ${sm.sessions.length} sessions read</span>` : ""}
+     ${(sm.sessions || [{ session: sm.session, cars: sm.cars, source: sm.source, rows: sm.rows, url: sm.url, free: true }]).map(x => x.none ? `<div class="rs-ts"><b>${esc(x.session)}</b> <span class="chip bad">not read</span></div>`
+       : `<div class="rs-ts"><b>${esc(x.session)}</b> <span class="muted">· ${x.cars} cars · ${x.free === false ? "AI (paid)" : "free"}${x.url ? ` · ${linkHtml(x.url)}` : ""}</span>
+         <table class="rs-tt">${(x.rows || []).map(r => `<tr><td>${r.pos ?? "–"}</td><td class="muted">#${esc(r.num || "")}</td><td>${esc(String(r.drivers || "").replace(/\b\w/g, c => c.toUpperCase()))}</td>${r.cls ? `<td class="muted">${esc(r.cls)}</td>` : ""}</tr>`).join("")}</table></div>`).join("")}</div>`;
 // ---------- Results agent card (championship page): where it looks, what it found last time ----------
 const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch(e){ return u || ""; } };
 function resultsPlaces(rs, y){

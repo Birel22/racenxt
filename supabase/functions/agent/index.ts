@@ -1672,66 +1672,104 @@ async function tick(secret: string) {
 // Live timing and results are often on different sites: this agent looks for the RESULTS, never assumes the timing site.
 const RES_TASK = (series: any, notes: string) => `Championship: ${series.name}${series.short_name && series.short_name !== series.name ? ` (${series.short_name})` : ""}
 Official website: ${series.website_url || "unknown"}
+Live timing link we already have: ${series.timing_url || "none (that's fine: many championships have no live timing)"}
 Today: ${new Date().toISOString().slice(0, 10)}
-${notes}Task: find WHERE this championship publishes its official RESULTS: the classification of each qualifying and race session (position, car number, drivers), published after the session.
-First figure out how THIS championship publishes its results: does it have an official timing provider with a results site (one file or PDF per session)? Or only its own website? ONLY these two kinds of places count, in this order of preference:
-  1. The OFFICIAL TIMING PROVIDER's results site, where every session's classification is published as files or PDFs (best: exact and free to read). E.g. <championship>.alkamelsystems.com (Al Kamel), the timing company's results archive, a "Documents / Classifications" page with one PDF per session.
-  2. The championship's OWN official website: its results section (PDF classifications first, otherwise result tables).
-- Look the way a fan would: the "Results" / "Classifications" / "Documents" section of the official website, its live timing link, then search "<championship> results" and "<championship> classification" (also try the organiser's name). If the official site links to a timing provider's results site with files or PDFs, that is the answer.
-- The live timing site is NOT automatically where the results are: only give it if it really shows past sessions' classifications.
-- Prove it with a real example from the MOST RECENT finished round${series._last ? ` (the last one was on ${series._last})` : ""}: one qualifying or race session whose full classification you opened.
-- "results_url": the site's main results address, the one that opens on the current season, never a link to an older season.
-- If the results site is an app that shows nothing when you open it (tables only appear inside a browser), still give it, with "example_url": null and say so in "notes".
-- Never a news article, Wikipedia, a fan or stats site (motorsport.com, autosport…), or a results PDF of one single event as the "results_url".
-JSON schema: {"found": boolean, "results_url": string|null (the page or site where the results of every round are listed: the timing provider's results site when there is one), "timing_results_url": string|null (the official timing provider's results site with files/PDFs, if you saw one, even if you give another results_url), "example_url": string|null (the classification of one real past session), "example_session": string|null (e.g. "2026 Round 3 Barcelona – Race 1"), "example_date": string|null (that session's date, YYYY-MM-DD), "example_round": {"name": string, "round": number|null, "sessions": [{"label": string (as the results site names it, e.g. "Race 2"), "type": "practice"|"qualifying"|"race"|"warmup", "date": "YYYY-MM-DD", "time": "HH:MM"|null}]}|null (the MOST RECENT finished round and EVERY session it has results for: we test on all of them), "format": "files"|"web_page"|"pdf"|null, "notes": string|null (one short sentence: how the results are organised)}`;
+${notes}Task: work out WHERE this championship's official RESULTS are published (the classification of every practice, qualifying and race session: position, car number, drivers), so that we can read them for free every weekend. Take your time, this search is done once. Go step by step:
+
+STEP 1 – Timing company. Does this championship have an official timing company? Use every clue: the live timing link above if any (which company runs it: logo, "powered by", the timing page shown inside it), the official website (footer, live timing page, the company name or logo printed on result PDFs), searches like "<championship> timing" and "<championship> live timing". Common ones: Al Kamel (alkamelsystems.com), TSL (tsl-timing.com), but there are many others. If you find none, that's a normal answer: null.
+STEP 2 – If there is one: does that timing company PUBLISH THE RESULTS? Search "<timing company> <championship> results" (e.g. "tsl btcc results"). The ideal is a page per round with one file or PDF per session. Give the page that lists this championship's rounds, and one real past session's file.
+STEP 3 – ALWAYS also find the championship's OWN official website results section (it's our backup, or the main place if step 2 found nothing). Say how sessions are shown there: one PDF per session ("pdf"), a table per session on its own page ("table"), several sessions on one page switched by tabs/buttons ("tabs"), or an app that shows nothing without a browser ("app").
+STEP 4 – The MOST RECENT finished round${series._last ? ` (the last one in our calendar ended ${series._last})` : ""} and EVERY session it has results for (we will test on all of them).
+
+Rules: only the timing company's site and the championship's own official website count. Never a news article, Wikipedia, a fan or stats site (motorsport.com, autosport…), or the circuit's website. Give the address that opens on the current season, not an older one.
+JSON schema: {"found": boolean (true if step 2 or step 3 found a results place), "timing_company": string|null, "timing_evidence": string|null (one short sentence: how you know), "timing_results_url": string|null (step 2: the timing company's page listing this championship's rounds), "timing_example_url": string|null (one past session's file there), "official_results_url": string|null (step 3), "official_example_url": string|null (one past session's results there), "official_format": "pdf"|"table"|"tabs"|"app"|null, "example_session": string|null (e.g. "2026 Round 3 Barcelona – Race 1"), "example_date": string|null (YYYY-MM-DD of that session), "example_round": {"name": string, "round": number|null, "sessions": [{"label": string (as the results site names it, e.g. "Race 2"), "type": "practice"|"qualifying"|"race"|"warmup", "date": "YYYY-MM-DD", "time": "HH:MM"|null}]}|null (step 4), "notes": string|null (one short sentence: how the results are organised)}`;
 async function resultsSourceRun(series: any, src: any, runId: string, repair?: { how: string; missing: string[] }) {
   const old: any[] = await db(`proposals?series_id=eq.${series.id}&kind=eq.results_source&status=in.(rejected,pending)&select=status,payload,reason&order=created_at.desc&limit=10`).catch(() => []) || [];
   const notes = [src?.agent_instructions ? `Instructions from the whatsthelink team:\n${src.agent_instructions}\n` : "", ...old.filter(o => o.status === "rejected").map(o => `Already rejected by the team: ${o.payload?.url || ""}${o.reason ? ` (why: ${o.reason})` : ""}\n`),
     await resultsExperience(series.id),
     repair ? `REPAIR: our results reader used to read this championship from: ${repair.how}\nIt found nothing for these finished sessions: ${repair.missing.join("; ")}.\nFind where the official results of THESE sessions are published now (the site may have moved or changed). If they are simply not published yet anywhere, answer found=false.\n` : ""].join("");
-  // the first search is neutral: the AI finds where this championship publishes results (timing provider or official site),
-  // helped by what we've learned from the championships we already read (resultsExperience)
-  const { out, usage, trace } = await ask(SYS(), RES_TASK(series, notes), 8, [STRONG], 5);
-  if (!out?.found || !okUrl(out.results_url)) return { result: "no_change", summary: "Results: no official results page found.", usage, pages: [], trace: { ...trace, answer: out } };
-  if (old.some(o => sameUrl(o.payload?.url, out.results_url))) return { result: "no_change", summary: "Results: same page as before (already proposed or rejected).", usage, pages: [], trace: { ...trace, answer: out } };
-  if (repair && series.results_source?.url && sameUrl(series.results_source.url, out.results_url) && series.results_source.provider !== "web") return { result: "no_change", summary: "Results: same place as now. The results may not be published yet, or the reader needs a fix.", usage, pages: [], trace: { ...trace, answer: out } };
-  // how our results reader will read it: the best place first (official timing files), the official website after
-  const h = host(out.results_url);
-  let pl: any = null;
-  // an Al Kamel address anywhere in the answer (results page, timing site, example, notes)
-  const akHosts = [out.results_url, out.timing_results_url, out.example_url, ...(String(out.notes || "").match(/[a-z0-9-]+\.alkamel(?:systems|cloud)\.com/gi) || [])].map(u => okUrl(u) ? host(u as string) : String(u || "").toLowerCase());
-  for (const hh of akHosts) {
+  // the first search, step by step (timing company → its results → the official website, always): more searches allowed, done once
+  const { out, usage, trace } = await ask(SYS(), RES_TASK(series, notes), 14, [STRONG], 10);
+  const tUrl = okUrl(out?.timing_results_url) ? out.timing_results_url : null, tEx = okUrl(out?.timing_example_url) ? out.timing_example_url : null;
+  const oUrl = okUrl(out?.official_results_url) ? out.official_results_url : null, oEx = okUrl(out?.official_example_url) ? out.official_example_url : null;
+  const done = (summary: string) => ({ result: "no_change", summary, usage, pages: [], trace: { ...trace, answer: out } });
+  if (!out?.found || (!tUrl && !tEx && !oUrl)) return done("Results: no official results place found.");
+  // main place: the timing company's results when we can read them; backup: the official website
+  let main: any = null;
+  for (const u of [tUrl, tEx, oUrl, oEx, ...(String(out.notes || "") + " " + String(out.timing_evidence || "")).match(/https?:\/\/[^\s)"]+|[a-z0-9-]+\.(?:alkamelsystems|alkamelcloud)\.com/gi) || []].filter(Boolean)) {
+    const hh = okUrl(u) ? host(u as string) : String(u).toLowerCase();
     const ak = hh.match(/^([a-z0-9-]+)\.(alkamelsystems|alkamelcloud)\.com$/i);
-    if (!ak || /^livetiming/i.test(ak[1])) continue;
-    pl = await akRecipe(ak[1].replace(/\.results$/, ""), series, out.example_url);
-    if (pl) break;
+    if (ak && !/^livetiming/i.test(ak[1])) { main = await akRecipe(ak[1].replace(/\.results$/, ""), series, tEx); if (main) break; }
+    if (/(^|\.)tsl-timing\.com$/i.test(hh)) { main = await tslRecipe(u as string, series); if (main) break; }
   }
-  // sites we already have an exact reader for (free, no AI)
-  if (!pl && /(^|\.)formula1\.com$/i.test(h)) pl = { provider: "f1web", url: out.results_url, example_url: out.example_url, how: "Formula 1 official results pages (read exactly, no AI)" };
-  const f23 = h.match(/^fiaformula([23])\.com$/i);
-  if (!pl && f23) pl = { provider: "f2web", site: `https://www.fiaformula${f23[1]}.com`, fia: `formula-${f23[1]}-championship`, ...(f23[1] === "2" ? { fia_calendar: "fia-formula-2" } : {}), url: out.results_url, example_url: out.example_url, how: "Official site results data + FIA classifications (read exactly, no AI)" };
-  if (!pl && /(^|\.)wskarting\.it$/i.test(h)) pl = { provider: "wsk", url: out.results_url, example_url: out.example_url, how: "WSK results page: the qualifying, prefinal and final PDFs of the athlete's category, read by AI (about 1 cent each)" };
-  if (!pl) {
-    if (!(await pageAlive(out.results_url)) || (out.example_url && !(await pageAlive(out.example_url)))) return { result: "no_change", summary: "Results: the page found doesn't open.", usage, pages: [], trace: { ...trace, answer: out } };
-    pl = out.example_url
-      ? { provider: "web", url: out.results_url, example_url: out.example_url, how: `${out.format === "pdf" ? "PDF classifications" : "Web page"}: read for free when it's a plain table or PDF, otherwise by AI (about 1–3 US cents a session)` }
-      : { provider: "browser", url: out.results_url, example_url: null, how: "This results site is an app: it only shows the tables inside a browser, so it's read with the server browser (Browserless)" };
-  }
+  if (!main && (tUrl || tEx)) main = { provider: "web", url: tUrl || tEx, example_url: tEx, how: `${out.timing_company || "Timing company"} results: read for free when it's a plain table or PDF, otherwise by AI (about 1–3 US cents a session)` };
+  if (main) main.timing_company = out.timing_company || null;
+  const official = oUrl ? await officialRecipe(oUrl, oEx, out.official_format) : null;
+  if (official === "dead") return done("Results: the official results page found doesn't open.");
+  const pl: any = main || official;
+  if (!pl) return done("Results: no official results place found.");
+  if (main && official) pl.backup = official;
+  if (old.some(o => sameUrl(o.payload?.url, pl.url) && o.payload?.provider === pl.provider)) return done("Results: same place as before (already proposed or rejected).");
+  if (repair && series.results_source?.url && sameUrl(series.results_source.url, pl.url) && series.results_source.provider === pl.provider && series.results_source.provider !== "web") return done("Results: same place as now. The results may not be published yet, or the reader needs a fix.");
   const [dup] = await db(`proposals?series_id=eq.${series.id}&kind=eq.results_source&status=eq.pending&select=id&limit=1`).catch(() => [null]);
-  if (dup) return { result: "no_change", summary: "Results: a proposal is already waiting for review.", usage, pages: [], trace: { ...trace, answer: out } };
-  // test the recipe on the last finished race before proposing it: the Review queue shows what it read
-  pl.tier = TIER[pl.provider] || "";
+  if (dup) return done("Results: a proposal is already waiting for review.");
+  // test both places on every session of the last finished race: the Review queue shows what each one read
   const er = out.example_round || {};
-  pl.sample = await resultsSample(series.id, pl, { name: er.name || out.example_session, date: out.example_date || (er.sessions || []).map((x: any) => x?.date).filter(Boolean).sort().pop(), round: er.round ?? null, sessions: er.sessions || [] });
+  const example = { name: er.name || out.example_session, date: out.example_date || (er.sessions || []).map((x: any) => x?.date).filter(Boolean).sort().pop(), round: er.round ?? null, sessions: er.sessions || [] };
+  pl.tier = TIER[pl.provider] || "";
+  pl.sample = await resultsSample(series.id, { ...pl, backup: undefined }, example);
+  if (pl.backup) { pl.backup.tier = TIER[pl.backup.provider] || ""; pl.backup.sample = await resultsSample(series.id, pl.backup, example); }
   if (repair) pl.repair = `Results stopped coming in (${repair.missing.slice(0, 3).join("; ")}). Was: ${repair.how}`;
-  await ins("proposals", { run_id: runId, series_id: series.id, kind: "results_source", payload: pl, evidence: { url: out.results_url, excerpt: [out.notes, out.example_session && `Example: ${out.example_session}`].filter(Boolean).join(" · ") || `Results of ${series.name}` } });
-  return { result: "proposal", summary: "Found: where the results are published.", usage, pages: [], trace: { ...trace, answer: out } };
+  const what = [out.timing_company ? `Timing: ${out.timing_company}${out.timing_evidence ? ` (${out.timing_evidence})` : ""}` : "No timing company found", out.notes, out.example_session && `Example: ${out.example_session}`].filter(Boolean).join(" · ");
+  await ins("proposals", { run_id: runId, series_id: series.id, kind: "results_source", payload: pl, evidence: { url: pl.url, excerpt: what } });
+  return { result: "proposal", summary: `Found: ${main ? `${out.timing_company || "timing company"} results${official ? " + official website as backup" : ""}` : "official website results"}.`, usage, pages: [], trace: { ...trace, answer: out } };
+}
+// the official website's results page as a recipe: our exact readers when we have one, else free table / PDF reading (AI as last resort)
+async function officialRecipe(url: string, example: string | null, format: string | null): Promise<any> {
+  const h = host(url);
+  if (/(^|\.)formula1\.com$/i.test(h)) return { provider: "f1web", url, example_url: example, how: "Formula 1 official results pages (read exactly, no AI)" };
+  const f23 = h.match(/^fiaformula([23])\.com$/i);
+  if (f23) return { provider: "f2web", site: `https://www.fiaformula${f23[1]}.com`, fia: `formula-${f23[1]}-championship`, ...(f23[1] === "2" ? { fia_calendar: "fia-formula-2" } : {}), url, example_url: example, how: "Official site results data + FIA classifications (read exactly, no AI)" };
+  if (/(^|\.)wskarting\.it$/i.test(h)) return { provider: "wsk", url, example_url: example, how: "WSK results page: the qualifying, prefinal and final PDFs of the athlete's category, read by AI (about 1 cent each)" };
+  if (!(await pageAlive(url))) return "dead";
+  const tabs = format === "tabs" || format === "app";
+  return { provider: "web", url, example_url: example, needs_browser: tabs || undefined, how: tabs ? "Official website: sessions behind tabs/buttons. Read free with the server browser once it's set up; until then by AI (about 1–3 US cents a session)" : `Official website (${format === "pdf" ? "PDF per session" : "results tables"}): read for free when it's a plain table or PDF, otherwise by AI (about 1–3 US cents a session)` };
+}
+// TSL Timing: which results group (club) lists this championship, and its section's name on the round pages
+async function tslRecipe(url: string, series: any) {
+  const T = "https://www.tsl-timing.com", y = new Date().getUTCFullYear();
+  const get = async (u: string) => { try { const r = await fetch(u, { headers: { "user-agent": "Mozilla/5.0" } }); return r.ok ? await r.text() : ""; } catch (_) { return ""; } };
+  const wantW = (t: string) => norm(t).split(" ").filter(w => w.length >= 2 && !["the", "of", "championship", "series", "cup", "fia"].includes(w));
+  const names = [series.name, series.short_name].filter(Boolean);
+  let club = (url.match(/tsl-timing\.com\/Results\/([a-z0-9]+)/i) || [])[1]?.toLowerCase() || "";
+  const evId = (url.match(/\/event\/(\d+)/) || [])[1];
+  if (!club) {
+    // the results groups of this year and last: the one whose round list has this event, or this championship's name
+    const clubs = [...new Set([...(await get(`${T}/Results/?y=${y}`)).matchAll(/href="\/Results\/([a-z0-9]+)\/?"/gi)].map(m => m[1].toLowerCase()))].slice(0, 40);
+    find: for (const c of clubs) for (const yy of [y, y - 1]) {
+      const page = await get(`${T}/Results/${c}/${yy}`);
+      if ((evId && page.includes(`/event/${evId}"`)) || names.some(n => { const w = wantW(n); return w.length && w.every(x => norm(page).includes(x)); })) { club = c; break find; }
+    }
+  }
+  if (!club) return null;
+  // the championship's heading on the latest round page
+  let list = await get(`${T}/Results/${club}/${y}`); if (!/\/event\/\d+/.test(list)) list = await get(`${T}/Results/${club}/${y - 1}`);
+  const ids = [...list.matchAll(/href="\/event\/(\d+)"/g)].map(m => m[1]);
+  const page = await get(`${T}/event/${evId || ids[ids.length - 1] || ""}`);
+  let head = "", best = 0;
+  for (const m of page.matchAll(/<h3>([^<]+)<\/h3>/g)) {
+    const hw = new Set(wantW(m[1]));
+    const sc = Math.max(...names.map(n => { const w = wantW(n); return w.length ? w.filter(x => hw.has(x)).length / w.length : 0; }));
+    if (sc > best) { best = sc; head = m[1].trim(); }
+  }
+  if (best < 0.75) return null;
+  return { provider: "tsl", club, championship: head, url: `${T}/Results/${club}/`, example_url: url, how: `TSL Timing result PDFs, section "${head}" (free; AI only for a PDF it can't read, ~1 cent)` };
 }
 // ---- the order of preference for results (Louis' rule) ----
 // 1. Official timing provider's result files (Al Kamel, WSK…): exact, free.  2. Exact readers we built for official sites
 // (formula1.com, fiaformula2/3.com): free.  3. The championship's official results page: PDFs / tables read for free when
 // possible, AI only when that fails (paid).  Never news, Wikipedia, fan or stats sites.
-const TIER: Record<string, string> = { alkamel: "1 · Official timing files (free, exact)", wsk: "1 · Official result PDFs (AI reads the PDFs, ~1 cent each)", f1web: "2 · Official site, exact reader (free)", f2web: "2 · Official site, exact reader (free)", web: "3 · Official results page (free when it's a table or PDF, AI otherwise)", browser: "3 · Official results page, only readable in a browser" };
+const TIER: Record<string, string> = { alkamel: "1 · Official timing files (free, exact)", tsl: "1 · Official timing files (free, exact)", wsk: "1 · Official result PDFs (AI reads the PDFs, ~1 cent each)", f1web: "2 · Official site, exact reader (free)", f2web: "2 · Official site, exact reader (free)", web: "3 · Official results page (free when it's a table or PDF, AI otherwise)", browser: "3 · Official results page, only readable in a browser" };
 // Al Kamel: does this client's latest season have a folder with this championship's name? -> the recipe
 async function akRecipe(client: string, series: any, exampleUrl?: string | null) {
   try {
@@ -1755,6 +1793,9 @@ async function resultsExperience(seriesId: string) {
     const where = rs.provider === "alkamel" ? `Al Kamel result files (${rs.client}.alkamelsystems.com)` : rs.provider === "f1web" ? "formula1.com results pages" : rs.provider === "f2web" ? `${host(rs.site || "")} + FIA classifications` : rs.provider === "wsk" ? "WSK result PDFs (wskarting.it)" : `official results page (${host(rs.url || "")})`;
     (by[where] = by[where] || []).push(r.name);
   }
+  // timing companies seen behind the live timing links we saved (a clue only: live timing isn't always where results are)
+  const lt: any[] = await db(`series?timing_url=not.is.null&id=neq.${seriesId}&select=name,timing_url`).catch(() => []) || [];
+  for (const r of lt) { const hh = host(r.timing_url); if (!hh) continue; if (/tsl-timing\.com|alkamel|natsoft|speedhive|mylaps|apex-timing|raceresult|wige|getraceresults|racemonitor|timing71|clubtiming/i.test(hh)) (by[`Live timing run by ${hh}`] = by[`Live timing run by ${hh}`] || []).push(r.name); }
   const lines = Object.entries(by).map(([w, n]) => `- ${w}: ${n.join(", ")}`);
   return lines.length ? `What we already know works (other championships, approved by the team). A hint only: check where THIS championship really publishes. If it uses one of these timing providers too, that's usually the best choice:\n${lines.join("\n")}\n` : "";
 }
@@ -1810,6 +1851,9 @@ async function resultsSourceDue() {
     if (p) continue;
     const [r] = await db(`check_runs?series_id=eq.${id}&kind=eq.results&summary=like.Results:*&ran_at=gte.${new Date(Date.now() - 7 * 864e5).toISOString()}&select=id&limit=1`).catch(() => [null]);
     if (r) continue;
+    // order: the championship's first check (calendar, links, live timing) has finished, so its clues can help
+    const [first] = await db(`check_runs?series_id=eq.${id}&kind=in.(discover,initial,monthly,weekly,manual)&result=neq.running&select=id&limit=1`).catch(() => [null]);
+    if (!first) continue;
     // a search that keeps failing: at most 3 tries a day (it used to retry every 15 minutes)
     const fails: any[] = await db(`check_runs?series_id=eq.${id}&kind=eq.results&result=eq.error&ran_at=gte.${new Date(Date.now() - 864e5).toISOString()}&select=id`).catch(() => []) || [];
     if (fails.length >= 3) continue;
@@ -1839,7 +1883,7 @@ async function resultsSourceStart(seriesId: string) {
 // the results reader for championships published on a web page or in PDFs: AI opens the page and copies the classification
 async function readResultsWeb(b: any) {
   const [series] = await db(`series?id=eq.${b.series_id}&select=id,name,short_name,results_source`);
-  const src = series?.results_source || {};
+  const src = { ...(series?.results_source || {}), ...(okUrl(b.url) ? { url: b.url, example_url: okUrl(b.example_url) ? b.example_url : null } : {}) };
   const user = `Championship: ${series.name}
 Where its official results are published: ${src.url}${src.example_url ? `\nExample of one session's classification (same site): ${src.example_url}` : ""}
 Find the official classification of this session: ${b.event_name} (${b.date}) – ${b.label} (${b.type}).${Array.isArray(b.classes) && b.classes.length ? `\nWe only need these classes/categories: ${b.classes.join(", ")} (if the results are split by category, open each of these and give their rows, with "cls" set to the category).` : ""}

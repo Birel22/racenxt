@@ -289,6 +289,68 @@ function f2Embedded(page: string) {
   return out.sort((a, b) => (a.pos ?? 999) - (b.pos ?? 999));
 }
 
+// ---------- TSL Timing (tsl-timing.com): BTCC and support, British GT, British Superbikes, clubs… ----------
+// The group's page (/Results/<club>/<year>) lists every round with its dates; a round's page has one section per
+// championship (its name as a heading) and one PDF per session ("Qualifying", "Race 1 Result"…). Free: the PDF is
+// read as text; only a PDF whose layout can't be read goes to the AI (about 1 cent).
+const TSL = "https://www.tsl-timing.com";
+function tslDates(txt: string, y: number) {
+  const m = txt.match(/(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3})[a-z]*\s*(?:(\d{4}))?\s*-\s*(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3})[a-z]*\s+(\d{4})/);
+  if (m && MON[m[2].toLowerCase()] && MON[m[5].toLowerCase()]) return { start: `${m[3] || m[6]}-${MON[m[2].toLowerCase()]}-${m[1].padStart(2, "0")}`, end: `${m[6]}-${MON[m[5].toLowerCase()]}-${m[4].padStart(2, "0")}` };
+  const one = txt.match(/(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3})[a-z]*\s+(\d{4})/);
+  if (one && MON[one[2].toLowerCase()]) { const d = `${one[3]}-${MON[one[2].toLowerCase()]}-${one[1].padStart(2, "0")}`; return { start: d, end: d }; }
+  return null;
+}
+const words = (t: string) => new Set(norm(t).split(" ").filter(w => w.length >= 2 && !["the", "of", "by", "fia", "certified", "championship", "series", "cup"].includes(w)));
+function tslSection(page: string, want: string[]) {
+  // the championship's section: the heading sharing the most words with our names (sponsors in the title change every year)
+  let best: any = null;
+  for (const part of page.split(/class=["']championshipDiv["']/).slice(1)) {
+    const h = strip(part.match(/<h3>([\s\S]*?)<\/h3>/)?.[1] || ""); if (!h) continue;
+    const hw = words(h);
+    const sc = Math.max(...want.map(w => { const ww = [...words(w)]; return ww.length ? ww.filter(x => hw.has(x)).length / ww.length : 0; }));
+    if (sc > (best?.sc || 0)) best = { sc, head: h, links: [...part.matchAll(/<a[^>]*class=["']sessionName["'][^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)].map(m => ({ url: new URL(m[1].replace(/&amp;/g, "&"), TSL).href, label: strip(m[2]) })) };
+  }
+  return best && best.sc >= 0.75 ? best : null;
+}
+function tslPick(o: any, links: any[]) {
+  const ok = links.filter(l => !/grid|points|standing|lap ?chart|analysis|entry|timetable|bulletin/i.test(l.label));
+  const base = (t: string) => norm(t.replace(/\b(result|results|classification|final)\b/gi, ""));
+  const hit = ok.find(l => base(l.label) === norm(o.label)) || ok.filter(l => sessMatch(o, l.label)).sort((a, b) => a.label.length - b.label.length)[0];
+  if (hit) return hit;
+  // "FP 1" when the timing site has a single, unnumbered "Free Practice": the only one of that kind
+  const same = ok.filter(l => !/\d/.test(l.label) && sessMatch({ ...o, label: o.label.replace(/\d+/g, "").trim() }, l.label));
+  return same.length === 1 ? same[0] : null;
+}
+async function tslSessions(series: any, src: any, events: any[], years: number[]) {
+  const [sec] = await db(`agent_secrets?key=eq.cron&select=value`);
+  const want = [src.championship, series.name, series.short_name].filter(Boolean);
+  const out: any[] = [];
+  for (const y of years) {
+    const r = await fetch(`${TSL}/Results/${src.club}/${y}`, { headers: { "user-agent": "Mozilla/5.0" } }); if (!r.ok) continue;
+    const rounds = [...(await r.text()).matchAll(/<a href="\/event\/(\d+)"[\s\S]*?<i>([^<]+)<\/i>/g)].map(m => ({ id: m[1], ...(tslDates(m[2], y) || {}) })).filter((x: any) => x.end);
+    for (const ev of events.filter(e => +(e.start_date || "").slice(0, 4) === y || +(e.end_date || "").slice(0, 4) === y)) {
+      const rd: any = rounds.find((x: any) => x.end >= ev.start_date && x.start <= addDays(ev.end_date || ev.start_date, 1)); if (!rd) continue;
+      const url = `${TSL}/event/${rd.id}`;
+      let sect: any = undefined;
+      const section = async () => { if (sect === undefined) { const p = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" } }); sect = p.ok ? tslSection(await p.text(), want) : null; } return sect; };
+      const ours: any[] = ev._sessions || await db(`sessions?event_id=eq.${ev.id}&type=in.(practice,qualifying,race,warmup)&select=id,type,label,local_start&order=local_start`);
+      for (const o of ours) out.push({ event_id: ev.id, folder: `tsl-${rd.id}-${norm(o.label).replace(/\s/g, "-")}`, label: o.label, type: o.type, date: o.local_start.slice(0, 10), when: o.local_start.slice(0, 16), load: async () => {
+        const sc = await section(); if (!sc) return null;
+        const l = tslPick(o, sc.links); if (!l) return null;
+        const rows = await pdfRows(l.url);
+        if (rows.length >= 3 && !looksWrong(rows)) return { url: l.url, official: !/provisional/i.test(l.label), source: `TSL ${sc.head}: ${l.label}`, rows };
+        // a layout the free reader can't follow: the AI reads that one PDF
+        const res = await fetch(`${SB}/functions/v1/agent`, { method: "POST", headers: { "x-cron-secret": sec.value, "Content-Type": "application/json" }, body: JSON.stringify({ action: "read_pdfs", series_id: series.id, urls: [l.url], what: `${sc.head}, ${ev.name}, ${l.label}` }) });
+        const j = await res.json().catch(() => null);
+        if (!j?.found || !j.rows?.length) return null;
+        return { url: l.url, official: !!j.final, ai: true, source: `TSL ${sc.head}: ${l.label} (PDF read by AI)`, rows: j.rows.map((x: any) => { const st = ["classified", "dnf", "dns", "dsq", "nc"].includes(x.status) ? x.status : "classified"; return { pos: x.pos ?? null, pic: st === "classified" ? x.pos ?? null : null, num: carNo(x.num), cls: "", status: st, drivers: norm(x.drivers) }; }) };
+      } });
+    }
+  }
+  return out;
+}
+
 // ---------- generic free readers: any results page with tables or PDF classifications ----------
 // Tried before the AI reader. From the championship's results page: follow the link that matches this race
 // (its name, round or dates), then the one that matches this session, and read a classification table or PDF there.
@@ -382,17 +444,17 @@ async function genericRead(src: any, ev: any, o: any, get: Getter) {
   return null;
 }
 // championships that only show results inside a browser: the same free reading, on pages a real browser opened
-async function browserSessions(series: any, events: any[]) {
+async function browserSessions(series: any, events: any[], src: any = series.results_source) {
   const out: any[] = [];
   for (const ev of events) {
     const ours: any[] = ev._sessions || await db(`sessions?event_id=eq.${ev.id}&type=in.(practice,qualifying,race,warmup)&select=id,type,label,local_start&order=local_start`);
-    for (const o of ours) out.push({ event_id: ev.id, folder: `br-${o.id}`, label: o.label, type: o.type, date: o.local_start.slice(0, 10), when: o.local_start.slice(0, 16), load: async () => Deno.env.get("BROWSERLESS_TOKEN") ? await genericRead(series.results_source, ev, o, browserGet) : null });
+    for (const o of ours) out.push({ event_id: ev.id, folder: `br-${o.id}`, label: o.label, type: o.type, date: o.local_start.slice(0, 10), when: o.local_start.slice(0, 16), load: async () => Deno.env.get("BROWSERLESS_TOKEN") ? await genericRead(src, ev, o, browserGet) : null });
   }
   return out;
 }
 
 // ---------- any other championship: its results page, read by AI (the agent function) ----------
-async function webSessions(series: any, events: any[]) {
+async function webSessions(series: any, events: any[], src: any = series.results_source) {
   const [sec] = await db(`agent_secrets?key=eq.cron&select=value`);
   const cl: any[] = await db(`entries?series_id=eq.${series.id}&show_results=eq.true&select=category`).catch(() => []) || [];
   const classes = [...new Set(cl.map(c => c.category).filter(Boolean))];   // the categories our athletes race in (karting: one results PDF per category)
@@ -406,13 +468,13 @@ async function webSessions(series: any, events: any[]) {
       if (have.some(h => h.session_key === key)) continue;   // final result already in: no more AI reading
       out.push({ event_id: ev.id, folder: key, label: o.label, type: o.type, date: o.local_start.slice(0, 10), when: o.local_start.slice(0, 16), load: async () => {
         // free first: a classification table or PDF found on the results page; the AI only when that finds nothing usable
-        if (o.id !== ev.id) { const g = await genericRead(series.results_source, ev, o, plainGet); if (g && !looksWrong(g.rows)) return g; }
-        const r = await fetch(`${SB}/functions/v1/agent`, { method: "POST", headers: { "x-cron-secret": sec.value, "Content-Type": "application/json" }, body: JSON.stringify({ action: "read_results", series_id: series.id, event_name: ev.name, date: o.local_start.slice(0, 10), label: o.label, type: o.type, classes: classes }) });
+        if (o.id !== ev.id) { const g = await genericRead(src, ev, o, src.needs_browser && Deno.env.get("BROWSERLESS_TOKEN") ? browserGet : plainGet); if (g && !looksWrong(g.rows)) return g; }
+        const r = await fetch(`${SB}/functions/v1/agent`, { method: "POST", headers: { "x-cron-secret": sec.value, "Content-Type": "application/json" }, body: JSON.stringify({ action: "read_results", series_id: series.id, url: src.url, example_url: src.example_url || null, event_name: ev.name, date: o.local_start.slice(0, 10), label: o.label, type: o.type, classes: classes }) });
         const j = await r.json().catch(() => null);
         if (!j?.found || !j.rows?.length) return null;
         // only official places: the result must come from the championship's own results site (same domain), never a news site
         const site = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, "").split(".").slice(-2).join("."); } catch (_) { return ""; } };
-        const okSites = [series.results_source?.url, series.results_source?.example_url].filter(Boolean).map(site);
+        const okSites = [src.url, src.example_url].filter(Boolean).map(site);
         if (j.url && !okSites.includes(site(j.url))) return null;
         const seen = new Map<string, number>();
         return { url: j.url, official: !!j.final, ai: true, source: "Read by AI", rows: j.rows.map((x: any) => {
@@ -486,19 +548,31 @@ async function athletes(seriesId: string, years: number[], names?: string[]) {
 const lastName = (p: any) => norm(p.last_name || String(p.display_name || "").split(/\s+/).slice(-1)[0]);
 const sameCls = (a: string, b: string) => { const x = norm(a).replace(/\s/g, ""), y = norm(b).replace(/\s/g, ""); return !x || !y || x === y || x.includes(y) || y.includes(x); };
 
+async function sessionsFor(series: any, src: any, events: any[], years: number[]): Promise<any[] | null> {
+  if (src.provider === "alkamel" && src.client && src.folder) {
+    const files = await akFiles(src.client, years);
+    return akSessions(files, src.folder).map(s => ({ ...s, load: async () => { const p = akPick(s); if (!p) return null; const r = await fetch(p.url); if (!r.ok) return null; return { rows: readClassification(await r.text()), official: p.official, url: p.url }; } }));
+  }
+  if (src.provider === "tsl" && src.club) return await tslSessions(series, src, events, years);
+  if (src.provider === "f1web") return await f1Sessions(events, years);
+  if (src.provider === "f2web" && src.site) return await f2Sessions(src.site, events, years, src.fia, src.fia_rounds || {}, src.fia_calendar);
+  if (src.provider === "web" && src.url) return await webSessions(series, events, src);
+  if (src.provider === "wsk" && src.url) return await wskSessions(series, src.url, events);
+  if (src.provider === "browser" && src.url) return await browserSessions(series, events, src);
+  return null;
+}
 async function processSeries(series: any, events: any[], runId?: string, opt: { dry?: boolean; entryYear?: number; names?: string[]; sample?: boolean } = {}) {
   const src = series.results_source || {};
   const years = [...new Set(events.map(e => e.year || +e.start_date.slice(0, 4)))];
-  let sessions: any[];
-  if (src.provider === "alkamel" && src.client && src.folder) {
-    const files = await akFiles(src.client, years);
-    sessions = akSessions(files, src.folder).map(s => ({ ...s, load: async () => { const p = akPick(s); if (!p) return null; const r = await fetch(p.url); if (!r.ok) return null; return { rows: readClassification(await r.text()), official: p.official, url: p.url }; } }));
-  } else if (src.provider === "f1web") sessions = await f1Sessions(events, years);
-  else if (src.provider === "f2web" && src.site) sessions = await f2Sessions(src.site, events, years, src.fia, src.fia_rounds || {}, src.fia_calendar);
-  else if (src.provider === "web" && src.url) sessions = await webSessions(series, events);
-  else if (src.provider === "wsk" && src.url) sessions = await wskSessions(series, src.url, events);
-  else if (src.provider === "browser" && src.url) sessions = await browserSessions(series, events);
-  else return { skipped: "no results source" };
+  const sessions = await sessionsFor(series, src, events, years);
+  if (!sessions) return { skipped: "no results source" };
+  // the backup place (usually the official website): tried for a session the main place doesn't give
+  if (src.backup) {
+    const bk = (await sessionsFor(series, src.backup, events, years).catch(() => null)) || [];
+    const near = (a: any, b: any) => (a.event_id ? a.event_id === b.event_id : a.date === b.date) && a.type === b.type && Math.abs(Date.parse(a.when + ":00Z") - Date.parse(b.when + ":00Z")) <= 3 * 36e5;
+    for (const s of sessions) s._alt = bk.filter(b => near(s, b)).sort((a, b) => Math.abs(Date.parse(a.when + ":00Z") - Date.parse(s.when + ":00Z")) - Math.abs(Date.parse(b.when + ":00Z") - Date.parse(s.when + ":00Z")))[0];
+    for (const b of bk) if (!sessions.some(s => near(s, b))) sessions.push(b);
+  }
   const ath = await athletes(series.id, opt.entryYear ? [opt.entryYear] : years, opt.names);
   const out = { sessions: 0, published: 0, unchanged: 0, missing: [] as string[], found: [] as any[], log: [] as any[] };
   if (!ath.length && !opt.sample) return { ...out, note: "no subscribed athlete in this championship" };
@@ -515,6 +589,7 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
     for (const s of evSess) {
       let got: any = null;
       try { got = await s.load(); } catch (_) { got = null; }
+      if ((!got || !got.rows?.length) && s._alt) { try { got = await s._alt.load(); if (got) got.source = `Backup: ${got.source || "official website"}`; } catch (_) { got = null; } }
       if (!got || !got.rows.length) { out.missing.push(`${ev.name}: ${s.label}`); out.log.push({ race: ev.name, session: s.label, rows: 0 }); if (opt.sample) { const sm = (out as any).sample = (out as any).sample || { race: ev.name, date: ev.start_date, sessions: [] }; sm.sessions.push({ session: s.label, none: true }); } continue; }
       // quick checks before anything is published: a real classification has several cars and positions that don't repeat
       const bad = looksWrong(got.rows, s.folder.startsWith("wsk-"));   // karting prefinals A and B share positions
@@ -558,7 +633,7 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
 }
 
 async function run(seriesId: string, filter: string, kind = "results") {
-  const [series] = await db(`series?id=eq.${seriesId}&select=id,name,results_source`);
+  const [series] = await db(`series?id=eq.${seriesId}&select=id,name,short_name,results_source`);
   if (!series) return { error: "championship not found" };
   const events: any[] = await db(`events?series_id=eq.${seriesId}&owner_profile_id=is.null&${filter}&select=id,name,year,round,start_date,end_date&order=start_date`);
   if (!events.length) return { series: series.name, note: "no races" };
@@ -586,7 +661,7 @@ function dueNow(endUtc: number, last: number | null, now = Date.now(), ai = fals
   return since >= 23.5 * 36e5;
 }
 async function due() {
-  const list: any[] = await db(`series?results_source=not.is.null&select=id,name,results_source`);
+  const list: any[] = await db(`series?results_source=not.is.null&select=id,name,short_name,results_source`);
   if (!list.length) return { checked: [] };
   // results switched back on for a championship: fill in this season's finished races once
   const refill: any[] = await db(`results_refill?select=entry_id,entries(series_id,year)`).catch(() => []) || [];
@@ -635,7 +710,7 @@ Deno.serve(async (req: Request) => {
     if (b.action === "due") return json(await due());
     if (b.action === "series") { const y = +b.year || new Date().getUTCFullYear(); return json(await run(String(b.series_id), `year=eq.${y}&start_date=lte.${today()}`, "results")); }
     if (b.action === "sample") {   // setup test of a recipe (b.src) on the championship's last finished races: writes nothing
-      const [series] = await db(`series?id=eq.${b.series_id}&select=id,name,results_source`);
+      const [series] = await db(`series?id=eq.${b.series_id}&select=id,name,short_name,results_source`);
       if (!series) return json({ error: "championship not found" }, 404);
       if (b.src) series.results_source = b.src;
       let events: any[] = (await db(`events?series_id=eq.${b.series_id}&owner_profile_id=is.null&end_date=lt.${today()}&select=id,name,year,round,start_date,end_date&order=start_date.desc&limit=2`)).reverse();
@@ -653,7 +728,7 @@ Deno.serve(async (req: Request) => {
       return json({ series: series.name, ...r });
     }
     if (b.action === "test") {   // dry run: shows what would be published, writes nothing
-      const [series] = await db(`series?id=eq.${b.series_id}&select=id,name,results_source`);
+      const [series] = await db(`series?id=eq.${b.series_id}&select=id,name,short_name,results_source`);
       const events: any[] = await db(`events?series_id=eq.${b.series_id}&owner_profile_id=is.null&year=eq.${+b.year}&start_date=lte.${today()}&select=id,name,year,round,start_date,end_date&order=start_date`);
       return json({ series: series?.name, ...(await processSeries(series, events, undefined, { dry: true, entryYear: +b.entry_year || undefined, names: Array.isArray(b.names) ? b.names : undefined })) });
     }

@@ -185,6 +185,7 @@
   .rs-l{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:13px;padding:2px 0}
   .rs-test{margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:13px}.rs-test.bad{border-color:var(--bad)}.rs-tt{margin:6px 0;border-collapse:collapse}.rs-tt td{padding:2px 12px 2px 0}
   .rs-ts{margin-top:8px;font-size:13px}
+  .rs-bk{margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)}
   .rs-miss{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
   .rs-s{min-width:96px;color:var(--dim)}
   .rs-n{font-variant-numeric:tabular-nums}
@@ -755,14 +756,16 @@ const rsSample = sm => !sm ? "" : sm.none ? `<div class="rs-test bad"><b>Test on
 const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch(e){ return u || ""; } };
 function resultsPlaces(rs, y){
   if (!rs) return [];
+  const bk = r => r.backup ? resultsPlaces({ ...r.backup }, y).map(p => ({ ...p, t: "Backup · " + p.t })) : [];
   const P = (t, u, d) => ({ t, u, d });
   switch (rs.provider){
     case "f2web": return [
       rs.fia && P("FIA official classification", `https://www.fia.com/events/${rs.fia}/season-${y}/${rs.fia_calendar || ""}`, `Full results of every session. ${rs.fia_calendar ? "Rounds are matched by their dates on the FIA calendar, so a different round name doesn't matter." : "Rounds are matched by name (no FIA calendar page set)."}`),
       P(`Results data of ${hostOf(rs.site)}`, `${rs.site}/en/racing/${y}`, "Every session, practice included, from the data the site's own pages load. Used for practice, and while the FIA page isn't out yet.") ].filter(Boolean);
-    case "alkamel": return [P(`Al Kamel official result files`, rs.url || `https://${rs.client}.alkamelsystems.com/`, `Folder “${rs.folder}”. Read exactly, no AI.`)];
+    case "alkamel": return [P(`Al Kamel official result files`, rs.url || `https://${rs.client}.alkamelsystems.com/`, `Folder “${rs.folder}”. Read exactly, no AI.`), ...bk(rs)];
+    case "tsl": return [P(`TSL Timing result PDFs`, rs.url, `Section “${rs.championship}”. Read for free; AI only for a PDF it can't read.`), ...bk(rs)];
     case "f1web": return [P("Formula 1 official results", "https://www.formula1.com/en/results", "Read exactly, no AI.")];
-    case "web": return [P(`Results page on ${hostOf(rs.url)}`, rs.url, "Free first: a classification table or PDF found for the race and session. AI only when that finds nothing usable.")];
+    case "web": return [P(`Results page on ${hostOf(rs.url)}`, rs.url, rs.needs_browser ? "Sessions behind tabs: free with the server browser once set up, AI until then." : "Free first: a classification table or PDF found for the race and session. AI only when that finds nothing usable."), ...bk(rs)];
     case "wsk": return [P(`Results page on ${hostOf(rs.url)}`, rs.url, rs.how || "PDFs read by AI.")];
     case "browser": return [P(`Results on ${hostOf(rs.url)}`, rs.url, "Opened in a real browser (Browserless, free plan), then read like a normal results page. Needs the BROWSERLESS_TOKEN secret in Supabase.")];
     default: return rs.url ? [P(hostOf(rs.url), rs.url, rs.how || "")] : [];
@@ -1529,7 +1532,8 @@ async function review(slug){
         : p.kind === "cars" ? carsView(p) + `<div class="now" hidden></div>`
         : p.kind === "class_format" ? classFormatView(p) + `<div class="now" hidden></div>`
         : p.kind === "series_status" ? seriesStatusView(p)
-        : p.kind === "results_source" ? `<div class="rv-col prop"><div class="rv-ch">Where the agent will read the results</div><div class="pv"><div style="margin:2px 0"><span class="muted">Results page:</span> ${linkHtml(pl.url)}</div>${pl.example_url ? `<div style="margin:2px 0"><span class="muted">Example it opened:</span> ${linkHtml(pl.example_url)}</div>` : ""}${pl.tier ? `<div style="margin:6px 0 0"><span class="muted">Level:</span> <b>${esc(pl.tier)}</b></div>` : ""}<div style="margin:6px 0 0"><span class="muted">How:</span> ${esc(pl.how || pl.provider)}</div>${pl.repair ? `<div style="margin:6px 0 0"><span class="chip warn">Repair</span> <span class="muted">${esc(pl.repair)}</span></div>` : ""}${rsSample(pl.sample)}</div></div>`
+        : p.kind === "results_source" ? `<div class="rv-col prop"><div class="rv-ch">Where the agent will read the results</div><div class="pv"><div style="margin:2px 0"><span class="muted">Results page:</span> ${linkHtml(pl.url)}</div>${pl.example_url ? `<div style="margin:2px 0"><span class="muted">Example it opened:</span> ${linkHtml(pl.example_url)}</div>` : ""}${pl.tier ? `<div style="margin:6px 0 0"><span class="muted">Level:</span> <b>${esc(pl.tier)}</b></div>` : ""}<div style="margin:6px 0 0"><span class="muted">How:</span> ${esc(pl.how || pl.provider)}</div>${pl.repair ? `<div style="margin:6px 0 0"><span class="chip warn">Repair</span> <span class="muted">${esc(pl.repair)}</span></div>` : ""}${rsSample(pl.sample)}
+          ${pl.backup ? `<div class="rs-bk"><div class="rv-ch">Backup: ${esc(pl.backup.how || pl.backup.provider)}</div><div style="margin:2px 0"><span class="muted">Results page:</span> ${linkHtml(pl.backup.url)}</div>${pl.backup.tier ? `<div style="margin:2px 0"><span class="muted">Level:</span> ${esc(pl.backup.tier)}</div>` : ""}${rsSample(pl.backup.sample)}</div>` : ""}</div></div>`
         : p.kind === "series_links" ? rvDiff("Loading…", linkPick(pl, SERIES_LK))
         : p.kind === "watch_link" ? rvDiff("Loading…", linkPick(pl, RACE_LK))
         : p.kind === "timetable" ? `<div class="tz-note">${tzLine(p.events?.venues?.timezone, p.events?.start_date)}</div>${rvDiff("Loading…", ttTable(pl.sessions || []))}<div class="rv-legend"><i></i>New or changed</div>`

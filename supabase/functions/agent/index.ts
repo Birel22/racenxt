@@ -99,6 +99,13 @@ async function claude(model: string, system: string, user: string, maxFetch: num
     }
     messages.push({ role: "assistant", content: j.content });
     if (j.stop_reason === "pause_turn") continue;
+    // the AI asked for a tool we don't give it (only web search and page opening exist here): say so and let it go on
+    const asked = (j.content || []).filter((b: any) => b.type === "tool_use");
+    if (j.stop_reason === "tool_use" && asked.length) {
+      trace.searches.push(`(asked for unavailable tool: ${asked.map((b: any) => b.name).join(", ")})`);
+      messages.push({ role: "user", content: asked.map((b: any) => ({ type: "tool_result", tool_use_id: b.id, is_error: true, content: "This tool isn't available. Use web_search and web_fetch only, then give your final answer in the JSON format asked." })) });
+      continue;
+    }
     text = (j.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n");
     if (!text.trim()) throw new Error(`AI gave no answer (stop: ${j.stop_reason}${j.stop_details ? " " + JSON.stringify(j.stop_details).slice(0, 160) : ""}; parts: ${(j.content || []).map((b: any) => b.type).join(",") || "none"})`);
     break;

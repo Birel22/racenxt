@@ -8,7 +8,7 @@
   // a season across two calendar years is stored under its last year: 2027 → "2026-2027"
   const SEASON = (s, y) => s?.split_season ? `${y - 1}-${y}` : String(y);
   // cars and bikes: the words follow the championship's discipline (Car, Motorcycle, Kart)
-  const VNOUN = s => ({ motorbikes: "motorcycle", karting: "kart" })[s?.sport] || "car";
+  const VNOUN = s => ({ motorbikes: "motorcycle", dirtbike: "motorcycle", karting: "kart" })[s?.sport] || "car";
   const CAP = t => t.charAt(0).toUpperCase() + t.slice(1);
   const COLORS = ["#FF5A1F", "#E8352F", "#F2B20F", "#5FCF6E", "#1FB5A8", "#2F80ED", "#7B61FF", "#D946EF", "#F4F4F2", "#8A8D96"];
   const HM = t => (window.RNX_U ? RNX_U.hm(t) : t);

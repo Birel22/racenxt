@@ -9,7 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
 <script src="../config.js?v=ed935135"></script>
 <script src="../rnx-auth.js?v=2c05f8b4"></script>
-<script src="../rnx-ui.js?v=3f38f8d0"></script>
+<script src="../rnx-ui.js?v=cb447bdb"></script>
 <style>
   :root{--bg:#0b0c0f;--side:#101115;--panel:#15161b;--panel2:#1b1c22;--line:#26282e;--line2:#33363d;--text:#f4f4f2;--dim:#a9abb2;--mute:#7d808a;--acc:#FF5A1F;--good:#5fcf6e;--warn:#f2b20f;--bad:#e8352f;--side-w:232px}
   *{box-sizing:border-box}
@@ -1466,7 +1466,7 @@ function reviewSpecs(){
             ${line("Engine", fmtSpec.engine(sp), true, sp, "engine")}
             ${line("Hybrid", sp.hybrid, false, sp, "hybrid")}
             ${line("Power", fmtSpec.power(sp), true, sp, "power")}
-            ${(sp.kind || v.kind) === "bike" ? "" : line("Drivetrain", sp.drivetrain ? DRIVE[sp.drivetrain] : "", true)}
+            ${/bike/.test(sp.kind || v.kind || "") ? "" : line("Drivetrain", sp.drivetrain ? DRIVE[sp.drivetrain] : "", true)}
             ${line("Gearbox", fmtSpec.gearbox(sp), false, sp, "gearbox")}
             ${line("Weight", fmtSpec.weight(sp), true, sp, "weight")}
             ${line("Top speed", fmtSpec.top(sp), false, sp, "top_speed")}
@@ -2012,12 +2012,12 @@ const fmtSpec = {
   power: s => s.power_hp ? `${s.power_approx ? "≈ " : ""}${nf(s.power_hp)} hp (${nf(Math.round(s.power_hp * 0.7457))} kW)` : "",
   gearbox: s => [s.gears ? `${s.gears}-speed` : "", s.gearbox_detail].filter(Boolean).join(" "),
   weight: s => s.weight_kg ? `${nf(s.weight_kg)} kg` : "",
-  dimensions: s => (s.length_mm && s.width_mm && s.height_mm) ? `${nf(s.length_mm)} × ${nf(s.width_mm)} × ${nf(s.height_mm)} mm${s.wheelbase_mm ? `, wheelbase ${nf(s.wheelbase_mm)} mm` : ""}` : s.wheelbase_mm && s.kind === "bike" ? `Wheelbase ${nf(s.wheelbase_mm)} mm` : "",
+  dimensions: s => (s.length_mm && s.width_mm && s.height_mm) ? `${nf(s.length_mm)} × ${nf(s.width_mm)} × ${nf(s.height_mm)} mm${s.wheelbase_mm ? `, wheelbase ${nf(s.wheelbase_mm)} mm` : ""}` : s.wheelbase_mm && /bike/.test(s.kind || "") ? `Wheelbase ${nf(s.wheelbase_mm)} mm` : "",
   top: s => s.top_speed_kmh ? `${s.top_speed_kmh} km/h` : ""
 };
 // does a library car still miss a required figure of the sheet?
 // electric (Formula E, MotoE…): no displacement or engine layout needed
-const specsMissing = v => (v.kind === "bike" ? SPEC_REQ_BIKE : SPEC_REQ).filter(k => !(v.engine_aspiration === "electric" && (k === "engine_cc" || k === "engine_layout")) && (v[k] == null || v[k] === ""));
+const specsMissing = v => (/bike/.test(v.kind || "") ? SPEC_REQ_BIKE : SPEC_REQ).filter(k => !(v.engine_aspiration === "electric" && (k === "engine_cc" || k === "engine_layout")) && (v[k] == null || v[k] === ""));
 // library cars that miss specs and nobody has chosen yet who looks them up (names: only these cars)
 const specsUndecided = names => { const want = names && new Set(names.map(n => String(n).trim().toLowerCase()));
   return D.vehicles.filter(v => v.status === "approved" && !v.specs_by && v.category !== "kart chassis" && !v.specs_pending && specsMissing(v).length && (!want || want.has(v.name.trim().toLowerCase()))); };

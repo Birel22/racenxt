@@ -1050,7 +1050,7 @@ Never racing games, simulators, fan wikis, forums, sellers or classified ads. An
 The sheet:
 - name: the manufacturer's real model name, with the brand as the manufacturer writes it ("Cadillac V-Series.R", "BMW M4 GT3 Evo"), never a championship's class name ("LMGT3"). If the name we give you is not the real model name, put the real one in "suggested_name"; otherwise null.
 - manufacturer: the brand only ("Cadillac", "ORECA", "Ligier").
-- kind: what the vehicle is: "proto" (prototype: Hypercar, LMDh, GTP, LMP2, LMP3), "gt" (GT car), "formula" (single-seater), "kart" or "bike".
+- kind: what the vehicle is: "proto" (prototype: Hypercar, LMDh, GTP, LMP2, LMP3), "gt" (GT car), "formula" (single-seater), "kart", "bike" (road racing motorcycle) or "dirtbike" (motocross, enduro, sand racing).
 - engine: required.
   · engine_cc: displacement in cc (cm³), a whole number (a 5.5 L engine is 5500, a 125 cc kart engine is 125).
   · engine_layout: one of V6, V8, V10, V12, inline-3, inline-4, inline-6, flat-4, flat-6, V4, V-twin, parallel-twin, single-cylinder.
@@ -1074,7 +1074,7 @@ Rules:
 const specsPrompt = (c: any) => `Car: ${c.name}${c.manufacturer ? ` (manufacturer: ${c.manufacturer})` : ""}
 ${(c.classes || []).length ? `Races in classes: ${c.classes.join(", ")}\n` : ""}${c.kind ? `Kind set in our app: ${c.kind} (correct it if wrong)\n` : ""}${c.known ? `Already known (check, and keep unless a better source says otherwise): ${c.known}\n` : ""}Today: ${new Date().toISOString().slice(0, 10)}
 JSON schema:
-{"suggested_name": string|null, "manufacturer": string|null, "kind": "proto"|"gt"|"formula"|"kart"|"bike"|null,
+{"suggested_name": string|null, "manufacturer": string|null, "kind": "proto"|"gt"|"formula"|"kart"|"bike"|"dirtbike"|null,
  "engine_cc": number|null, "engine_layout": string|null, "engine_aspiration": "naturally aspirated"|"turbo"|"twin-turbo"|"supercharged"|"electric"|null, "engine_maker": string|null,
  "hybrid": string|null, "power_value": number|null, "power_unit": "hp"|"bhp"|"kW"|"PS"|null, "drivetrain": "rwd"|"awd"|"fwd"|null,
  "gears": number|null, "gearbox_detail": string|null, "weight_value": number|null, "weight_unit": "kg"|"lb"|null,
@@ -1083,7 +1083,7 @@ JSON schema:
  "notes": string}`;
 const LAYOUTS = ["V6", "V8", "V10", "V12", "inline-3", "inline-4", "inline-6", "flat-4", "flat-6", "V4", "V-twin", "parallel-twin", "single-cylinder", "single-motor", "dual-motor"];
 const ASPIRATION = ["naturally aspirated", "turbo", "twin-turbo", "supercharged", "electric"];
-const KINDS = ["proto", "gt", "formula", "kart", "bike"];
+const KINDS = ["proto", "gt", "formula", "kart", "bike", "dirtbike"];
 // the required figures of the sheet (gearbox, hybrid and wheelbase are not required)
 const SPEC_REQUIRED = ["kind", "engine_cc", "engine_layout", "engine_aspiration", "power_hp", "drivetrain", "weight_kg", "length_mm", "width_mm", "height_mm"];
 // turn the AI's answer into the sheet: numbers in our units, fixed words, anything out of range dropped

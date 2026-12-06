@@ -276,7 +276,7 @@ document.getElementById("list").addEventListener("click", e => { const b = e.tar
 // ===== Voitures / Cars =====
 // the vehicle's own icon (prototype, GT, single-seater, kart, motorbike), else the default car
 // motorcycle championships: "Bike" and "Specs" instead of "Car" and "Car specs"
-const isBike = k => (CARS[CAR_OF[k]] || {}).kind === "bike";
+const isBike = k => /bike/.test((CARS[CAR_OF[k]] || {}).kind || "");
 const carW = k => T(isBike(k) ? "bikeShort" : "carShort"), specW = k => T(isBike(k) ? "specsShort" : "carSpecs");
 const carIc = k => { const c = CARS[CAR_OF[k]], vk = window.RNX_VK; return vk && c && vk[c.kind] ? vk[c.kind].svg : CARICON; };
 const CARICON = '<svg class="car-ic" viewBox="-0.6 0.1 23.4 6.6" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"><path stroke-width="0.95" d="M0.3 5.1 L0.8 3.7 Q1.3 2.9 2.6 2.6 Q4.2 2.2 5.6 2.4 L6.7 2.5 L8.7 0.95 Q9.1 0.75 9.8 0.75 L11.4 0.75 Q12.6 0.8 13.6 1.5 L15.6 2.3 Q16.6 2.4 17.6 2.4 L21.9 2.8 L21.9 5.1 L20.5 5.1 A2.05 2.05 0 0 0 16.4 5.1 L7.3 5.1 A2.05 2.05 0 0 0 3.2 5.1 Z"/><path stroke-width="0.7" d="M11.6 0.8 L20.4 1.05 M20.2 1.05 L22.3 0.95 M21.9 1 L21.9 2.8 M20.6 1.1 L20.9 2.7"/><path stroke-width="0.6" d="M7.9 2.2 L9.4 1.35 L11.2 1.35"/><circle stroke-width="0.95" cx="5.25" cy="5.15" r="1.4"/><circle stroke-width="0.95" cx="18.45" cy="5.15" r="1.4"/></g></svg>';

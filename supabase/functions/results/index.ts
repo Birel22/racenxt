@@ -343,7 +343,9 @@ async function tslSessions(series: any, src: any, events: any[], years: number[]
       const url = `${TSL}/event/${rd.id}`;
       let sect: any = undefined;
       const section = async () => { if (sect === undefined) { const p = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" } }); sect = p.ok ? tslSection(await p.text(), want) : null; } return sect; };
-      const ours: any[] = ev._sessions || await db(`sessions?event_id=eq.${ev.id}&type=in.(practice,qualifying,race,warmup)&select=id,type,label,local_start&order=local_start`);
+      let ours: any[] = ev._sessions || await db(`sessions?event_id=eq.${ev.id}&type=in.(practice,qualifying,race,warmup)&select=id,type,label,local_start&order=local_start`);
+      // a past round added without its timetable: TSL's own list of sessions
+      if (!ours.length && rd.end < today()) { const sc = await section(); if (sc) ours = sc.links.filter((l: any) => !/grid|points|standing|lap ?chart|analysis|entry|timetable|bulletin|book/i.test(l.label)).map((l: any, i: number) => ({ id: `t${i}`, type: /warm/i.test(l.label) ? "warmup" : /practice|essais/i.test(l.label) ? "practice" : /qualif/i.test(l.label) && !/race/i.test(l.label) ? "qualifying" : "race", label: l.label.replace(/\s*(result|results|classification)$/i, "").trim(), local_start: `${rd.end}T12:00:00` })); }
       for (const o of ours) out.push({ event_id: ev.id, folder: `tsl-${rd.id}-${norm(o.label).replace(/\s/g, "-")}`, label: o.label, type: o.type, date: o.local_start.slice(0, 10), when: o.local_start.slice(0, 16), load: async () => {
         const sc = await section(); if (!sc) return null;
         const l = tslPick(o, sc.links); if (!l) return null;

@@ -196,7 +196,11 @@ async function f2Sessions(site: string, events: any[], years: number[], fia?: st
       for (const o of ours) out.push({ event_id: ev.id, folder: `f2-${rd.path.split("/").pop()}-${norm(o.label).replace(/\s/g, "-")}`, label: o.label, type: o.type, date: o.local_start.slice(0, 10), when: o.local_start.slice(0, 16), load: async () => {
         // practice: the site's own results data (every session, any time); the FIA has no practice page
         if (o.type === "practice" || o.type === "warmup") { const d = await f2Data(url, o); if (d) return d; }
-        // first the FIA's own results page for this session (every session, any time, with car numbers)
+        // first the site's own results data when it is the final version: it comes straight from the timing service
+        // and carries the stewards' later decisions (Abu Dhabi 2026: a disqualification the FIA page didn't show yet)
+        const site = await f2Data(url, o);
+        if (site?.official) return site;
+        // then the FIA's own results page for this session (every session, any time, with car numbers)
         let fiaNote = "", fiaTried = "";
         if (fia && o.type !== "practice" && o.type !== "warmup") {   // the FIA publishes no practice page: practice comes from the round page
           const kind = o.type === "qualifying" ? "qualifying-classification" : /sprint/i.test(o.label) ? "sprint-race-classification" : "feature-race-classification";
@@ -208,8 +212,9 @@ async function f2Sessions(site: string, events: any[], years: number[], fia?: st
               const { head, rows } = htmlTable(await fp.text());
               const iPos = head.findIndex(h => /^POS/.test(h)), iNo = head.findIndex(h => /^NR|^NO/.test(h)), iDrv = head.findIndex(h => /DRIVER/.test(h)), iTime = head.findIndex(h => /^TIME$/.test(h));
               if (iDrv >= 0 && rows.length) return { url: fu, official: true, source: "FIA classification", rows: rows.map(c => {
-                const pos = parseInt(c[iPos], 10), t = (iTime >= 0 ? c[iTime] : "") + " " + (c[iPos] || "");
-                const status = /\bDQ|DSQ/i.test(t) ? "dsq" : /\bDNS/i.test(t) ? "dns" : /\bDNF/i.test(t) ? "dnf" : isNaN(pos) ? "nc" : "classified";
+                // the FIA writes 999 as the position of cars not classified (the reason, DNF etc., sits in the gap column)
+                const p0 = parseInt(c[iPos], 10), pos = isNaN(p0) || p0 >= 900 ? NaN : p0, t = c.join(" ");
+                const status = /\bDQ\b|\bDSQ\b/i.test(t) ? "dsq" : /\bDNS\b/i.test(t) ? "dns" : /\bDNF\b/i.test(t) ? "dnf" : isNaN(pos) ? "nc" : "classified";
                 return { pos: isNaN(pos) ? null : pos, pic: isNaN(pos) ? null : pos, num: iNo >= 0 ? carNo(c[iNo]) : "", cls: "", status, drivers: norm(c[iDrv]) };
               }) };
             }
@@ -217,7 +222,7 @@ async function f2Sessions(site: string, events: any[], years: number[], fia?: st
           fiaNote = "FIA page not published yet"; fiaTried = fu;
         }
         // then the site's own results data, then the Results box of the round page
-        { const d = await f2Data(url, o); if (d) return { ...d, note: fiaNote, tried: fiaTried }; }
+        if (site) return { ...site, note: fiaNote, tried: fiaTried };
         const p = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" } }); if (!p.ok) return null;
         const page = await p.text(), i = page.indexOf(">Results</h2>"); if (i < 0) return null;
         const part = page.slice(i), shown = strip(part.match(/class="[^"]*_label"[^>]*>([^<]+)</)?.[1] || "");

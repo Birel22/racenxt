@@ -636,34 +636,31 @@ async function ffmSessions(series: any, url: string, events: any[]) {
       const key = `ffm-${round.split(" ")[0]}-${catKey(cat)}-${catKey(sess)}`;   // the number alone repeats ("130-Finale Or", "130-Chronos Groupe A")
       if (!files.has(key)) files.set(key, { key, url: href, cat, label: ffmLabel(sess.replace(/^\d+-/, "")), type: /chrono/i.test(sess) ? "qualifying" : "race" });
     }
-    // each PDF is read in its own call of this function (action ffm_pdf): text extraction is heavy, and one call
-    // has a small processing budget. The file's start time ("Départ") is only known once it's read.
-    // ffmoto.org slows down after many downloads in a row: a file that doesn't come is tried again after a pause
-    const read = async (u: string) => {
-      for (const wait of [0, 3000, 8000]) {
-        if (wait) await new Promise(ok => setTimeout(ok, wait));
-        const r = await fetch(`${SB}/functions/v1/results`, { method: "POST", headers: { "x-cron-secret": sec.value, "Content-Type": "application/json" }, body: JSON.stringify({ action: "ffm_pdf", url: u, ev: { start_date: ev.start_date, end_date: end } }) }).catch(() => null);
-        const j = r ? await r.json().catch(() => null) : null; if (j?.rows) return j;
-        console.log(`ffm: ${u.split("/").slice(-1)[0]} not read: ${r?.status} ${j?.error || ""}`);
-      }
-      return null;
-    };
-    const members = new Map<string, Promise<Map<string, string[]>>>();   // category → rider number → classes (read once)
+    // the PDFs are read by other calls of this function (action ffm_pdfs), a few per call: text extraction is heavy,
+    // one call has a small processing budget, and a call may only start ~20 others. All of a round's files at once,
+    // the first time one is needed; each sheet's start time ("Départ") is only known once it's read.
+    let all: Promise<Map<string, any>> | null = null;
+    const fetchAll = () => all = all || (async () => {
+      const urls = [...[...files.values()].map(f => f.url), ...[...lists.values()].flat().map(l => l.url)], got = new Map<string, any>();
+      const batches: string[][] = []; for (let k = 0; k < urls.length; k += 6) batches.push(urls.slice(k, k + 6));
+      await Promise.all(batches.map(async b => {
+        const r = await fetch(`${SB}/functions/v1/results`, { method: "POST", headers: { "x-cron-secret": sec.value, "Content-Type": "application/json" }, body: JSON.stringify({ action: "ffm_pdfs", urls: b, ev: { start_date: ev.start_date, end_date: end } }) }).catch(() => null);
+        const j = r ? await r.json().catch(() => null) : null;
+        for (const u of b) if (j?.[u]?.rows) got.set(u, j[u]); else console.log(`ffm: ${decodeURIComponent(u.split("/").pop() || "")} not read: ${r?.status} ${j?.[u]?.error || j?.error || ""}`);
+      }));
+      return got;
+    })();
     for (const f of files.values()) {
       const s: any = { event_id: ev.id, folder: f.key, label: f.label, type: f.type, date: ev.start_date, when: `${ev.start_date}T00:00` };
       s.load = async () => {
-        const j = await read(f.url); if (!j?.rows) return null;
+        const got = await fetchAll(), j = got.get(f.url); if (!j) return null;
         s.when = j.when; s.date = j.when.slice(0, 10);
         // a sheet without a class column, in a category that has classes: each rider's class from the class standings
         // of the same round, then the position counted inside each class. A rider in none of them is in the main class.
         const ls = lists.get(f.cat) || [];
         if (ls.length && !j.rows.some((r: any) => r.cls)) {
-          if (!members.has(f.cat)) members.set(f.cat, (async () => {
-            const m = new Map<string, string[]>();
-            for (const l of ls) for (const r of (await read(l.url))?.rows || []) if (r.num) (m.get(r.num) || m.set(r.num, []).get(r.num)!).push(l.cls);
-            return m;
-          })());
-          const m = await members.get(f.cat)!, seen = new Map<string, number>();
+          const m = new Map<string, string[]>(), seen = new Map<string, number>();
+          for (const l of ls) for (const r of got.get(l.url)?.rows || []) if (r.num) (m.get(r.num) || m.set(r.num, []).get(r.num)!).push(l.cls);
           for (const r of j.rows) {
             const cs = m.get(r.num) || [];
             r.cls = cs[0] || "";
@@ -880,7 +877,7 @@ Deno.serve(async (req: Request) => {
   if (!ok) return json({ error: "not allowed" }, 403);
   try {
     if (b.action === "due") return json(await due());
-    if (b.action === "ffm_pdf" && cron) return json(await ffmPdf(String(b.url), b.ev || {}));
+    if (b.action === "ffm_pdfs" && cron) { const out: any = {}; for (const u of (b.urls || []).slice(0, 8)) out[u] = await ffmPdf(String(u), b.ev || {}).catch(e => ({ error: String(e) })); return json(out); }
     if (b.action === "series") { const y = +b.year || new Date().getUTCFullYear(); return json(await run(String(b.series_id), `year=eq.${y}&start_date=lte.${today()}`, "results")); }
     if (b.action === "sample") {   // setup test of a recipe (b.src) on the championship's last finished races: writes nothing
       const [series] = await db(`series?id=eq.${b.series_id}&select=id,name,short_name,results_source`);

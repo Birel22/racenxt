@@ -717,6 +717,16 @@ async function due() {
   for (const s of ses) { const ev0 = evs.find(e => e.id === s.event_id); if (hasRes.has(s.id) || !dueNow(Date.parse(s.end_utc), last.get(s.id) ?? null, Date.now(), isAi(ev0.series_id))) continue; const ev = ev0; (todo.get(ev.series_id) || todo.set(ev.series_id, new Set()).get(ev.series_id)!).add(ev.id); }
   // a race without a schedule in the app: once a day for 3 days after its last day
   for (const ev of evs) if (!ses.some(s => s.event_id === ev.id) && !hasRes.has(ev.id) && dueNow(Date.parse(ev.end_date + "T22:00:00Z"), last.get(ev.id) ?? null)) (todo.get(ev.series_id) || todo.set(ev.series_id, new Set()).get(ev.series_id)!).add(ev.id);
+  // the last check: 24 h after a weekend's last session, read every session again, even those already official,
+  // so penalties and disqualifications decided after the race replace the positions we have
+  const fin: any[] = await db(`events?id=in.(${evs.map(e => e.id).join(",")})&results_final_at=is.null&select=id`).catch(() => []) || [];
+  const allEnd: any[] = fin.length ? await db(`session_times?event_id=in.(${fin.map(e => e.id).join(",")})&end_utc=not.is.null&select=event_id,end_utc`).catch(() => []) || [] : [];
+  const finalIds: string[] = [];
+  for (const f of fin) {
+    const ev = evs.find(e => e.id === f.id)!, ends = allEnd.filter(x => x.event_id === f.id).map(x => Date.parse(x.end_utc));
+    const end = ends.length ? Math.max(...ends) : Date.parse(ev.end_date + "T22:00:00Z");
+    if (Date.now() - end >= 24 * 36e5) { finalIds.push(f.id); (todo.get(ev.series_id) || todo.set(ev.series_id, new Set()).get(ev.series_id)!).add(f.id); }
+  }
   const done: any[] = [];
   for (const [sid, ids] of todo) {
     done.push(await run(sid, `id=in.(${[...ids].join(",")})`));
@@ -724,7 +734,8 @@ async function due() {
     const keys = [...ses.filter(s => ids.has(s.event_id)).map(s => ({ key: s.id, event_id: s.event_id })), ...[...ids].filter(id => !ses.some(s => s.event_id === id)).map(id => ({ key: id, event_id: id }))];
     if (keys.length) await db("results_checks?on_conflict=key", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(keys.map(k => ({ ...k, checked_at: now }))) });
   }
-  return { checked: done, refilled };
+  if (finalIds.length) await db(`events?id=in.(${finalIds.join(",")})`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ results_final_at: new Date().toISOString() }) }).catch(() => {});
+  return { checked: done, refilled, final: finalIds.length };
 }
 
 Deno.serve(async (req: Request) => {

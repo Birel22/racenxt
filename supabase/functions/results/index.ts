@@ -590,7 +590,7 @@ function ffmRead(pages: string[], ev: any) {
     const rest = tok.slice(i).join(" ");
     const cls = withCls ? (rest.match(/(?:^|\s)(CFS-?[0-9A-Z]+|Jeunes|V[ée]t[ée]rans|FEM|F[ée]minines?|Juniors|Espoirs|S[ée]rie)(?=\s|$)/) || [])[1] || "" : "";
     const status = nc ? "nc" : /\s0 - - -$/.test(line) ? "dns" : /\s- 0 -\s/.test(line) ? "nc" : "classified";
-    rows.push({ pos: status === "classified" ? +m[1] : null, pic: null as number | null, num: carNo(m[2]), cls, status, drivers: norm([...sur, first].join(" ").replace(/…/g, "")) });
+    rows.push({ pos: status === "classified" ? +m[1] : null, pic: null as number | null, num: carNo(m[2]), cls, status, drivers: norm([...sur, first].join(" ").replace(/…/g, "")), first: norm(first.replace(/…/g, "")) });
   }
   const seen = new Map<string, number>();
   for (const r of rows) if (r.status === "classified") { const k = norm(r.cls); r.pic = (seen.get(k) || 0) + 1; seen.set(k, r.pic); }
@@ -720,7 +720,9 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
       for (const a of ath.filter(x => opt.entryYear || opt.names ? true : x.year === (ev.year || +ev.start_date.slice(0, 4)))) {
         const ln = a.profiles?.kind === "team" ? "" : lastName(a.profiles), num = carNo(a.car_number);
         const byNum = num ? rows.find(r => r.num === num) : null;
-        const byName = ln ? rows.filter(r => (" " + r.drivers + " ").includes(" " + ln + " ")) : [];
+        // when the file gives first names (FFM), they must match too: brothers and cousins race the same events
+        const fn = norm(String(a.profiles?.display_name || "").split(/\s+/)[0]);
+        const byName = ln ? rows.filter(r => (" " + r.drivers + " ").includes(" " + ln + " ") && (!r.first || !fn || fn.startsWith(r.first) || r.first.startsWith(fn))) : [];
         // the athlete's name decides (car number and class only help when the name is in several cars);
         // a file without driver names: the car number
         // teams: their car number decides (a team owns its numbers)

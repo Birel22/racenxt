@@ -638,7 +638,15 @@ async function ffmSessions(series: any, url: string, events: any[]) {
     }
     // each PDF is read in its own call of this function (action ffm_pdf): text extraction is heavy, and one call
     // has a small processing budget. The file's start time ("Départ") is only known once it's read.
-    const read = async (u: string) => { const r = await fetch(`${SB}/functions/v1/results`, { method: "POST", headers: { "x-cron-secret": sec.value, "Content-Type": "application/json" }, body: JSON.stringify({ action: "ffm_pdf", url: u, ev: { start_date: ev.start_date, end_date: end } }) }); return await r.json().catch(() => null); };
+    // ffmoto.org slows down after many downloads in a row: a file that doesn't come is tried again after a pause
+    const read = async (u: string) => {
+      for (const wait of [0, 3000, 8000]) {
+        if (wait) await new Promise(ok => setTimeout(ok, wait));
+        const r = await fetch(`${SB}/functions/v1/results`, { method: "POST", headers: { "x-cron-secret": sec.value, "Content-Type": "application/json" }, body: JSON.stringify({ action: "ffm_pdf", url: u, ev: { start_date: ev.start_date, end_date: end } }) }).catch(() => null);
+        const j = r ? await r.json().catch(() => null) : null; if (j?.rows) return j;
+      }
+      return null;
+    };
     const members = new Map<string, Promise<Map<string, string[]>>>();   // category → rider number → classes (read once)
     for (const f of files.values()) {
       const s: any = { event_id: ev.id, folder: f.key, label: f.label, type: f.type, date: ev.start_date, when: `${ev.start_date}T00:00` };

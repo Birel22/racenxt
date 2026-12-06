@@ -562,6 +562,78 @@ async function wskSessions(series: any, url: string, events: any[]) {
   return out;
 }
 
+// ---------- FFM (French motorcycling federation): result PDFs on its season page, timing software Elite v3 ----------
+// ffmoto.org/resultats/nationaux/details/<discipline>/<championship>/<year> has one block per round
+// ("770 - berck-sur-mer (62) - … - du 17/10/2026 au 18/10/2026") with a link per PDF:
+// …/<Category>/[En voir plus/]<NNN-Session>/<round>/<file>.pdf. We keep the classifications (race, heats, finals,
+// timed practice, the category's overall), not the standings, lap charts or lap-by-lap files. Read exactly, for free.
+const FFM_SKIP = /situation|challenge|tour par tour|lap chart|classement mx|g[ée]n[ée]ral gr/i;
+const FFM_KEEP = /course|manche|finale|chrono|classement/i;
+function ffmLabel(s: string) {
+  const g = (s.match(/groupe ([a-z])$/i) || [])[1], n = (s.match(/(\d)\s*(?:groupe|$)/i) || [])[1];
+  const base = /chrono/i.test(s) ? "Qualifying" : /demi/i.test(s) ? `Semi-final${n ? " " + n : ""}` : /finale or/i.test(s) ? "Gold final" : /finale argent/i.test(s) ? "Silver final" : /finale/i.test(s) ? "Final" : /manche/i.test(s) ? `Race${n ? " " + n : ""}` : /classement/i.test(s) ? "Overall" : "Race";
+  return base + (g ? ` Group ${g.toUpperCase()}` : "");
+}
+// one PDF: rows + when it ran. Lines are "pos  number  SURNAME First name  [class]  club  brand  laps  gap  time  best lap"
+function ffmRead(pages: string[], ev: any) {
+  const lines = pages.join("\n").split("\n").map(l => l.trim());
+  const head = lines.slice(0, 12).join("\n");
+  const withCls = /^(Groupe|Cat[ée]gorie|Classe)$/m.test(head);   // the sheet has a class column (CFS-1, Jeunes…)
+  const rows: any[] = []; let nc = false;
+  for (const line of lines) {
+    if (/^Non Class/i.test(line)) { nc = true; continue; }
+    const m = line.match(/^(\d{1,3})\s+(\d{1,4})\s+(.+)$/); if (!m || +m[1] !== rows.length + 1) continue;
+    const tok = m[3].split(/\s+/); let i = 0; const sur: string[] = [];
+    while (i < tok.length && /^[A-ZÀ-ÝŒ'’\-]+…?$/.test(tok[i])) sur.push(tok[i++]);
+    if (!sur.length) continue;
+    const first = i < tok.length && /^[A-ZÀ-Ý][a-zà-ÿ'’\-.]*…?$/.test(tok[i]) ? tok[i++] : "";
+    const rest = tok.slice(i).join(" ");
+    const cls = withCls ? (rest.match(/(?:^|\s)(CFS-?[0-9A-Z]+|Jeunes|V[ée]t[ée]rans|FEM|F[ée]minines?|Juniors|Espoirs|S[ée]rie)(?=\s|$)/) || [])[1] || "" : "";
+    const status = nc ? "nc" : /\s0 - - -$/.test(line) ? "dns" : /\s- 0 -\s/.test(line) ? "nc" : "classified";
+    rows.push({ pos: status === "classified" ? +m[1] : null, pic: null as number | null, num: carNo(m[2]), cls, status, drivers: norm([...sur, first].join(" ").replace(/…/g, "")) });
+  }
+  const seen = new Map<string, number>();
+  for (const r of rows) if (r.status === "classified") { const k = norm(r.cls); r.pic = (seen.get(k) || 0) + 1; seen.set(k, r.pic); }
+  // when: the printed date (if it falls in the race weekend, else the last day) at the start time ("Départ : 13:29")
+  const pr = head.match(/Imprim[ée]\s*:\s*(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}:\d{2})/), dep = (head.match(/D[ée]part\s*:\s*(\d{2}:\d{2})/) || [])[1];
+  const d = pr ? `${pr[3]}-${pr[2]}-${pr[1]}` : "", end = ev.end_date || ev.start_date;
+  const when = `${d && d >= ev.start_date && d <= end ? d : end}T${dep || (pr ? pr[4] : "18:00")}`;
+  return { rows, when };
+}
+async function ffmSessions(series: any, url: string, events: any[]) {
+  const cl: any[] = await db(`entries?series_id=eq.${series.id}&show_results=eq.true&select=category`).catch(() => []) || [];
+  let cats = [...new Set(cl.map(c => catKey(c.category || "")).filter(Boolean))];
+  if (!cats.length) { const [s] = await db(`series?id=eq.${series.id}&select=class_groups`).catch(() => [null]); cats = Object.keys(s?.class_groups || {}).map(catKey); }   // setup test: the groups we know
+  const pages = new Map<number, string>();
+  const page = async (y: number) => { if (!pages.has(y)) { const r = await fetch(url.replace(/\/\d{4}\/?$/, "") + `/${y}`, { headers: { "user-agent": "Mozilla/5.0" } }).catch(() => null); pages.set(y, r?.ok ? await r.text() : ""); } return pages.get(y)!; };
+  const { extractText, getDocumentProxy } = await import("https://esm.sh/unpdf@0.12.1");
+  const out: any[] = [];
+  for (const ev of events) {
+    const y = +ev.start_date.slice(0, 4), end = ev.end_date || ev.start_date;
+    // the round whose dates overlap this race (a season over two years is listed under its first year)
+    let block = "";
+    for (const yy of [y, y - 1]) for (const b of (await page(yy)).split(/<div class="course">/).slice(1)) {
+      const d = b.match(/du (\d{2})\/(\d{2})\/(\d{4}) au (\d{2})\/(\d{2})\/(\d{4})/); if (!d) continue;
+      if (`${d[3]}-${d[2]}-${d[1]}` <= end && `${d[6]}-${d[5]}-${d[4]}` >= ev.start_date) { block = b; break; }
+    }
+    if (!block) continue;
+    const files = new Map<string, any>();
+    for (const m of block.matchAll(/href="(https?:\/\/[^"]*\/sites\/default\/files\/resultats\/[^"]+\.pdf)"/gi)) {
+      const href = m[1].replace(/&amp;/g, "&"), p = decodeURIComponent(href).split("/");
+      const sess = p[p.length - 3], round = p[p.length - 2], cat = p[p.length - 4] === "En voir plus" ? p[p.length - 5] : p[p.length - 4];
+      if (FFM_SKIP.test(sess) || !FFM_KEEP.test(sess) || (cats.length && !cats.includes(catKey(cat)))) continue;
+      const key = `ffm-${round.split(" ")[0]}-${catKey(cat)}-${sess.split("-")[0]}`;
+      if (!files.has(key)) files.set(key, { key, url: href, cat, label: ffmLabel(sess.replace(/^\d+-/, "")), type: /chrono/i.test(sess) ? "qualifying" : "race" });
+    }
+    // each PDF is small: read them now (their start time tells which session they are)
+    const read = await Promise.all([...files.values()].map(async f => {
+      try { const r = await fetch(f.url, { headers: { "user-agent": "Mozilla/5.0" } }); if (!r.ok) return null; const { text } = await extractText(await getDocumentProxy(new Uint8Array(await r.arrayBuffer())), { mergePages: false }); return { f, ...ffmRead(text as string[], ev) }; } catch (_) { return null; }
+    }));
+    for (const x of read) if (x) out.push({ event_id: ev.id, folder: x.f.key, label: x.f.label, type: x.f.type, date: x.when.slice(0, 10), when: x.when, load: async () => ({ url: x.f.url, official: true, source: `FFM result PDF (${x.f.cat})`, rows: x.rows }) });
+  }
+  return out;
+}
+
 // ---------- checks before saving ----------
 function looksWrong(rows: any[], groups = false) {
   if (rows.length < 3) return `only ${rows.length} car${rows.length === 1 ? "" : "s"}`;
@@ -592,6 +664,7 @@ async function sessionsFor(series: any, src: any, events: any[], years: number[]
   if (src.provider === "web" && src.url) return await webSessions(series, events, src);
   if (src.provider === "wsk" && src.url) return await wskSessions(series, src.url, events);
   if (src.provider === "browser" && src.url) return await browserSessions(series, events, src);
+  if (src.provider === "ffm" && src.url) return await ffmSessions(series, src.url, events);
   return null;
 }
 async function processSeries(series: any, events: any[], runId?: string, opt: { dry?: boolean; entryYear?: number; names?: string[]; sample?: boolean } = {}) {

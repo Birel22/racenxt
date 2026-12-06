@@ -1808,6 +1808,9 @@ async function officialRecipe(url: string, example: string | null, format: strin
   if (/(^|\.)formula1\.com$/i.test(h)) return { provider: "f1web", url, example_url: example, how: "Formula 1 official results pages (read exactly, no AI)" };
   const f23 = h.match(/^fiaformula([23])\.com$/i);
   if (f23) return { provider: "f2web", site: `https://www.fiaformula${f23[1]}.com`, fia: `formula-${f23[1]}-championship`, ...(f23[1] === "2" ? { fia_calendar: "fia-formula-2" } : {}), url, example_url: example, how: "Official site results data + FIA classifications (read exactly, no AI)" };
+  // French motorcycling federation: its season page lists every round's Elite v3 result PDFs (read exactly, free)
+  const ffm = url.match(/^https?:\/\/(?:www\.)?ffmoto\.org\/resultats\/nationaux\/details\/[^/]+\/[^/]+/i);
+  if (ffm || /(^|\.)courses-sur-sable\.fr$/i.test(h)) return { provider: "ffm", url: `${ffm ? ffm[0] : "https://www.ffmoto.org/resultats/nationaux/details/course-sur-sable/championnat-de-france-des-courses-sur-sable"}/${new Date().getUTCFullYear()}`, example_url: example, how: "FFM result PDFs on ffmoto.org (timing software Elite v3): races, finals and timed practice of the athlete's category, read exactly (free, no AI)" };
   if (/(^|\.)wskarting\.it$/i.test(h)) return { provider: "wsk", url, example_url: example, how: "WSK results page: the qualifying, prefinal and final PDFs of the athlete's category, read by AI (about 1 cent each)" };
   if (!(await pageAlive(url))) return "dead";
   const tabs = format === "tabs" || format === "app";
@@ -1853,7 +1856,7 @@ async function tslRecipe(url: string, series: any) {
 // 1. Official timing provider's result files (Al Kamel, WSK…): exact, free.  2. Exact readers we built for official sites
 // (formula1.com, fiaformula2/3.com): free.  3. The championship's official results page: PDFs / tables read for free when
 // possible, AI only when that fails (paid).  Never news, Wikipedia, fan or stats sites.
-const TIER: Record<string, string> = { alkamel: "1 · Official timing files (free, exact)", tsl: "1 · Official timing files (free, exact)", wsk: "1 · Official result PDFs (AI reads the PDFs, ~1 cent each)", f1web: "2 · Official site, exact reader (free)", f2web: "2 · Official site, exact reader (free)", web: "3 · Official results page (free when it's a table or PDF, AI otherwise)", browser: "3 · Official results page, only readable in a browser" };
+const TIER: Record<string, string> = { alkamel: "1 · Official timing files (free, exact)", tsl: "1 · Official timing files (free, exact)", wsk: "1 · Official result PDFs (AI reads the PDFs, ~1 cent each)", ffm: "1 · Official timing files (free, exact)", f1web: "2 · Official site, exact reader (free)", f2web: "2 · Official site, exact reader (free)", web: "3 · Official results page (free when it's a table or PDF, AI otherwise)", browser: "3 · Official results page, only readable in a browser" };
 // Al Kamel: does this client's latest season have a folder with this championship's name? -> the recipe
 async function akRecipe(client: string, series: any, exampleUrl?: string | null) {
   try {
@@ -1874,7 +1877,7 @@ async function resultsExperience(seriesId: string) {
   const by: Record<string, string[]> = {};
   for (const r of rows) {
     const rs = r.results_source || {}; if (rs.provider === "browser") continue;
-    const where = rs.provider === "alkamel" ? `Al Kamel result files (${rs.client}.alkamelsystems.com)` : rs.provider === "f1web" ? "formula1.com results pages" : rs.provider === "f2web" ? `${host(rs.site || "")} + FIA classifications` : rs.provider === "wsk" ? "WSK result PDFs (wskarting.it)" : `official results page (${host(rs.url || "")})`;
+    const where = rs.provider === "alkamel" ? `Al Kamel result files (${rs.client}.alkamelsystems.com)` : rs.provider === "f1web" ? "formula1.com results pages" : rs.provider === "f2web" ? `${host(rs.site || "")} + FIA classifications` : rs.provider === "wsk" ? "WSK result PDFs (wskarting.it)" : rs.provider === "ffm" ? "FFM result PDFs (ffmoto.org)" : `official results page (${host(rs.url || "")})`;
     (by[where] = by[where] || []).push(r.name);
   }
   // timing companies seen behind the live timing links we saved (a clue only: live timing isn't always where results are)

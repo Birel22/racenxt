@@ -767,6 +767,7 @@ function resultsPlaces(rs, y){
     case "f1web": return [P("Formula 1 official results", "https://www.formula1.com/en/results", "Read exactly, no AI.")];
     case "web": return [P(`Results page on ${hostOf(rs.url)}`, rs.url, rs.needs_browser ? "Sessions behind tabs: free with the server browser once set up, AI until then." : "Free first: a classification table or PDF found for the race and session. AI only when that finds nothing usable."), ...bk(rs)];
     case "wsk": return [P(`Results page on ${hostOf(rs.url)}`, rs.url, rs.how || "PDFs read by AI.")];
+    case "ffm": return [P("FFM official result PDFs", rs.url, "Races, finals and timed practice of the athlete's category (Elite v3 timing). Rounds matched by their dates. Read exactly, no AI.")];
     case "browser": return [P(`Results on ${hostOf(rs.url)}`, rs.url, "Opened in a real browser (Browserless, free plan), then read like a normal results page. Needs the BROWSERLESS_TOKEN secret in Supabase.")];
     default: return rs.url ? [P(hostOf(rs.url), rs.url, rs.how || "")] : [];
   }

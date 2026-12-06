@@ -602,7 +602,7 @@ function ffmRead(pages: string[], ev: any) {
   return { rows, when };
 }
 async function ffmPdf(url: string, ev: any) {
-  const r = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" } }); if (!r.ok) return null;
+  const r = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" } }); if (!r.ok) return { error: `download ${r.status}` };
   const { extractText, getDocumentProxy } = await import("https://esm.sh/unpdf@0.12.1");
   const { text } = await extractText(await getDocumentProxy(new Uint8Array(await r.arrayBuffer())), { mergePages: false });
   return ffmRead(text as string[], ev);
@@ -644,6 +644,7 @@ async function ffmSessions(series: any, url: string, events: any[]) {
         if (wait) await new Promise(ok => setTimeout(ok, wait));
         const r = await fetch(`${SB}/functions/v1/results`, { method: "POST", headers: { "x-cron-secret": sec.value, "Content-Type": "application/json" }, body: JSON.stringify({ action: "ffm_pdf", url: u, ev: { start_date: ev.start_date, end_date: end } }) }).catch(() => null);
         const j = r ? await r.json().catch(() => null) : null; if (j?.rows) return j;
+        console.log(`ffm: ${u.split("/").slice(-1)[0]} not read: ${r?.status} ${j?.error || ""}`);
       }
       return null;
     };
@@ -879,7 +880,7 @@ Deno.serve(async (req: Request) => {
   if (!ok) return json({ error: "not allowed" }, 403);
   try {
     if (b.action === "due") return json(await due());
-    if (b.action === "ffm_pdf" && cron) return json(await ffmPdf(String(b.url), b.ev || {}) || { error: "not readable" });
+    if (b.action === "ffm_pdf" && cron) return json(await ffmPdf(String(b.url), b.ev || {}));
     if (b.action === "series") { const y = +b.year || new Date().getUTCFullYear(); return json(await run(String(b.series_id), `year=eq.${y}&start_date=lte.${today()}`, "results")); }
     if (b.action === "sample") {   // setup test of a recipe (b.src) on the championship's last finished races: writes nothing
       const [series] = await db(`series?id=eq.${b.series_id}&select=id,name,short_name,results_source`);

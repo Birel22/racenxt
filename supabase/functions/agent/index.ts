@@ -1179,6 +1179,7 @@ Official sources only: the championship's or organiser's website, official docum
 1. The classes: open the official RESULTS (race classification) of the most recent race of this championship already raced (${year} or ${year - 1}). Results list every car with its class / category / cup column (e.g. "Pro", "Gold", "Silver", "Bronze", "Pro-Am", "LMP2"): collect every value of that column. If the championship has different kinds of events (e.g. GT World Challenge Sprint and Endurance rounds), read the results of one event of each kind, because some categories only race in one kind (e.g. the Gold Cup only in Endurance). The latest entry list helps too.
 2. List the classes (categories) of this championship, with the short names the championship uses (e.g. KZ2, OK, OKJ, MINI; or Hypercar, LMP2, LMP3, LMGT3; or Pro, Gold, Silver, Bronze).
    A class is any group with its own classification and podium under this championship's name: a different kind of car (e.g. Hypercar, LMP2, LMGT3; KZ2, OK karts), or a category by FIA driver rating in the same cars (e.g. GT World Challenge Pro / Gold / Silver / Bronze Cup, ELMS LMP2 Pro/Am, EEPC Bronze Cup). Driver-rating categories race in the same sessions, so they are "shared" (an extra session for one of them, e.g. a Bronze-driver practice, is fine).
+   Groups that race SEPARATELY under this championship's name, each with its own races and title, are classes too, with the format "separate": karting categories, or e.g. sand racing's Motos / Juniors / Espoirs / Quads / Vintage / Amateurs. Include every such group of this championship (also its youth, junior, quad or vintage races), not only the main one: athletes in each of them use our app.
    NOT classes: separate championships that only share the weekend, each with its own title (e.g. MotoGP, Moto2 and Moto3; WorldSBK and WorldSSP; F1 and F2).
    NOT classes: rookie, junior, women's or other trophies and standings for drivers racing in the same cars and the same classification (e.g. a "Rookie Cup", "Rookie", "Woman" or "Absolute"/"Overall" label): those drivers still race for the overall. Leave them out of "classes".
 3. Decide the format from the official timetable of a recent event:
@@ -1186,8 +1187,9 @@ Official sources only: the championship's or organiser's website, official docum
    - "shared": the classes race together in the same races (and mostly the same practice); a few sessions may be for one class only (e.g. qualifying per class).
    - "separate": each class has its own practice, qualifying and races (e.g. karting categories).
    Count, on that timetable, the sessions for one class only and the sessions for everyone.
+4. Only for "separate": inside a group, are there several classes that race TOGETHER in that group's race, each with its own classification and podium (e.g. sand racing Motos: CFS-1, CFS-2, CFS-3, CFS-F, CFS-V by engine size, women and veterans; karting KZ2 with KZ2 Under 18 and KZ2 Masters)? List them per group, with the championship's short names. Leave out rookie / overall / scratch labels. A group without such classes is left out.
 JSON schema:
-{"class_format": "none"|"shared"|"separate", "classes": [string], "evidence_url": string|null, "evidence_event": string|null, "results_urls": [string], "sessions_read": number|null, "class_specific": number|null, "examples": [string], "reason": string}`;
+{"class_format": "none"|"shared"|"separate", "classes": [string], "groups": {"<a class from classes>": [string]}|null (step 4), "evidence_url": string|null, "evidence_event": string|null, "results_urls": [string], "sessions_read": number|null, "class_specific": number|null, "examples": [string], "reason": string}`;
 }
 const CLASS_DEEP = `\nA first look found fewer than two classes. Look harder before answering "none": open the official race results (classification) of the last two or three races, also PDFs and the official timing provider's results, and read the class / category / cup column of every car.`;
 async function classFormatJob(series: any, runId: string, src: any = null) {
@@ -1202,16 +1204,24 @@ async function classFormatJob(series: any, runId: string, src: any = null) {
   const classes = [...new Set((Array.isArray(out.classes) ? out.classes : []).map((c: any) => String(c || "").trim()).filter(Boolean).filter((c: string) => !TROPHY.test(c)))].slice(0, 30) as string[];
   if (!fmt || (fmt !== "none" && classes.length < 2)) return { result: "no_change", summary: "Classes: no official timetable or results found to tell.", usage, pages: [], trace: { ...trace, answer: out } };
   const k = (x: string) => x.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  const same = fmt === (series.class_format || "none") && (fmt === "none" || (classes.length === (series.classes || []).length && classes.every(c => (series.classes || []).some((x: string) => k(x) === k(c)))));
+  // classes inside a group (separate format only): keys are groups we listed, two classes at least
+  const groups: Record<string, string[]> = {};
+  if (fmt === "separate" && out.groups && typeof out.groups === "object") for (const [g, v] of Object.entries(out.groups)) {
+    const key = classes.find(c => k(c) === k(String(g))); if (!key || !Array.isArray(v)) continue;
+    const sub = [...new Set(v.map((x: any) => String(x || "").trim()).filter(Boolean).filter((x: string) => !TROPHY.test(x) && !/^(scratch|overall|absolute|general)$/i.test(x)))].slice(0, 12) as string[];
+    if (sub.length >= 2) groups[key] = sub;
+  }
+  const gk = (g: any) => JSON.stringify(Object.keys(g || {}).sort().map(x => [k(x), (g[x] || []).map(k).sort()]));
+  const same = fmt === (series.class_format || "none") && (fmt === "none" || (classes.length === (series.classes || []).length && classes.every(c => (series.classes || []).some((x: string) => k(x) === k(c))))) && gk(groups) === gk(series.class_groups);
   if (same) return { result: "no_change", summary: `Classes: unchanged (${fmt}${classes.length ? ": " + classes.join(", ") : ""}).`, usage, pages: [], trace: { ...trace, answer: out } };
   // agent 5, checker: is each class really on that timetable / results page?
   const proofUrl = (Array.isArray(out.results_urls) ? out.results_urls : []).find(okUrl) || out.evidence_url;
   let chk: any = okUrl(proofUrl) && classes.length ? await checkSource(proofUrl, classes.map(c => `the class or category "${c}"`)) : null;
   if (chk?.usage) { addUsage(usage, chk.usage); delete chk.usage; }
   await ins("proposals", { run_id: runId, series_id: series.id, kind: "class_format",
-    payload: { class_format: fmt, classes: fmt === "none" ? [] : classes, sessions_read: Number.isFinite(+out.sessions_read) ? +out.sessions_read : null, class_specific: Number.isFinite(+out.class_specific) ? +out.class_specific : null, examples: (out.examples || []).map(String).slice(0, 8), from: out.evidence_event ? String(out.evidence_event).slice(0, 120) : null },
+    payload: { class_format: fmt, classes: fmt === "none" ? [] : classes, groups, sessions_read: Number.isFinite(+out.sessions_read) ? +out.sessions_read : null, class_specific: Number.isFinite(+out.class_specific) ? +out.class_specific : null, examples: (out.examples || []).map(String).slice(0, 8), from: out.evidence_event ? String(out.evidence_event).slice(0, 120) : null },
     evidence: { url: okUrl(out.evidence_url) ? out.evidence_url : (series.website_url || ""), excerpt: String(out.reason || "").slice(0, 500), check: chk } });
-  return { result: "proposal", summary: `Found: classes (${fmt}${classes.length ? ": " + classes.join(", ") : ""}).`, usage, pages: [], trace: { ...trace, answer: out } };
+  return { result: "proposal", summary: `Found: classes (${fmt}${classes.length ? ": " + classes.join(", ") : ""}${Object.keys(groups).length ? `; inside ${Object.keys(groups).map(g => `${g}: ${groups[g].join(", ")}`).join("; ")}` : ""}).`, usage, pages: [], trace: { ...trace, answer: out } };
 }
 
 async function computeSchedule(ev: any, series: any, src: any, current: any[], models = [FAST, STRONG]) {

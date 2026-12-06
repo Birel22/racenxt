@@ -488,8 +488,9 @@ async function browserSessions(series: any, events: any[], src: any = series.res
 // ---------- any other championship: its results page, read by AI (the agent function) ----------
 async function webSessions(series: any, events: any[], src: any = series.results_source) {
   const [sec] = await db(`agent_secrets?key=eq.cron&select=value`);
-  const cl: any[] = await db(`entries?series_id=eq.${series.id}&show_results=eq.true&select=category`).catch(() => []) || [];
-  const classes = [...new Set(cl.map(c => c.category).filter(Boolean))];   // the categories our athletes race in (karting: one results PDF per category)
+  const cl: any[] = await db(`entries?series_id=eq.${series.id}&show_results=eq.true&select=category,subclass`).catch(() => []) || [];
+  // the categories our athletes race in (karting: one results PDF per category), and their class inside a group (sand racing: CFS-1…)
+  const classes = [...new Set(cl.flatMap(c => [c.category, c.subclass]).filter(Boolean))];
   const out: any[] = [];
   for (const ev of events) {
     let ours: any[] = ev._sessions || await db(`sessions?event_id=eq.${ev.id}&type=in.(practice,qualifying,race,warmup)&select=id,type,label,local_start&order=local_start`);

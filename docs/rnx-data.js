@@ -60,7 +60,7 @@
       logo[s.slug] = s.logo_url || ""; label[s.slug] = s.short_name; official[s.slug] = s.website_url || "";
       /* where to watch: the championship's stream + list of broadcasters; a race can have its own page (ev.watch) */ watch[s.slug] = s.stream_url || ""; tv[s.slug] = s.broadcasters_url || ""; timing[s.slug] = s.timing_url || ""; color[s.slug] = en.color || "#8a8d96"; square[s.slug] = s.slug === "wec";
       // a team can run several cars in one championship: team[slug] is the first car, team[slug].list every car
-      const tc = { num: en.car_number || "", team: en.team || "", mates: en.teammates || [], car: en.vehicles ? en.id : "", cls: en.category || "" };
+      const tc = { num: en.car_number || "", team: en.team || "", mates: en.teammates || [], car: en.vehicles ? en.id : "", cls: [en.category, en.subclass].filter(Boolean).join(" ") };
       if (team[s.slug]) team[s.slug].list.push(tc); else team[s.slug] = { ...tc, list: [tc] };
       if (en.vehicles) {
         // specs from the library, photo = the user's own livery

@@ -7,6 +7,9 @@
   const YEAR = new Date().getFullYear(), TODAY = new Date().toISOString().slice(0, 10);
   // a season across two calendar years is stored under its last year: 2027 → "2026-2027"
   const SEASON = (s, y) => s?.split_season ? `${y - 1}-${y}` : String(y);
+  // cars and bikes: the words follow the championship's discipline (Car, Motorcycle, Kart)
+  const VNOUN = s => ({ motorbikes: "motorcycle", karting: "kart" })[s?.sport] || "car";
+  const CAP = t => t.charAt(0).toUpperCase() + t.slice(1);
   const COLORS = ["#FF5A1F", "#E8352F", "#F2B20F", "#5FCF6E", "#1FB5A8", "#2F80ED", "#7B61FF", "#D946EF", "#F4F4F2", "#8A8D96"];
   const HM = t => (window.RNX_U ? RNX_U.hm(t) : t);
   const VFIELDS = [["engine", "Engine"], ["hybrid", "Hybrid system"], ["power", "Power"], ["gearbox", "Gearbox"], ["weight", "Weight"], ["dimensions", "Dimensions"]];
@@ -263,8 +266,13 @@
   .rx-ord button:disabled{opacity:.3;cursor:default}
   .rx-seg.rx-seg-wrap{flex-wrap:wrap} .rx-seg.rx-seg-wrap button{flex:1 1 30%}
   .rx-sheet [hidden]{display:none !important}
-  .rx-seg.rx-cls{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:3px;padding:3px}
-  .rx-seg.rx-cls button{height:36px;font-size:14px;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rx-ctiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
+  .rx-ctiles button{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 12px;border:1px solid #3b3e47;border-radius:12px;background:#15161b;color:#d5d6d9;font:700 15px Barlow,system-ui,sans-serif;text-align:left;cursor:pointer;transition:border-color .15s ease,background .15s ease,color .15s ease}
+  .rx-ctiles button::before{content:"";flex:none;width:16px;height:16px;border-radius:50%;border:2px solid #50545e;box-sizing:border-box;transition:border-color .15s ease,border-width .15s ease}
+  .rx-ctiles button:hover{border-color:#5a5d66;color:#fff}
+  .rx-ctiles button[aria-checked="true"]{border-color:#FF5A1F;background:rgba(255,90,31,.1);color:#fff}
+  .rx-ctiles button[aria-checked="true"]::before{border:5px solid #FF5A1F}
+  .rx-rdw:not([hidden]){animation:rxCalIn .25s ease}
   .rx-clsh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 6px} .rx-sheet .rx-clsh label.rx-f{margin:0} .rx-clsh small{font-size:12px;color:#8e919b;text-align:right}
   .rx-full{display:flex;align-items:center;gap:12px;width:100%;padding:14px;border-radius:14px;border:1px solid #3b3e47;background:#15161b;color:#f4f4f2;cursor:pointer;text-align:left;font:inherit}
   .rx-full span{flex:1;display:grid} .rx-full b{font-size:16px} .rx-full small{color:#8e919b;font-size:13.5px}
@@ -537,6 +545,7 @@
   .rx-sw button{width:38px;height:38px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
   .rx-sw button[aria-checked="true"]{border-color:#f4f4f2;transform:scale(1.08)}
   .rx-sw label{width:38px;height:38px;border-radius:50%;border:2px dashed #3b3e47;overflow:hidden;cursor:pointer;display:block}
+  .rx-sw.rx-sw-sm{gap:8px} .rx-sw.rx-sw-sm button,.rx-sw.rx-sw-sm label{width:26px;height:26px}
   .rx-sw input{opacity:0;width:100%;height:100%;border:0;padding:0;cursor:pointer}
   .rx-pick{display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:center;width:100%;padding:12px;border-radius:14px;background:#15161b;border:1px solid #2a2c33;color:#f4f4f2;cursor:pointer;text-align:left;font:600 15px Barlow,system-ui,sans-serif}
   .rx-pick:hover{border-color:#3b3e47}
@@ -736,7 +745,7 @@
   const JUST_PAID = new URLSearchParams(location.search).get("billing") === "done";   // read before the address is cleaned up
   const BILL_P = api("rpc/billing_on", { method: "POST", body: "{}" }).then(v => { BILL_ON = v === true; return BILL_ON; }).catch(() => false);
   async function loadLists() {
-    if (!SERIES.length) [SERIES, VEH, X.DISC] = await Promise.all([api("series?select=id,slug,name,short_name,aliases,sport,logo_url,classes,class_groups,split_season&order=name"), api("vehicles?select=*&order=name"), api("disciplines?select=key,name&order=sort,name").catch(() => [])]);
+    if (!SERIES.length) [SERIES, VEH, X.DISC] = await Promise.all([api("series?select=id,slug,name,short_name,aliases,sport,logo_url,classes,class_groups,split_season&order=name"), api("vehicles?select=*&order=name"), api("disciplines?select=key,name,icon_svg&order=sort,name").catch(() => [])]);
   }
   async function addChampionship() {
     await loadLists();
@@ -779,10 +788,10 @@
     const GROUPS = s.class_groups || {}, hasGroups = Object.keys(GROUPS).length > 0;
     const subsOf = c => GROUPS[Object.keys(GROUPS).find(k => ck(k) === ck(c))] || [];
     let sub = subsOf(cls).find(x => ck(x) === ck(en?.subclass)) || null;
-    const subSeg = () => subsOf(cls).length > 1 ? `<div><div class="rx-clsh"><label class="rx-f" id="rx-sl">Your class in ${esc(cls)}</label><small>Your results show your position in it</small></div><div class="rx-seg rx-cls" role="radiogroup" aria-labelledby="rx-sl" id="rx-ss">${subsOf(cls).map(c => `<button type="button" role="radio" data-s="${esc(c)}" aria-checked="${c === sub}">${esc(c)}</button>`).join("")}</div></div>` : "";
+    const subSeg = () => subsOf(cls).length > 1 ? `<div><div class="rx-clsh"><label class="rx-f" id="rx-sl">Your class in ${esc(cls)}</label><small>Your results show your position in it</small></div><div class="rx-ctiles" role="radiogroup" aria-labelledby="rx-sl" id="rx-ss">${subsOf(cls).map(c => `<button type="button" role="radio" data-s="${esc(c)}" aria-checked="${c === sub}">${esc(c)}</button>`).join("")}</div></div>` : "";
     const bindSub = () => { const w = $("#rx-subw"); if (!w) return; if (!subsOf(cls).some(x => x === sub)) sub = null; w.innerHTML = subSeg(); $$("#rx-ss button").forEach(b => b.onclick = () => { sub = b.dataset.s; $$("#rx-ss button").forEach(x => x.setAttribute("aria-checked", x === b)); }); };
     const forCls = e => !CLS.length || !cls || !(e.classes || []).length || e.classes.some(c => ck(c) === ck(cls));
-    const clsSeg = () => CLS.length ? `<div><div class="rx-clsh"><label class="rx-f" id="rx-kl">${hasGroups ? "Your category" : "Your class"}</label><small>Your page shows only its races</small></div><div class="rx-seg rx-cls" role="radiogroup" aria-labelledby="rx-kl" id="rx-ks">${CLS.map(c => `<button type="button" role="radio" data-k="${esc(c)}" aria-checked="${c === cls}">${esc(c)}</button>`).join("")}</div></div><div id="rx-subw">${subSeg()}</div>` : "";
+    const clsSeg = () => CLS.length ? `<div><label class="rx-f" id="rx-kl">${hasGroups ? "Your category" : "Your class"}</label><div class="rx-ctiles" role="radiogroup" aria-labelledby="rx-kl" id="rx-ks">${CLS.map(c => `<button type="button" role="radio" data-k="${esc(c)}" aria-checked="${c === cls}">${esc(c)}</button>`).join("")}</div></div><div id="rx-subw">${subSeg()}</div>` : "";
     const needCls = () => { if (CLS.length && !cls) { alert(hasGroups ? "Choose your category." : "Choose your class."); return true; } if (subsOf(cls).length > 1 && !sub) { alert(`Choose your class in ${cls}.`); return true; } return false; };
     // a team can run several cars in the same season, so its seasons are never "taken"
     const taken = new Set(R.profile.kind === "team" ? [] : R.entries.filter(e => e.series_id === s.id && e.id !== en?.id).map(e => e.year));
@@ -798,7 +807,7 @@
       let y = en ? en.year : YEAR + (s.split_season || new Date().getMonth() >= 8 ? 1 : 0); while (!en && taken.has(y)) y++;
       if (en && !CLS.length) return { year: en.year, hide: [] };
       let y2 = y + 1; while (taken.has(y2)) y2++;
-      const ok = await sheet(s.name, `${clsSeg()}${en ? "" : `<div><label class="rx-f" id="rx-yl">Which season?</label><div class="rx-seg" role="radiogroup" aria-labelledby="rx-yl" id="rx-ys">${[y, y2].map(v => `<button type="button" role="radio" data-y="${v}" aria-checked="${v === y}">${SEASON(s, v)}</button>`).join("")}</div></div>`}<div class="rx-help" style="font-size:15px;color:#d5d6d9">The calendar isn't published yet. Your races will appear on your page as soon as it is.</div>`, { ok: en ? "Save" : "Continue",
+      const ok = await sheet(s.name, `${en ? "" : `<div><label class="rx-f" id="rx-yl">Which season?</label><div class="rx-seg" role="radiogroup" aria-labelledby="rx-yl" id="rx-ys">${[y, y2].map(v => `<button type="button" role="radio" data-y="${v}" aria-checked="${v === y}">${SEASON(s, v)}</button>`).join("")}</div></div>`}${clsSeg()}<div class="rx-help" style="font-size:15px;color:#d5d6d9">The calendar isn't published yet. Your races will appear on your page as soon as it is.</div>`, { ok: en ? "Save" : "Continue",
         after() { bindSub(); $$("#rx-ks button").forEach(b => b.onclick = () => { cls = b.dataset.k; $$("#rx-ks button").forEach(x => x.setAttribute("aria-checked", x === b)); bindSub(); });
           $$("#rx-ys button").forEach(b => b.onclick = () => { y = +b.dataset.y; $$("#rx-ys button").forEach(x => x.setAttribute("aria-checked", x === b)); }); },
         collect() { return needCls() ? null : true; } });
@@ -808,23 +817,25 @@
     const list = () => evs.filter(e => e.year === year && forCls(e));
     // races of the season your class doesn't do: shown greyed, with the classes that do race there in red
     const unpub = () => !evs.some(e => e.year === year);
-    const rows = () => CLS.length && !cls ? `<div class="rx-help" style="text-align:center;padding:14px 0">Choose your class to see its races.</div>` : unpub() ? `<div class="rx-help" style="font-size:15px;color:#d5d6d9;padding:6px 0">The ${esc(SEASON(s, year))} calendar isn't published yet. Your races will appear on your page as soon as it is.</div>` : evs.filter(e => e.year === year).map(e => forCls(e)
+    const rows = () => unpub() ? `<div class="rx-help" style="font-size:15px;color:#d5d6d9;padding:6px 0">The ${esc(SEASON(s, year))} calendar isn't published yet. Your races will appear on your page as soon as it is.</div>` : evs.filter(e => e.year === year).map(e => forCls(e)
       ? `<button type="button" class="rx-rd${e.end_date < TODAY ? " past" : ""}" role="checkbox" data-ev="${e.id}" aria-checked="${!hidden.has(e.id)}"><i></i><span class="rx-rd-d">${fmt(e.start_date, e.end_date)}</span><span class="rx-rd-t"><b>${esc(e.name)}</b><small>${e.end_date < TODAY ? `<span class="rx-rd-past">Already raced</span> · ` : ""}${esc([e.venues?.name, e.venues?.country].filter(Boolean).join(", "))}</small></span></button>`
       : `<div class="rx-rd off" aria-disabled="true"><i></i><span class="rx-rd-d">${fmt(e.start_date, e.end_date)}</span><span class="rx-rd-t"><b>${esc(e.name)}</b><small class="rx-rd-x">Only ${esc(e.classes.join(" · "))}</small></span></div>`).join("");
     const count = () => { const l = list(); return l.filter(e => !hidden.has(e.id)).length + " of " + l.length; };
     const r = await sheet(`Your ${s.short_name} season`, `
-      ${clsSeg()}
       ${!en && years.length > 1 ? `<div><label class="rx-f" id="rx-yl">Which season?</label><div class="rx-seg" role="radiogroup" aria-labelledby="rx-yl" id="rx-ys">${years.map(y => `<button type="button" role="radio" data-y="${y}" aria-checked="${y === year}">${SEASON(s, y)}</button>`).join("")}</div></div>` : ""}
-      <button type="button" class="rx-full" id="rx-full" role="switch"${(CLS.length && !cls) || unpub() ? " hidden" : ""}><span><b>Full season</b><small id="rx-cnt">${count()} races</small></span><i class="rx-tog"></i></button>
-      <div class="rx-help" id="rx-rhelp" style="margin-top:-6px"${(CLS.length && !cls) || unpub() ? " hidden" : ""}>Not doing every round? Untick the races you skip.</div>
-      <div class="rx-rds" id="rx-rds"${CLS.length && !cls ? " hidden" : ""}>${rows()}</div>`,
+      ${clsSeg()}
+      <div class="rx-rdw" id="rx-rdw"${CLS.length && !cls ? " hidden" : ""}>
+        <div class="rx-clsh"><label class="rx-f">Your races</label><small id="rx-cnt"${unpub() ? " hidden" : ""}>${count()}</small></div>
+        <div class="rx-rds" id="rx-rds">${rows()}</div>
+        <div class="rx-help" id="rx-rhelp"${unpub() ? " hidden" : ""}>Untick the races you skip.</div>
+      </div>`,
       { ok: en ? "Save" : "Continue", after() {
-        const sync = () => { const l = list(), all = l.every(e => !hidden.has(e.id)); $("#rx-full").setAttribute("aria-checked", all); $("#rx-cnt").textContent = count() + " races"; };
+        const sync = () => { $("#rx-cnt").textContent = count(); ["#rx-cnt", "#rx-rhelp"].forEach(q => $(q).hidden = unpub()); };
         const bind = () => $$("#rx-rds .rx-rd[data-ev]").forEach(b => b.onclick = () => { const id = b.dataset.ev; hidden.has(id) ? hidden.delete(id) : hidden.add(id); b.setAttribute("aria-checked", !hidden.has(id)); sync(); });
-        $("#rx-full").onclick = () => { const l = list(), all = l.every(e => !hidden.has(e.id)); l.forEach(e => all ? hidden.add(e.id) : hidden.delete(e.id)); $("#rx-rds").innerHTML = rows(); bind(); sync(); };
+        const redraw = () => { $("#rx-rds").innerHTML = rows(); bind(); sync(); };
         bindSub();
-        $$("#rx-ks button").forEach(b => b.onclick = () => { cls = b.dataset.k; $$("#rx-ks button").forEach(x => x.setAttribute("aria-checked", x === b)); bindSub(); ["#rx-full", "#rx-rhelp", "#rx-rds"].forEach(q => { if ($(q)) $(q).hidden = q !== "#rx-rds" && unpub(); }); $("#rx-rds").innerHTML = rows(); bind(); sync(); });
-        $$("#rx-ys button").forEach(b => b.onclick = () => { year = +b.dataset.y; $$("#rx-ys button").forEach(x => x.setAttribute("aria-checked", x === b)); if (!(CLS.length && !cls)) ["#rx-full", "#rx-rhelp"].forEach(q => $(q).hidden = unpub()); $("#rx-rds").innerHTML = rows(); bind(); sync(); });
+        $$("#rx-ks button").forEach(b => b.onclick = () => { cls = b.dataset.k; $$("#rx-ks button").forEach(x => x.setAttribute("aria-checked", x === b)); bindSub(); const w = $("#rx-rdw"), was = w.hidden; w.hidden = false; redraw(); if (was) window.rnxReveal?.(w); });
+        $$("#rx-ys button").forEach(b => b.onclick = () => { year = +b.dataset.y; $$("#rx-ys button").forEach(x => x.setAttribute("aria-checked", x === b)); redraw(); });
         bind(); sync();
       }, collect() { if (needCls()) return null; if (list().length && !list().some(e => !hidden.has(e.id))) { alert("Keep at least one race."); return null; } return true; } });
     if (!r) return null;
@@ -842,20 +853,21 @@
     let linkPicks = [];
     let photoFile = null, photoUrl = en.car_photo_url || "", rounds = en.hide ? { year, hide: en.hide, show: [] } : null;
     const vbox = () => vehicle ? `<div class="rx-vchip"><b>${esc(vehicle.name)}</b><button type="button" class="rx-b" id="rx-vchg">Change</button></div>` : `<div id="rx-vpk"></div>`;
-    const phbox = () => `<div class="rxtile">${rnxThumbBtn(rnxCarThumb(photoUrl), "rx-carbox", photoUrl ? "Change photo" : "Add photo")}<div class="rxtile-t"><b>Vehicle photo</b><button type="button" class="rxtile-b" id="rx-ph">${photoUrl ? "Change" : "Add photo"}</button><span class="rxtile-h">With your livery. Fans see it when they tap Car.</span></div></div>`;
+    const VN = VNOUN(s), VIC = X.DISC.find(d => d.key === s?.sport)?.icon_svg || "";
+    const phbox = () => `<div class="rxtile">${rnxThumbBtn(rnxCarThumb(photoUrl, VIC, VN), "rx-carbox", photoUrl ? "Change photo" : "Add photo")}<div class="rxtile-t"><b>${CAP(VN)} photo</b><button type="button" class="rxtile-b" id="rx-ph">${photoUrl ? "Change" : "Add photo"}</button><span class="rxtile-h">With your livery. Fans see it when they tap ${CAP(VN)}.</span></div></div>`;
     const html = `
       <div style="display:flex;align-items:center;gap:14px"><div class="rx-lg" style="width:76px">${s?.logo_url ? `<img src="${esc(s.logo_url)}" alt="">` : `<span>${esc(s?.short_name || "")}</span>`}</div><div style="display:grid"><b style="font-size:17px">${esc(s?.name || "")}</b><small style="color:#8e919b">${SEASON(s, year)} season${(s?.classes || []).length > 1 && en.category ? " · " + esc(en.category) + (en.subclass ? " " + esc(en.subclass) : "") : ""}</small></div></div>
       ${isNew ? "" : `<button type="button" class="rx-full" id="rx-rounds"><span><b>${(s?.classes || []).length > 1 ? "Class and races" : "Races"}</b><small>${(s?.classes || []).length > 1 ? (en.category ? esc(en.category) + (en.subclass ? " " + esc(en.subclass) : "") + " · choose the rounds you do" : "Choose your class") : "Choose the rounds you do"}</small></span>${CHEV}</button>`}
-      <div class="rx-two" style="grid-template-columns:120px 1fr"><div><label class="rx-f" for="rx-num">Car number</label><input id="rx-num" value="${esc(en.car_number || "")}" inputmode="numeric" autocomplete="off"></div><div><span class="rx-f" id="rx-res-l">Track results</span><button type="button" class="rx-full rx-mini" id="rx-res" role="switch" aria-labelledby="rx-res-l" aria-checked="${en.show_results !== false}"><i class="rx-tog"></i><span class="on">On</span><span class="off">Off</span></button></div></div>
+      <div class="rx-two" style="grid-template-columns:120px 1fr"><div><label class="rx-f" for="rx-num">Race number</label><input id="rx-num" value="${esc(en.car_number || "")}" inputmode="numeric" autocomplete="off"></div><div><span class="rx-f" id="rx-res-l">${R.profile.kind === "team" ? "Show our results" : "Show my results"}</span><button type="button" class="rx-full rx-mini" id="rx-res" role="switch" aria-labelledby="rx-res-l" aria-checked="${en.show_results !== false}"><i class="rx-tog"></i><span class="on">On</span><span class="off">Off</span></button></div></div>
       ${R.profile.kind === "team" ? `<input type="hidden" id="rx-team" value="${esc(en.team || "")}">` : `<div><label class="rx-f" for="rx-team">Team</label><input id="rx-team" value="${esc(en.team || "")}" autocomplete="off"></div>`}
       <div><label class="rx-f" for="rx-mates">${R.profile.kind === "team" ? "Drivers" : "Teammates"}</label><input id="rx-mates" value="${esc((en.teammates || []).join(", "))}" autocomplete="off"><div class="rx-help">Separate names with commas.</div></div>
-      <div><label class="rx-f">Vehicle</label><div id="rx-vbox">${vbox()}</div></div>
+      <div><label class="rx-f">${CAP(VN)}</label><div id="rx-vbox">${vbox()}</div></div>
       <div id="rx-phbox">${phbox()}</div>
       ${R.profile.kind === "team" && !isNew ? `<button type="button" class="rx-full" id="rx-another"><span><b>Add another car</b><small>Another car in ${esc(s?.name || "this championship")} ${SEASON(s, year)}</small></span>${PLUS.replace("<svg", '<svg width="20" height="20" style="flex:none;color:var(--accent,#ff5a1f)"')}</button>` : ""}
-      <div><label class="rx-f" id="rx-cl">Colour</label><div class="rx-sw" role="radiogroup" aria-labelledby="rx-cl" id="rx-cs">${COLORS.filter(c => c === color || !R.entries.some(x => x.id !== en.id && x.series_id !== en.series_id && (x.color || "").toUpperCase() === c)).map(c => `<button type="button" role="radio" aria-label="${c}" data-c="${c}" aria-checked="${c === color}" style="background:${c}"></button>`).join("")}<label title="Custom colour"><input type="color" id="rx-cc" value="${esc(color)}" aria-label="Custom colour"></label></div></div>`;
+      <div><label class="rx-f" id="rx-cl">Color <span class="rx-opt">How it shows on your page</span></label><div class="rx-sw rx-sw-sm" role="radiogroup" aria-labelledby="rx-cl" id="rx-cs">${COLORS.filter(c => c === color || !R.entries.some(x => x.id !== en.id && x.series_id !== en.series_id && (x.color || "").toUpperCase() === c)).map(c => `<button type="button" role="radio" aria-label="${c}" data-c="${c}" aria-checked="${c === color}" style="background:${c}"></button>`).join("")}<label title="Custom colour"><input type="color" id="rx-cc" value="${esc(color)}" aria-label="Custom colour"></label></div></div>`;
     const bindV = () => {
       if ($("#rx-vchg")) $("#rx-vchg").onclick = () => { vehicle = null; $("#rx-vbox").innerHTML = vbox(); bindV(); $("#rx-vq2")?.focus(); };
-      if ($("#rx-vpk")) vehPicker($("#rx-vpk"), { cls: () => rounds?.category || en.category || "", onPick: v => { vehicle = v; $("#rx-vbox").innerHTML = vbox(); bindV(); } });
+      if ($("#rx-vpk")) vehPicker($("#rx-vpk"), { noun: VN, cls: () => rounds?.category || en.category || "", onPick: v => { vehicle = v; $("#rx-vbox").innerHTML = vbox(); bindV(); } });
       return;
       const q = $("#rx-vq"); if (!q) return; const l = $("#rx-vl");
       const show = () => { const t = q.value.trim().toLowerCase(); const hits = VEH.filter(v => !t || v.name.toLowerCase().includes(t)).slice(0, 12);
@@ -875,7 +887,7 @@
         if (lf && lf.type !== "hidden") rnxPageSuggest(lf, { kind: R.profile.kind === "team" ? "athlete" : "team", multi: R.profile.kind === "team", exclude: [R.profile.id, ...LINKS.map(l => R.profile.kind === "team" ? l.driver_id : l.team_id)] });
         if ($("#rx-another")) $("#rx-another").onclick = () => { sheetResolve = null; editEntry({ series_id: en.series_id, series: s, year, category: en.category || null, color }); };
         // teams: results need the car number, so "Show our results" can't be switched on without one
-        $("#rx-res").onclick = e => { const b = e.currentTarget; if (R.profile.kind === "team" && b.getAttribute("aria-checked") !== "true" && !$("#rx-num").value.trim()) { $("#rx-num").focus(); alert("Add the car number to show this car's results."); return; } b.setAttribute("aria-checked", b.getAttribute("aria-checked") !== "true"); };
+        $("#rx-res").onclick = e => { const b = e.currentTarget; if (R.profile.kind === "team" && b.getAttribute("aria-checked") !== "true" && !$("#rx-num").value.trim()) { $("#rx-num").focus(); alert(`Add the race number to show this ${VN}'s results.`); return; } b.setAttribute("aria-checked", b.getAttribute("aria-checked") !== "true"); };
         if ($("#rx-vnew")) $("#rx-vnew").onclick = async () => { const draft = { show_results: $("#rx-res").getAttribute("aria-checked") === "true", car_number: $("#rx-num").value, team: $("#rx-team").value, teammates: $("#rx-mates").value.split(",").map(x => x.trim()).filter(Boolean) };
           sheetResolve = null; const v = await newVehicle(); editEntry({ ...en, ...draft, year, color, hide: rounds?.hide, vehicles: v || vehicle, vehicle_id: (v || vehicle)?.id || null }); };
       },
@@ -886,7 +898,7 @@
           if (n && R.entries.some(x => x.id !== en.id && x.series_id === en.series_id && x.year === year && String(x.car_number || "") === n)) { $("#rx-num").focus(); alert(`#${n} is already one of your cars in ${s?.name || "this championship"}.`); return null; }
           // no number but results on: ask, then save with results off (or go back to the car)
           if (!n && $("#rx-res").getAttribute("aria-checked") === "true") {
-            rnxConfirm({ title: "No car number?", text: "Without the number we can't add this car's results.", yes: "Yes, continue", no: "No, go back" }).then(ok => { if (!ok) return $("#rx-num").focus(); $("#rx-res").setAttribute("aria-checked", "false"); $("#rx-ok").click(); });
+            rnxConfirm({ title: "No race number?", text: `Without the number we can't add this ${VN}'s results.`, yes: "Yes, continue", no: "No, go back" }).then(ok => { if (!ok) return $("#rx-num").focus(); $("#rx-res").setAttribute("aria-checked", "false"); $("#rx-ok").click(); });
             return null;
           }
           $("#rx-num").value = n;
@@ -926,7 +938,7 @@
     add("bio", "Add your page link to your bio", "", hid.has("done:bio"), null, false, "bio");
     for (const e of R.entries) {
       const where = [e.series?.name, e.car_number ? "#" + e.car_number : ""].filter(Boolean).join(" · ");
-      add("num:" + e.id, "Add the car number", e.series?.name, e.car_number, () => { editEntry(e); flashAt("#rx-num"); });
+      add("num:" + e.id, "Add the race number", e.series?.name, e.car_number, () => { editEntry(e); flashAt("#rx-num"); });
       add("car:" + e.id, "Choose the car", where, e.vehicle_id, () => { editEntry(e); flashAt("#rx-vbox"); });
       if (TEAMP) add("drv:" + e.id, "Add the drivers", where, (e.teammates || []).length, () => { editEntry(e); flashAt("#rx-mates"); });
       add("carphoto:" + e.id, "Add a photo of the car", where, e.car_photo_url, () => { editEntry(e); flashAt("#rx-phbox"); }, true);
@@ -1050,12 +1062,12 @@
     let creating = null;
     const draw = () => {
       if (creating != null) {
-        host.innerHTML = `<div class="rx-comp" id="rx-vcomp"><b class="rx-comp-t">New vehicle</b>
+        host.innerHTML = `<div class="rx-comp" id="rx-vcomp"><b class="rx-comp-t">New ${o.noun || "vehicle"}</b>
           <label class="rx-cl">Name<input id="rx-vn" value="${esc(creating)}" autocomplete="off" data-form-type="other" maxlength="80"></label>
           <button type="button" class="rx-link" id="rx-vmore" style="justify-self:start">+ Add specs (optional)</button>
           <div id="rx-vspecs" hidden style="display:grid;gap:10px">${VFIELDS.map(([k, l]) => `<label class="rx-cl">${l}<input id="rx-vf-${k}" autocomplete="off" data-form-type="other"></label>`).join("")}</div>
           <div class="rx-help" style="margin:0">Our team checks it before it joins the catalogue for everyone.</div>
-          <div class="rx-comp-f"><span style="flex:1"></span><button type="button" class="rx-b" id="rx-vcx">Cancel</button><button type="button" class="rx-b pri" id="rx-vok">Create vehicle</button></div></div>`;
+          <div class="rx-comp-f"><span style="flex:1"></span><button type="button" class="rx-b" id="rx-vcx">Cancel</button><button type="button" class="rx-b pri" id="rx-vok">Create ${o.noun || "vehicle"}</button></div></div>`;
         $("#rx-vmore").onclick = () => { $("#rx-vspecs").hidden = false; $("#rx-vmore").remove(); $("#rx-vf-engine").focus(); };
         $("#rx-vcx").onclick = () => { creating = null; draw(); };
         $("#rx-vok").onclick = async () => {
@@ -1067,8 +1079,8 @@
         };
         $("#rx-vn").focus(); return;
       }
-      host.innerHTML = `<div class="rx-srch">${X.CARI}<input id="rx-vq2" autocomplete="off" placeholder="Search a vehicle" aria-label="Search a vehicle" role="combobox" aria-expanded="false" aria-controls="rx-vres" data-form-type="other"></div><div class="rx-lres rx-vres" id="rx-vres" role="listbox" hidden></div>
-        ${o.mine && o.mine.length ? `<div class="rx-mine"><small>Your vehicles</small><div>${o.mine.map((m, i) => `<button type="button" data-mc="${i}" title="${esc(m.v.name)}">${m.photo ? `<img src="${esc(m.photo)}" alt="">` : `<i>${X.CARI}</i>`}<span>${esc(m.v.name)}</span></button>`).join("")}</div></div>` : ""}`;
+      host.innerHTML = `<div class="rx-srch">${X.CARI}<input id="rx-vq2" autocomplete="off" placeholder="Search your ${o.noun || "vehicle"}" aria-label="Search your ${o.noun || "vehicle"}" role="combobox" aria-expanded="false" aria-controls="rx-vres" data-form-type="other"></div><div class="rx-lres rx-vres" id="rx-vres" role="listbox" hidden></div>
+        ${o.mine && o.mine.length ? `<div class="rx-mine"><small>Your ${o.noun ? o.noun + "s" : "vehicles"}</small><div>${o.mine.map((m, i) => `<button type="button" data-mc="${i}" title="${esc(m.v.name)}">${m.photo ? `<img src="${esc(m.photo)}" alt="">` : `<i>${X.CARI}</i>`}<span>${esc(m.v.name)}</span></button>`).join("")}</div></div>` : ""}`;
       host.querySelectorAll("[data-mc]").forEach(b => b.onclick = () => { const m = o.mine[+b.dataset.mc]; o.onPick(m.v, m.photo); });
       const q = $("#rx-vq2"), box = $("#rx-vres");
       const show = () => {
@@ -1079,7 +1091,7 @@
         const exact = hits.some(v => v.name.toLowerCase() === tl);
         box.innerHTML = hits.map(v => `<button type="button" role="option" data-v="${v.id}">${esc(v.name)}${fit(v) ? `<small class="rx-vfit"> · ${esc(cl)}</small>` : ""}</button>`).join("")
           + (t && !exact ? `<button type="button" class="rx-lres-own" data-new="1">+ Create “${esc(t)}”</button>` : "")
-          + (!hits.length && !t ? `<div class="rx-lres-m">No vehicles yet. Type a name to create one.</div>` : "");
+          + (!hits.length && !t ? `<div class="rx-lres-m">No ${o.noun ? o.noun + "s" : "vehicles"} yet. Type a name to create one.</div>` : "");
         box.hidden = false; q.setAttribute("aria-expanded", "true");
         box.querySelectorAll("[data-v]").forEach(b => b.onmousedown = e => { e.preventDefault(); o.onPick(VEH.find(v => v.id === b.dataset.v), ""); });
         const nb = box.querySelector("[data-new]"); if (nb) nb.onmousedown = e => { e.preventDefault(); creating = t; draw(); window.rnxReveal?.($("#rx-vcomp")); };
@@ -1359,7 +1371,7 @@
     // a team car without a number: the alert explains, and opens the car to add it
     strip.querySelectorAll("[data-nonum]").forEach(w => {
       const open = async ev => { ev.stopPropagation(); ev.preventDefault(); const en = R.entries.find(x => x.id === w.dataset.nonum);
-        if (await rnxConfirm({ title: "Vehicle missing a number", text: "Results won't be updated for this car. It's currently displayed as “#?”.", yes: "Add the number", no: "Later" })) editEntry(en); };
+        if (await rnxConfirm({ title: "Race number missing", text: `Results won't be updated for this ${VNOUN(en.series)}. It's currently displayed as “#?”.`, yes: "Add the number", no: "Later" })) editEntry(en); };
       w.onclick = open; w.onkeydown = ev => { if (ev.key === "Enter" || ev.key === " ") open(ev); };
     });
 

@@ -96,6 +96,7 @@
   .rxt-btn:focus-visible{outline:2px solid #FF5A1F;outline-offset:3px}
   .rxt-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:1.5px dashed #3b3e47;border-radius:inherit;color:#8e919b;font:600 13px Barlow,system-ui,sans-serif;background:#15161b}
   .rxt-empty svg{width:22px;height:22px}
+  .rxt-empty.rxt-disc svg{width:auto;height:20px;max-width:58px}
   .rxl-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:14px;background:#0d0e11;border:1px solid #2a2d35}
   .rxl-seg button{min-height:44px;border:0;border-radius:10px;background:transparent;color:#9a9ca3;font:600 15px Barlow,system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:background .15s,color .15s}
   .rxl-seg button i{width:16px;height:16px;border-radius:50%;border:1px solid #4a4d56;flex:none}
@@ -264,8 +265,10 @@
     });
   };
   // small preview of the framed photo
-  window.rnxCarThumb = function (src) {
+  // empty: the championship's discipline icon (car, formula, kart, motorcycle) and its word
+  window.rnxCarThumb = function (src, icon, word) {
     style();
+    if (!src && icon) return `<div class="rxt"><span class="rxt-empty rxt-disc">${icon}Your ${esc(word || "car")}</span></div>`;
     return src ? `<div class="rxt"><img src="${esc(src)}" alt=""></div>`
       : `<div class="rxt"><span class="rxt-empty"><svg viewBox="-0.6 0.1 23.4 6.8" style="width:54px;height:18px" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path stroke-width="0.95" d="M0.3 5.1 L0.8 3.7 Q1.3 2.9 2.6 2.6 Q4.2 2.2 5.6 2.4 L6.7 2.5 L8.7 0.95 Q9.1 0.75 9.8 0.75 L11.4 0.75 Q12.6 0.8 13.6 1.5 L15.6 2.3 Q16.6 2.4 17.6 2.4 L21.9 2.8 L21.9 5.1 L20.5 5.1 A2.05 2.05 0 0 0 16.4 5.1 L7.3 5.1 A2.05 2.05 0 0 0 3.2 5.1 Z"/><circle stroke-width="0.95" cx="5.25" cy="5.15" r="1.4"/><circle stroke-width="0.95" cx="18.45" cy="5.15" r="1.4"/></svg>Your car</span></div>`;
   };

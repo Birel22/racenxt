@@ -446,7 +446,7 @@ async function timingOk(url: string, series: any) {
   const h = host(url), site = host(series.website_url || "");
   if (/\/results?\b|archive|classification/i.test(new URL(url).pathname) && !/live/i.test(url)) return false;
   // a timing provider's site, or the championship's own site with "timing" in the address (a "watch live" or home page is not live timing)
-  const official = MENU_OK.has(url) || TIMING_HOSTS.test(h) || (!!site && baseDomain(h) === baseDomain(site) && /timing/i.test(url));
+  const official = MENU_OK.has(url) || TIMING_HOSTS.test(h) || (!!site && baseDomain(h) === baseDomain(site) && /timing|chrono/i.test(url));
   if (TIMING_HOSTS.test(h) && /getraceresults|speedhive|mylaps|raceresult/i.test(h) && site && !url.toLowerCase().includes(baseDomain(site).split(".")[0].slice(0, 5)) && !/(f4|gt|kart|wsk|series|cup|champ)/i.test(new URL(url).pathname)) return false;   // a shared timing site: the page must be this championship's
   if (!official) return false;
   // results sites are often called "timing": Al Kamel's <championship>.alkamelsystems.com only publishes results (live timing is livetiming*.alkamelsystems.com)
@@ -472,6 +472,9 @@ async function pageAlive(url: string) {
   } catch { return false; }
 }
 async function linkCheck(url: string, what: string) {
+  // an official YouTube / Facebook / Twitch channel can't be read by our page reader: it opens, and the Review queue confirms it belongs to the championship
+  if (/(^|\.)(youtube\.com|facebook\.com|twitch\.tv)$/i.test(host(url)) && /\/(@|channel\/|c\/|user\/|live|streams|videos)/i.test(new URL(url).pathname + "/"))
+    return { ok: true, quote: null, usage: null };
   if (!(await pageAlive(url))) return { ok: false, quote: null, usage: null };
   const c: any = await checkSource(url, [what], [STRONG]);
   return { ok: !!(c && c.readable && c.found), quote: c?.items?.[0]?.quote || null, usage: c?.usage || null };

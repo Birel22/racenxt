@@ -263,8 +263,8 @@
   .rx-ord button:disabled{opacity:.3;cursor:default}
   .rx-seg.rx-seg-wrap{flex-wrap:wrap} .rx-seg.rx-seg-wrap button{flex:1 1 30%}
   .rx-sheet [hidden]{display:none !important}
-  .rx-seg.rx-cls{display:grid;grid-template-columns:repeat(auto-fit,minmax(62px,1fr));gap:3px;padding:3px}
-  .rx-seg.rx-cls button{height:36px;font-size:14px;padding:0 6px;white-space:nowrap}
+  .rx-seg.rx-cls{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:3px;padding:3px}
+  .rx-seg.rx-cls button{height:36px;font-size:14px;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .rx-clsh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 6px} .rx-sheet .rx-clsh label.rx-f{margin:0} .rx-clsh small{font-size:12px;color:#8e919b;text-align:right}
   .rx-full{display:flex;align-items:center;gap:12px;width:100%;padding:14px;border-radius:14px;border:1px solid #3b3e47;background:#15161b;color:#f4f4f2;cursor:pointer;text-align:left;font:inherit}
   .rx-full span{flex:1;display:grid} .rx-full b{font-size:16px} .rx-full small{color:#8e919b;font-size:13.5px}
@@ -282,6 +282,7 @@
   .rx-rd[aria-checked="true"] i::after{content:"✓";color:#fff;font-size:13px;font-weight:700;font-style:normal}
   .rx-rd[aria-checked="false"] .rx-rd-t,.rx-rd[aria-checked="false"] .rx-rd-d{opacity:.45}
   .rx-rd-d{font:700 15px 'Barlow Condensed'}
+  .rx-rd.past{background:#111216} .rx-rd.past .rx-rd-d,.rx-rd.past .rx-rd-t b{color:#9a9ca3} .rx-rd-past{color:#8e919b;font-weight:600}
   .rx-rd.off{cursor:default;background:#111216} .rx-rd.off i{border-style:dashed;opacity:.5} .rx-rd.off .rx-rd-t b,.rx-rd.off .rx-rd-d{opacity:.45}
   .rx-rd-x{color:#ff6b5b !important;font-weight:600}
   .rx-rd-t{display:grid;min-width:0} .rx-rd-t b{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .rx-rd-t small{color:#8e919b;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -739,6 +740,8 @@
   }
   async function addChampionship() {
     await loadLists();
+    // fresh championships every time: classes or calendars approved while the editor was open
+    SERIES = await api("series?select=id,slug,name,short_name,aliases,sport,logo_url,classes,class_groups,split_season&order=name").catch(() => SERIES);
     const SP = X.DISC.length ? Object.fromEntries(X.DISC.map(d => [d.key, d.name])) : { sportscars: "Sportscars", formula: "Formula", motorbikes: "Motorbikes" };
     const lg = s => s.logo_url ? `<img src="${esc(s.logo_url)}" alt="">` : `<span>${esc(s.short_name.slice(0, 5))}</span>`;
     const groups = Object.keys(SP).map(k => [k, SERIES.filter(s => s.sport === k)]).filter(g => g[1].length);
@@ -806,7 +809,7 @@
     // races of the season your class doesn't do: shown greyed, with the classes that do race there in red
     const unpub = () => !evs.some(e => e.year === year);
     const rows = () => CLS.length && !cls ? `<div class="rx-help" style="text-align:center;padding:14px 0">Choose your class to see its races.</div>` : unpub() ? `<div class="rx-help" style="font-size:15px;color:#d5d6d9;padding:6px 0">The ${esc(SEASON(s, year))} calendar isn't published yet. Your races will appear on your page as soon as it is.</div>` : evs.filter(e => e.year === year).map(e => forCls(e)
-      ? `<button type="button" class="rx-rd" role="checkbox" data-ev="${e.id}" aria-checked="${!hidden.has(e.id)}"><i></i><span class="rx-rd-d">${fmt(e.start_date, e.end_date)}</span><span class="rx-rd-t"><b>${esc(e.name)}</b><small>${esc([e.venues?.name, e.venues?.country].filter(Boolean).join(", "))}</small></span></button>`
+      ? `<button type="button" class="rx-rd${e.end_date < TODAY ? " past" : ""}" role="checkbox" data-ev="${e.id}" aria-checked="${!hidden.has(e.id)}"><i></i><span class="rx-rd-d">${fmt(e.start_date, e.end_date)}</span><span class="rx-rd-t"><b>${esc(e.name)}</b><small>${e.end_date < TODAY ? `<span class="rx-rd-past">Already raced</span> · ` : ""}${esc([e.venues?.name, e.venues?.country].filter(Boolean).join(", "))}</small></span></button>`
       : `<div class="rx-rd off" aria-disabled="true"><i></i><span class="rx-rd-d">${fmt(e.start_date, e.end_date)}</span><span class="rx-rd-t"><b>${esc(e.name)}</b><small class="rx-rd-x">Only ${esc(e.classes.join(" · "))}</small></span></div>`).join("");
     const count = () => { const l = list(); return l.filter(e => !hidden.has(e.id)).length + " of " + l.length; };
     const r = await sheet(`Your ${s.short_name} season`, `

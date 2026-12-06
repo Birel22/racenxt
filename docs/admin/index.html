@@ -831,7 +831,7 @@ async function championshipPage(slug, openId, focus){
     <div id="e-up">${upcoming.length ? table(upcoming) : `<div class="card empty">No upcoming races. Add them one by one or import the whole calendar.</div>`}</div>
     <div id="e-res" hidden></div>
     <div id="s-res"></div>
-    ${past.length ? `<details id="e-past" style="margin-top:22px"><summary class="btn sm" style="list-style:none;display:inline-flex">Past races (${past.length})</summary><div style="margin-top:10px">${table(past)}</div></details>` : ""}`;
+    ${past.length ? `<details id="e-past" style="margin-top:22px"><summary class="btn sm" style="list-style:none;display:inline-flex">Past seasons (${past.length} races)</summary><div style="margin-top:10px">${table(past)}</div></details>` : ""}`;
   resultsCard(s);
   $("#s-edit").onclick = () => editSeries(s, src);
   $("#s-tt").onclick = async () => { $("#s-tt").disabled = true; await findTimetables(s.id); };

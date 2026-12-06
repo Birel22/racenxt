@@ -606,7 +606,7 @@ async function ffmSessions(series: any, url: string, events: any[]) {
   if (!cats.length) { const [s] = await db(`series?id=eq.${series.id}&select=class_groups`).catch(() => [null]); cats = Object.keys(s?.class_groups || {}).map(catKey); }   // setup test: the groups we know
   const pages = new Map<number, string>();
   const page = async (y: number) => { if (!pages.has(y)) { const r = await fetch(url.replace(/\/\d{4}\/?$/, "") + `/${y}`, { headers: { "user-agent": "Mozilla/5.0" } }).catch(() => null); pages.set(y, r?.ok ? await r.text() : ""); } return pages.get(y)!; };
-  const { extractText, getDocumentProxy } = await import("https://esm.sh/unpdf@0.12.1");
+  const { getDocumentProxy } = await import("https://esm.sh/unpdf@0.12.1");
   const out: any[] = [];
   for (const ev of events) {
     const y = +ev.start_date.slice(0, 4), end = ev.end_date || ev.start_date;
@@ -625,11 +625,22 @@ async function ffmSessions(series: any, url: string, events: any[]) {
       const key = `ffm-${round.split(" ")[0]}-${catKey(cat)}-${catKey(sess)}`;   // the number alone repeats ("130-Finale Or", "130-Chronos Groupe A")
       if (!files.has(key)) files.set(key, { key, url: href, cat, label: ffmLabel(sess.replace(/^\d+-/, "")), type: /chrono/i.test(sess) ? "qualifying" : "race" });
     }
-    // each PDF is small: read them now (their start time tells which session they are)
-    const read = await Promise.all([...files.values()].map(async f => {
-      try { const r = await fetch(f.url, { headers: { "user-agent": "Mozilla/5.0" } }); if (!r.ok) return null; const { text } = await extractText(await getDocumentProxy(new Uint8Array(await r.arrayBuffer())), { mergePages: false }); return { f, ...ffmRead(text as string[], ev) }; } catch (_) { return null; }
-    }));
-    for (const x of read) if (x) out.push({ event_id: ev.id, folder: x.f.key, label: x.f.label, type: x.f.type, date: x.when.slice(0, 10), when: x.when, load: async () => ({ url: x.f.url, official: true, source: `FFM result PDF (${x.f.cat})`, rows: x.rows }) });
+    // page 1 of each PDF tells when the session ran; the whole file is read only when its result is needed.
+    // One file at a time, closed straight after: a round has ~15 PDFs and the server's memory is small.
+    const pdf = async (u: string, all: boolean) => {
+      const r = await fetch(u, { headers: { "user-agent": "Mozilla/5.0" } }); if (!r.ok) return null;
+      const doc = await getDocumentProxy(new Uint8Array(await r.arrayBuffer()));
+      try {
+        const pages: string[] = [];
+        for (let n = 1; n <= (all ? doc.numPages : 1); n++) pages.push(((await (await doc.getPage(n)).getTextContent()).items as any[]).map(i => i.str + (i.hasEOL ? "\n" : "")).join(""));
+        return pages;
+      } finally { await doc.destroy(); }
+    };
+    for (const f of files.values()) {
+      const p1 = await pdf(f.url, false).catch(() => null); if (!p1) continue;
+      const { when } = ffmRead(p1, ev);
+      out.push({ event_id: ev.id, folder: f.key, label: f.label, type: f.type, date: when.slice(0, 10), when, load: async () => { const all = await pdf(f.url, true); return all ? { url: f.url, official: true, source: `FFM result PDF (${f.cat})`, rows: ffmRead(all, ev).rows } : null; } });
+    }
   }
   return out;
 }

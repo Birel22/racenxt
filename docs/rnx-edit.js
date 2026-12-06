@@ -398,6 +398,7 @@
   .rx-srch{position:relative}
   .rx-srch svg{position:absolute;left:14px;top:50%;margin-top:-9px;color:#8a8d96;pointer-events:none}
   .rx-sheet .rx-srch input{padding-left:42px}
+  .rx-srch-d svg{width:26px;height:12px;margin-top:-6px} .rx-sheet .rx-srch-d input{padding-left:50px}
   .rx-lres{margin-top:6px;background:#121419;border:1px solid #262930;border-radius:14px;overflow:hidden}
   .rx-lres button{width:100%;display:flex;align-items:center;gap:12px;padding:10px 12px;background:none;border:0;border-bottom:1px solid #1f2228;color:#f4f4f2;text-align:left;font:15px Barlow,system-ui,sans-serif;cursor:pointer}
   .rx-vfit{color:#FF8A5C;font-size:13px;font-weight:600;margin-left:-8px}
@@ -805,7 +806,7 @@
     const clsBox = () => {
       if (!CLS.length) return "";
       if (open === "k") return tiles("rx-ks", hasGroups ? "Your category" : "Your class", CLS, cls, "k");
-      const line = `<div><label class="rx-f">${hasGroups ? "Your category" : "Your class"}</label><button type="button" class="rx-csel" id="rx-csel" aria-label="Change"><span><b data-o="k">${esc(cls)}</b>${needSub() && sub && open !== "s" ? `<i aria-hidden="true">›</i><b data-o="s">${esc(sub)}</b>` : ""}</span><em>Change</em></button></div>`;
+      const line = `<div><label class="rx-f">${hasGroups ? (needSub() && sub && open !== "s" ? "Your category and class" : "Your category") : "Your class"}</label><button type="button" class="rx-csel" id="rx-csel" aria-label="Change"><span><b data-o="k">${esc(cls)}</b>${needSub() && sub && open !== "s" ? `<i aria-hidden="true">›</i><b data-o="s">${esc(sub)}</b>` : ""}</span><em>Change</em></button></div>`;
       return line + (open === "s" ? tiles("rx-ss", `Your class in ${esc(cls)}`, subsOf(cls), sub, "s") : "");
     };
     const clsSeg = () => `<div class="rx-clsw" id="rx-clsw">${clsBox()}</div>`;
@@ -891,7 +892,7 @@
       <div><label class="rx-f" id="rx-cl">Color <span class="rx-opt">How it shows on your page</span></label><div class="rx-sw rx-sw-sm" role="radiogroup" aria-labelledby="rx-cl" id="rx-cs">${COLORS.filter(c => c === color || !R.entries.some(x => x.id !== en.id && x.series_id !== en.series_id && (x.color || "").toUpperCase() === c)).map(c => `<button type="button" role="radio" aria-label="${c}" data-c="${c}" aria-checked="${c === color}" style="background:${c}"></button>`).join("")}<label title="Custom colour"><input type="color" id="rx-cc" value="${esc(color)}" aria-label="Custom colour"></label></div></div>`;
     const bindV = () => {
       if ($("#rx-vchg")) $("#rx-vchg").onclick = () => { vehicle = null; $("#rx-vbox").innerHTML = vbox(); bindV(); $("#rx-vq2")?.focus(); };
-      if ($("#rx-vpk")) vehPicker($("#rx-vpk"), { noun: VN, cls: () => rounds?.category || en.category || "", onPick: v => { vehicle = v; $("#rx-vbox").innerHTML = vbox(); bindV(); } });
+      if ($("#rx-vpk")) vehPicker($("#rx-vpk"), { noun: VN, icon: VIC, cls: () => rounds?.category || en.category || "", onPick: v => { vehicle = v; $("#rx-vbox").innerHTML = vbox(); bindV(); } });
       return;
       const q = $("#rx-vq"); if (!q) return; const l = $("#rx-vl");
       const show = () => { const t = q.value.trim().toLowerCase(); const hits = VEH.filter(v => !t || v.name.toLowerCase().includes(t)).slice(0, 12);
@@ -1103,7 +1104,7 @@
         };
         $("#rx-vn").focus(); return;
       }
-      host.innerHTML = `<div class="rx-srch">${X.CARI}<input id="rx-vq2" autocomplete="off" placeholder="Search your ${o.noun || "vehicle"}" aria-label="Search your ${o.noun || "vehicle"}" role="combobox" aria-expanded="false" aria-controls="rx-vres" data-form-type="other"></div><div class="rx-lres rx-vres" id="rx-vres" role="listbox" hidden></div>
+      host.innerHTML = `<div class="rx-srch${o.icon ? " rx-srch-d" : ""}">${o.icon || X.CARI}<input id="rx-vq2" autocomplete="off" placeholder="Search your ${o.noun || "vehicle"}" aria-label="Search your ${o.noun || "vehicle"}" role="combobox" aria-expanded="false" aria-controls="rx-vres" data-form-type="other"></div><div class="rx-lres rx-vres" id="rx-vres" role="listbox" hidden></div>
         ${o.mine && o.mine.length ? `<div class="rx-mine"><small>Your ${o.noun ? o.noun + "s" : "vehicles"}</small><div>${o.mine.map((m, i) => `<button type="button" data-mc="${i}" title="${esc(m.v.name)}">${m.photo ? `<img src="${esc(m.photo)}" alt="">` : `<i>${X.CARI}</i>`}<span>${esc(m.v.name)}</span></button>`).join("")}</div></div>` : ""}`;
       host.querySelectorAll("[data-mc]").forEach(b => b.onclick = () => { const m = o.mine[+b.dataset.mc]; o.onPick(m.v, m.photo); });
       const q = $("#rx-vq2"), box = $("#rx-vres");

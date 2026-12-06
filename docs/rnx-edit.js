@@ -765,7 +765,9 @@
   }
   // which races you do: the whole season is ticked, untick the ones you skip. The season is asked only when two are published.
   async function pickRounds(s, en) {
-    const evs = await api(`events?series_id=eq.${s.id}&${en ? `year=eq.${en.year}` : `end_date=gte.${TODAY}`}&select=id,year,round,name,start_date,end_date,classes,venues(name,country)&order=start_date`);
+    // a new entry: the season in progress whole (its past rounds too, so their results reach the page) and the seasons after
+    let evs = await api(`events?series_id=eq.${s.id}&${en ? `year=eq.${en.year}` : `end_date=gte.${TODAY}`}&select=id,year,round,name,start_date,end_date,classes,venues(name,country)&order=start_date`);
+    if (!en && evs.length) evs = await api(`events?series_id=eq.${s.id}&year=gte.${Math.min(...evs.map(e => e.year))}&select=id,year,round,name,start_date,end_date,classes,venues(name,country)&order=start_date`);
     // shared calendar (e.g. IMSA): the athlete's class decides which races are theirs
     const ck = c => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
     const CLS = (s.classes || []).length > 1 ? s.classes : [];

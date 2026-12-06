@@ -814,7 +814,9 @@ async function championshipPage(slug, openId, focus){
   if (!s){ $("#main").innerHTML = `<p class="dim">Championship not found.</p>`; return; }
   const [src] = await api(`series_sources?series_id=eq.${s.id}&select=*`);
   const evs = await api(`event_overview?series_id=eq.${s.id}&select=*&order=start_date`);
-  const upcoming = evs.filter(e => e.end_date >= TODAY), past = evs.filter(e => e.end_date < TODAY).reverse();
+  // the season in progress is listed whole (its past rounds too); only seasons that are over go under "Past races"
+  const live = new Set(evs.filter(e => e.end_date >= TODAY).map(e => e.year));
+  const upcoming = evs.filter(e => live.has(e.year) || e.end_date >= TODAY), past = evs.filter(e => !live.has(e.year) && e.end_date < TODAY).reverse();
   const watchChip = (w, e) => w === "race" ? '<span class="chip good">Event broadcast</span>' : w === "championship" ? '<span class="chip">Championship</span>' : e.end_date < TODAY ? '<span class="chip">–</span>' : e.start_date <= new Date(Date.now() + 7*864e5).toISOString().slice(0,10) ? '<span class="chip warn">Missing</span>' : '<span class="chip">Race week</span>';
   const schedChip = e => e.session_count ? `<span class="chip good">${e.session_count} sessions</span>` : (e.end_date < TODAY ? '<span class="chip">–</span>' : '<span class="chip warn">Missing</span>');
   const table = list => `<div class="tbl"><table><tr><th>Race</th><th class="hide-m">Circuit</th><th>Dates</th><th>Schedule</th><th class="hide-m">Where to watch</th><th class="hide-m">Last check</th></tr>

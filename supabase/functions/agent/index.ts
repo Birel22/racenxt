@@ -564,8 +564,9 @@ const DEEP = "\nA first search didn't find the timetable. Look harder: search th
 
 // ---------- where to watch: set per championship; a race only gets its own link if it has a page of its own ----------
 const WATCH_TASK = `Where to watch, for the whole championship (official sources only):
-   - "stream_url": the championship's official live stream, i.e. its own streaming service or official live channel (e.g. F1 TV, MotoGP VideoPass, FIA WEC+, the official YouTube live page). null if there is none.
-   - "broadcasters_url": the official page that lists the TV broadcasters by country (often called "Where to watch", "Broadcasters", "TV schedule"). null if there is none.
+   - Search the way a fan would, before deciding there is nothing: "<championship name> where to watch", "<championship name> live", "<championship name> youtube", "<championship name> TV", and the same in the championship's own language (e.g. French "où regarder", "en direct", "diffusion TV"; Italian "dove vedere", "diretta"; Spanish "dónde ver", "en directo"; German "live sehen", "Übertragung"). Try the short name and the organiser's or federation's name too. Smaller championships very often stream on their own YouTube channel or Facebook page, or on the organiser's channel: that counts.
+   - "stream_url": the championship's official live stream, i.e. its own streaming service or official live channel (e.g. F1 TV, MotoGP VideoPass, FIA WEC+, the championship's or its organiser's own YouTube channel, ideally its live page or channel page). The channel must belong to the championship, its organiser or its federation (named so on the channel or linked from the official site), never a fan channel. null if there is none.
+   - "broadcasters_url": the official page that lists the TV broadcasters by country (often called "Where to watch", "Broadcasters", "TV schedule"). If there is no such list, the page of the championship's official TV or streaming partner that shows this championship (a partner named on the official site or by the organiser). null if there is none.
    - Both are for the WHOLE championship: never a page made for one race (e.g. "Where to watch the 4 Hours of Portimão").`;
 const TIMING_TASK = `The championship's official LIVE TIMING page, for the whole championship: the page fans open during sessions to follow positions and lap times.
    - Find it the way a fan would: search the web for "<championship name> live timing" (also try the short name, and the ORGANISER'S or umbrella series name, e.g. "Ultimate Cup Series live timing" for a championship run by the Ultimate Cup Series: one timing site often serves all its championships). The official result is usually at the top. A timing site that shows past events of this championship or organiser is a good sign.
@@ -2145,6 +2146,8 @@ Deno.serve(async (req) => {
     return json({ run_id: run.id });
   }
   if (body.action === "cars" || body.action === "class_format") return bgStart(body.action, body.series_id);
+  // where the results are read: started by hand from admin, without waiting for an athlete to race in the championship
+  if (body.action === "results_source") return resultsSourceStart(String(body.series_id || ""));
   if (body.action === "specs") return specsStart();
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   if (!UUID.test(body.series_id || body.event_id || "")) return json({ error: "bad id" }, 400);

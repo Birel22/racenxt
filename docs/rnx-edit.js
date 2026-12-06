@@ -273,6 +273,14 @@
   .rx-ctiles button[aria-checked="true"]{border-color:#FF5A1F;background:rgba(255,90,31,.1);color:#fff}
   .rx-ctiles button[aria-checked="true"]::before{border:5px solid #FF5A1F}
   .rx-rdw:not([hidden]){animation:rxCalIn .25s ease}
+  .rx-clsw{display:grid;gap:16px}
+  .rx-clsw .rx-ctiles{animation:rxCalIn .2s ease}
+  .rx-csel{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:0 14px;border:1px solid #FF5A1F;border-radius:12px;background:rgba(255,90,31,.1);color:#fff;font:inherit;text-align:left;cursor:pointer}
+  .rx-csel span{flex:1;min-width:0;display:flex;align-items:center;gap:10px;white-space:nowrap;overflow:hidden}
+  .rx-csel b{font:700 16px Barlow,system-ui,sans-serif;overflow:hidden;text-overflow:ellipsis}
+  .rx-csel i{font-style:normal;color:#FF5A1F;font-weight:700}
+  .rx-csel em{font-style:normal;font-size:13.5px;font-weight:600;color:#FF5A1F;flex:none}
+  .rx-csel:hover em{text-decoration:underline}
   .rx-clsh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 6px} .rx-sheet .rx-clsh label.rx-f{margin:0} .rx-clsh small{font-size:12px;color:#8e919b;text-align:right}
   .rx-full{display:flex;align-items:center;gap:12px;width:100%;padding:14px;border-radius:14px;border:1px solid #3b3e47;background:#15161b;color:#f4f4f2;cursor:pointer;text-align:left;font:inherit}
   .rx-full span{flex:1;display:grid} .rx-full b{font-size:16px} .rx-full small{color:#8e919b;font-size:13.5px}
@@ -788,11 +796,27 @@
     const GROUPS = s.class_groups || {}, hasGroups = Object.keys(GROUPS).length > 0;
     const subsOf = c => GROUPS[Object.keys(GROUPS).find(k => ck(k) === ck(c))] || [];
     let sub = subsOf(cls).find(x => ck(x) === ck(en?.subclass)) || null;
-    const subSeg = () => subsOf(cls).length > 1 ? `<div><div class="rx-clsh"><label class="rx-f" id="rx-sl">Your class in ${esc(cls)}</label><small>Your results show your position in it</small></div><div class="rx-ctiles" role="radiogroup" aria-labelledby="rx-sl" id="rx-ss">${subsOf(cls).map(c => `<button type="button" role="radio" data-s="${esc(c)}" aria-checked="${c === sub}">${esc(c)}</button>`).join("")}</div></div>` : "";
-    const bindSub = () => { const w = $("#rx-subw"); if (!w) return; if (!subsOf(cls).some(x => x === sub)) sub = null; w.innerHTML = subSeg(); $$("#rx-ss button").forEach(b => b.onclick = () => { sub = b.dataset.s; $$("#rx-ss button").forEach(x => x.setAttribute("aria-checked", x === b)); }); };
     const forCls = e => !CLS.length || !cls || !(e.classes || []).length || e.classes.some(c => ck(c) === ck(cls));
-    const clsSeg = () => CLS.length ? `<div><label class="rx-f" id="rx-kl">${hasGroups ? "Your category" : "Your class"}</label><div class="rx-ctiles" role="radiogroup" aria-labelledby="rx-kl" id="rx-ks">${CLS.map(c => `<button type="button" role="radio" data-k="${esc(c)}" aria-checked="${c === cls}">${esc(c)}</button>`).join("")}</div></div><div id="rx-subw">${subSeg()}</div>` : "";
-    const needCls = () => { if (CLS.length && !cls) { alert(hasGroups ? "Choose your category." : "Choose your class."); return true; } if (subsOf(cls).length > 1 && !sub) { alert(`Choose your class in ${cls}.`); return true; } return false; };
+    // category / class: only the level being chosen shows its tiles; once picked it folds into one line ("Motos › CFS 1"), tap it to change
+    const needSub = () => subsOf(cls).length > 1;
+    let open = !CLS.length ? null : !cls ? "k" : needSub() && !sub ? "s" : null;
+    const done = () => !CLS.length || (!!cls && (!needSub() || !!sub) && !open);
+    const tiles = (id, lab, list, cur, key) => `<div><label class="rx-f" id="${id}l">${lab}</label><div class="rx-ctiles" role="radiogroup" aria-labelledby="${id}l" id="${id}">${list.map(c => `<button type="button" role="radio" data-${key}="${esc(c)}" aria-checked="${c === cur}">${esc(c)}</button>`).join("")}</div></div>`;
+    const clsBox = () => {
+      if (!CLS.length) return "";
+      if (open === "k") return tiles("rx-ks", hasGroups ? "Your category" : "Your class", CLS, cls, "k");
+      const line = `<div><label class="rx-f">${hasGroups ? "Your category" : "Your class"}</label><button type="button" class="rx-csel" id="rx-csel" aria-label="Change"><span><b data-o="k">${esc(cls)}</b>${needSub() && sub && open !== "s" ? `<i aria-hidden="true">›</i><b data-o="s">${esc(sub)}</b>` : ""}</span><em>Change</em></button></div>`;
+      return line + (open === "s" ? tiles("rx-ss", `Your class in ${esc(cls)}`, subsOf(cls), sub, "s") : "");
+    };
+    const clsSeg = () => `<div class="rx-clsw" id="rx-clsw">${clsBox()}</div>`;
+    const bindCls = onDone => {
+      const w = $("#rx-clsw"); if (!w) return;
+      w.innerHTML = clsBox();
+      $$("#rx-ks button").forEach(b => b.onclick = () => { if (b.dataset.k !== cls) sub = null; cls = b.dataset.k; open = needSub() && !sub ? "s" : null; bindCls(onDone); onDone && onDone(); });
+      $$("#rx-ss button").forEach(b => b.onclick = () => { sub = b.dataset.s; open = null; bindCls(onDone); onDone && onDone(); });
+      const c = $("#rx-csel"); if (c) c.onclick = e => { open = e.target.closest("[data-o]")?.dataset.o === "s" ? "s" : "k"; bindCls(onDone); onDone && onDone(); };
+    };
+    const needCls = () => { if (CLS.length && !cls) { alert(hasGroups ? "Choose your category." : "Choose your class."); return true; } if (needSub() && !sub) { alert(`Choose your class in ${cls}.`); return true; } open = null; return false; };
     // a team can run several cars in the same season, so its seasons are never "taken"
     const taken = new Set(R.profile.kind === "team" ? [] : R.entries.filter(e => e.series_id === s.id && e.id !== en?.id).map(e => e.year));
     const years = [...new Set(evs.map(e => e.year))].filter(y => !taken.has(y));
@@ -808,7 +832,7 @@
       if (en && !CLS.length) return { year: en.year, hide: [] };
       let y2 = y + 1; while (taken.has(y2)) y2++;
       const ok = await sheet(s.name, `${en ? "" : `<div><label class="rx-f" id="rx-yl">Which season?</label><div class="rx-seg" role="radiogroup" aria-labelledby="rx-yl" id="rx-ys">${[y, y2].map(v => `<button type="button" role="radio" data-y="${v}" aria-checked="${v === y}">${SEASON(s, v)}</button>`).join("")}</div></div>`}${clsSeg()}<div class="rx-help" style="font-size:15px;color:#d5d6d9">The calendar isn't published yet. Your races will appear on your page as soon as it is.</div>`, { ok: en ? "Save" : "Continue",
-        after() { bindSub(); $$("#rx-ks button").forEach(b => b.onclick = () => { cls = b.dataset.k; $$("#rx-ks button").forEach(x => x.setAttribute("aria-checked", x === b)); bindSub(); });
+        after() { bindCls();
           $$("#rx-ys button").forEach(b => b.onclick = () => { y = +b.dataset.y; $$("#rx-ys button").forEach(x => x.setAttribute("aria-checked", x === b)); }); },
         collect() { return needCls() ? null : true; } });
       return ok ? { year: y, hide: [], category: cls, subclass: sub } : null;
@@ -824,7 +848,7 @@
     const r = await sheet(`Your ${s.short_name} season`, `
       ${!en && years.length > 1 ? `<div><label class="rx-f" id="rx-yl">Which season?</label><div class="rx-seg" role="radiogroup" aria-labelledby="rx-yl" id="rx-ys">${years.map(y => `<button type="button" role="radio" data-y="${y}" aria-checked="${y === year}">${SEASON(s, y)}</button>`).join("")}</div></div>` : ""}
       ${clsSeg()}
-      <div class="rx-rdw" id="rx-rdw"${CLS.length && !cls ? " hidden" : ""}>
+      <div class="rx-rdw" id="rx-rdw"${done() ? "" : " hidden"}>
         <div class="rx-clsh"><label class="rx-f">Your races</label><small id="rx-cnt"${unpub() ? " hidden" : ""}>${count()}</small></div>
         <div class="rx-rds" id="rx-rds">${rows()}</div>
         <div class="rx-help" id="rx-rhelp"${unpub() ? " hidden" : ""}>Untick the races you skip.</div>
@@ -833,8 +857,8 @@
         const sync = () => { $("#rx-cnt").textContent = count(); ["#rx-cnt", "#rx-rhelp"].forEach(q => $(q).hidden = unpub()); };
         const bind = () => $$("#rx-rds .rx-rd[data-ev]").forEach(b => b.onclick = () => { const id = b.dataset.ev; hidden.has(id) ? hidden.delete(id) : hidden.add(id); b.setAttribute("aria-checked", !hidden.has(id)); sync(); });
         const redraw = () => { $("#rx-rds").innerHTML = rows(); bind(); sync(); };
-        bindSub();
-        $$("#rx-ks button").forEach(b => b.onclick = () => { cls = b.dataset.k; $$("#rx-ks button").forEach(x => x.setAttribute("aria-checked", x === b)); bindSub(); const w = $("#rx-rdw"), was = w.hidden; w.hidden = false; redraw(); if (was) window.rnxReveal?.(w); });
+        // the races open below once the category (and class) are picked; nothing scrolls away
+        bindCls(() => { const w = $("#rx-rdw"); w.hidden = !done(); if (!w.hidden) redraw(); });
         $$("#rx-ys button").forEach(b => b.onclick = () => { year = +b.dataset.y; $$("#rx-ys button").forEach(x => x.setAttribute("aria-checked", x === b)); redraw(); });
         bind(); sync();
       }, collect() { if (needCls()) return null; if (list().length && !list().some(e => !hidden.has(e.id))) { alert("Keep at least one race."); return null; } return true; } });

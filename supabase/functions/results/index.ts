@@ -622,7 +622,7 @@ async function ffmSessions(series: any, url: string, events: any[]) {
       const href = m[1].replace(/&amp;/g, "&"), p = decodeURIComponent(href).split("/");
       const sess = p[p.length - 3], round = p[p.length - 2], cat = p[p.length - 4] === "En voir plus" ? p[p.length - 5] : p[p.length - 4];
       if (FFM_SKIP.test(sess) || !FFM_KEEP.test(sess) || (cats.length && !cats.includes(catKey(cat)))) continue;
-      const key = `ffm-${round.split(" ")[0]}-${catKey(cat)}-${sess.split("-")[0]}`;
+      const key = `ffm-${round.split(" ")[0]}-${catKey(cat)}-${catKey(sess)}`;   // the number alone repeats ("130-Finale Or", "130-Chronos Groupe A")
       if (!files.has(key)) files.set(key, { key, url: href, cat, label: ffmLabel(sess.replace(/^\d+-/, "")), type: /chrono/i.test(sess) ? "qualifying" : "race" });
     }
     // each PDF is small: read them now (their start time tells which session they are)

@@ -471,10 +471,8 @@ async function pageAlive(url: string) {
     return !/\b(page not found|not found|404|error|page introuvable|seite nicht gefunden|pagina non trovata)\b/i.test(title + " " + h1);
   } catch { return false; }
 }
+const SOCIAL = /(^|\.)(youtube\.com|facebook\.com|twitch\.tv)$/i;
 async function linkCheck(url: string, what: string) {
-  // an official YouTube / Facebook / Twitch channel can't be read by our page reader: it opens, and the Review queue confirms it belongs to the championship
-  if (/(^|\.)(youtube\.com|facebook\.com|twitch\.tv)$/i.test(host(url)) && /\/(@|channel\/|c\/|user\/|live|streams|videos)/i.test(new URL(url).pathname + "/"))
-    return { ok: true, quote: null, usage: null };
   if (!(await pageAlive(url))) return { ok: false, quote: null, usage: null };
   const c: any = await checkSource(url, [what], [STRONG]);
   return { ok: !!(c && c.readable && c.found), quote: c?.items?.[0]?.quote || null, usage: c?.usage || null };
@@ -513,7 +511,7 @@ function linksPrompt(series: any, src?: any, part: "watch" | "timing" = "watch")
 Official website: ${series.website_url || "unknown"}
 Today: ${new Date().toISOString().slice(0, 10)}
 ${src?.agent_instructions ? `Instructions from the whatsthelink team:\n${src.agent_instructions}\n` : ""}Task: ${part === "timing" ? TIMING_TASK : WATCH_TASK}
-JSON schema: ${part === "timing" ? '{"timing_url": string|null}' : '{"stream_url": string|null, "broadcasters_url": string|null}'}`;
+JSON schema: ${part === "timing" ? '{"timing_url": string|null}' : '{"stream_url": string|null, "stream_proof": {"quote": string, "url": string}|null, "broadcasters_url": string|null}'}`;
 }
 // agent 1, calendar: dates and circuits only (no logo, no timetable, no where to watch)
 function discoverPrompt(series: any, src: any, year: number) {
@@ -567,10 +565,11 @@ const DEEP = "\nA first search didn't find the timetable. Look harder: search th
 
 // ---------- where to watch: set per championship; a race only gets its own link if it has a page of its own ----------
 const WATCH_TASK = `Where to watch, for the whole championship (official sources only):
-   - Search the way a fan would, before deciding there is nothing: "<championship name> where to watch", "<championship name> live", "<championship name> youtube", "<championship name> TV", and the same in the championship's own language (e.g. French "où regarder", "en direct", "diffusion TV"; Italian "dove vedere", "diretta"; Spanish "dónde ver", "en directo"; German "live sehen", "Übertragung"). Try the short name and the organiser's or federation's name too. Smaller championships very often stream on their own YouTube channel or Facebook page, or on the organiser's channel: that counts.
-   - "stream_url": the championship's official live stream, i.e. its own streaming service or official live channel (e.g. F1 TV, MotoGP VideoPass, FIA WEC+, the championship's or its organiser's own YouTube channel, ideally its live page or channel page). The channel must belong to the championship, its organiser or its federation (named so on the channel or linked from the official site), never a fan channel. null if there is none.
+   - Search with exactly these two searches and nothing else: "<championship name> live streaming" and "<championship name> where to watch". Never add a platform name (YouTube, Facebook, TV…) to a search: we want what the official sources say, not whatever a platform search brings up. Then open the official pages these searches lead to.
+   - "stream_url": the championship's official live stream, i.e. its own streaming service or official live channel (e.g. F1 TV, MotoGP VideoPass, FIA WEC+, or the YouTube / Facebook channel of the championship, its organiser or its federation, ideally its live page). null if there is none.
+   - "stream_proof": WRITTEN PROOF that the RACES are streamed live there, copied word for word: the official site or the federation saying so (e.g. "Retrouvez toutes les courses en direct sur FFM Moto TV"), or the title of a live stream of one of this championship's races on that channel (e.g. "Beach Cross de Berck – live"). Give the exact words and the address where you read them. A channel that only posts clips, interviews or highlights is NOT a live stream. No proof: stream_url is null.
    - "broadcasters_url": the official page that lists the TV broadcasters by country (often called "Where to watch", "Broadcasters", "TV schedule"). If there is no such list, the page of the championship's official TV or streaming partner that shows this championship (a partner named on the official site or by the organiser). null if there is none.
-   - Both are for the WHOLE championship: never a page made for one race (e.g. "Where to watch the 4 Hours of Portimão").`;
+   - All of these are for the WHOLE championship: never a page made for one race (e.g. "Where to watch the 4 Hours of Portimão").`;
 const TIMING_TASK = `The championship's official LIVE TIMING page, for the whole championship: the page fans open during sessions to follow positions and lap times.
    - Find it the way a fan would: search the web for "<championship name> live timing" (also try the short name, and the ORGANISER'S or umbrella series name, e.g. "Ultimate Cup Series live timing" for a championship run by the Ultimate Cup Series: one timing site often serves all its championships). The official result is usually at the top. A timing site that shows past events of this championship or organiser is a good sign.
    - It is on the championship's own site, or on its official timing provider's site (Al Kamel Systems for IMSA, WEC, ELMS, Asian Le Mans, Le Mans Cup and Formula E; TSL Timing for SRO and British series; the championship's own site for F1, F2, F3, F1 Academy and MotoGP).
@@ -665,6 +664,12 @@ async function proposeLinks(series: any, out: any, runId: string, url: string, u
   const quotes: string[] = [];
   for (const k of Object.keys(pl)) {
     if (k === "timing_url") { if (!(await timingOk(pl[k], series))) delete pl[k]; continue; }
+    // a YouTube / Facebook / Twitch channel: only with written proof that the races are streamed live there
+    if (k === "stream_url" && SOCIAL.test(host(pl[k]))) {
+      const pr = out.stream_proof;
+      if (!pr?.quote || !okUrl(pr.url)) { delete pl[k]; continue; }
+      quotes.push(`Proof: “${String(pr.quote).slice(0, 200)}” (${pr.url})`); continue;
+    }
     const c = await linkCheck(pl[k], LINK_WHAT[k]); if (usage && c.usage) addUsage(usage, c.usage);
     if (!c.ok) delete pl[k]; else if (c.quote) quotes.push(`“${c.quote}”`);
   }
@@ -676,7 +681,7 @@ async function proposeLinks(series: any, out: any, runId: string, url: string, u
 async function links(series: any, runId: string, src?: any) {
   const [w, t] = await Promise.all([ask(SYS(), linksPrompt(series, src, "watch"), 5), findTiming(series, src)]);
   const usage = t.usage ? addUsage({ ...w.usage }, t.usage) : { ...w.usage };
-  const fw = await proposeLinks(series, { stream_url: w.out.stream_url, broadcasters_url: w.out.broadcasters_url }, runId, series.website_url || "", usage);
+  const fw = await proposeLinks(series, { stream_url: w.out.stream_url, stream_proof: w.out.stream_proof, broadcasters_url: w.out.broadcasters_url }, runId, series.website_url || "", usage);
   const ft = await proposeLinks(series, { timing_url: t.out.timing_url }, runId, series.website_url || "", usage);
   const found = [fw && "where to watch", ft && "live timing"].filter(Boolean);
   return { result: found.length ? "proposal" : "no_change", summary: found.length ? `Found: ${found.join(" and ")} for the championship.` : "Nothing new: where-to-watch and live timing links unchanged.", usage, pages: [], trace: { watch: w.trace, timing: t.trace, answer: { ...w.out, ...t.out } } };
@@ -816,7 +821,7 @@ async function discover(series: any, src: any, runId: string, kind = "discover")
       const S2 = { ...series, website_url: site };
       const [w, t] = await Promise.all([ask(SYS(), linksPrompt(S2, src, "watch"), 5), findTiming(S2, src)]);
       addUsage(usage, w.usage); addTrace(trace, w.trace); if (t.usage) { addUsage(usage, t.usage); addTrace(trace, t.trace); }
-      if (await proposeLinks(series, { stream_url: w.out.stream_url, broadcasters_url: w.out.broadcasters_url }, runId, site || "", usage)) props.push("where to watch");
+      if (await proposeLinks(series, { stream_url: w.out.stream_url, stream_proof: w.out.stream_proof, broadcasters_url: w.out.broadcasters_url }, runId, site || "", usage)) props.push("where to watch");
       if (await proposeLinks(series, { timing_url: t.out.timing_url }, runId, site || "", usage)) props.push("live timing");
     } catch (_) { /* where to watch next time */ }
   }

@@ -579,9 +579,10 @@
   /* weekend in progress with a result in: Schedule | Results */
   .tt-btn.is-mix{color:var(--text) !important;border-color:var(--line2)}
   .tt-btn.is-mix svg:last-of-type{color:#E9C25A}
-  .tt-bsep{width:1px;height:12px;background:var(--line2);margin:0 2px}
+  .tt-btn.is-mix svg + svg,.cd-tt.is-mix svg + svg{margin-left:-3px}
   .cd-tt.is-mix svg:last-of-type{color:#E9C25A}
-  @media (max-width:430px){ .cd-tt.is-mix:not(:only-child) .tt-b1{display:none} }
+  /* phones: with a Car button, Where to watch takes the full row below */
+  @media (max-width:620px){ .cd-btns:has(.cd-car) .wbtn{flex-basis:100%} }
   /* "Results" above the results column of a day */
   .tt-day b{display:flex;align-items:baseline}
   .tt-colh{margin-left:auto;font:700 11.5px 'Barlow Condensed';letter-spacing:.1em;color:var(--dim)}

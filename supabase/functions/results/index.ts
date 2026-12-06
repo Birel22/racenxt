@@ -600,13 +600,19 @@ function ffmRead(pages: string[], ev: any) {
   const when = `${d && d >= ev.start_date && d <= end ? d : end}T${dep || (pr ? pr[4] : "18:00")}`;
   return { rows, when };
 }
+async function ffmPdf(url: string, ev: any) {
+  const r = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" } }); if (!r.ok) return null;
+  const { extractText, getDocumentProxy } = await import("https://esm.sh/unpdf@0.12.1");
+  const { text } = await extractText(await getDocumentProxy(new Uint8Array(await r.arrayBuffer())), { mergePages: false });
+  return ffmRead(text as string[], ev);
+}
 async function ffmSessions(series: any, url: string, events: any[]) {
   const cl: any[] = await db(`entries?series_id=eq.${series.id}&show_results=eq.true&select=category`).catch(() => []) || [];
   let cats = [...new Set(cl.map(c => catKey(c.category || "")).filter(Boolean))];
   if (!cats.length) { const [s] = await db(`series?id=eq.${series.id}&select=class_groups`).catch(() => [null]); cats = Object.keys(s?.class_groups || {}).map(catKey); }   // setup test: the groups we know
   const pages = new Map<number, string>();
   const page = async (y: number) => { if (!pages.has(y)) { const r = await fetch(url.replace(/\/\d{4}\/?$/, "") + `/${y}`, { headers: { "user-agent": "Mozilla/5.0" } }).catch(() => null); pages.set(y, r?.ok ? await r.text() : ""); } return pages.get(y)!; };
-  const { getDocumentProxy } = await import("https://esm.sh/unpdf@0.12.1");
+  const [sec] = await db(`agent_secrets?key=eq.cron&select=value`);
   const out: any[] = [];
   for (const ev of events) {
     const y = +ev.start_date.slice(0, 4), end = ev.end_date || ev.start_date;
@@ -625,21 +631,17 @@ async function ffmSessions(series: any, url: string, events: any[]) {
       const key = `ffm-${round.split(" ")[0]}-${catKey(cat)}-${catKey(sess)}`;   // the number alone repeats ("130-Finale Or", "130-Chronos Groupe A")
       if (!files.has(key)) files.set(key, { key, url: href, cat, label: ffmLabel(sess.replace(/^\d+-/, "")), type: /chrono/i.test(sess) ? "qualifying" : "race" });
     }
-    // page 1 of each PDF tells when the session ran; the whole file is read only when its result is needed.
-    // One file at a time, closed straight after: a round has ~15 PDFs and the server's memory is small.
-    const pdf = async (u: string, all: boolean) => {
-      const r = await fetch(u, { headers: { "user-agent": "Mozilla/5.0" } }); if (!r.ok) return null;
-      const doc = await getDocumentProxy(new Uint8Array(await r.arrayBuffer()));
-      try {
-        const pages: string[] = [];
-        for (let n = 1; n <= (all ? doc.numPages : 1); n++) pages.push(((await (await doc.getPage(n)).getTextContent()).items as any[]).map(i => i.str + (i.hasEOL ? "\n" : "")).join(""));
-        return pages;
-      } finally { await doc.destroy(); }
-    };
+    // each PDF is read in its own call of this function (action ffm_pdf): text extraction is heavy, and one call
+    // has a small processing budget. The file's start time ("Départ") is only known once it's read.
     for (const f of files.values()) {
-      const p1 = await pdf(f.url, false).catch(() => null); if (!p1) continue;
-      const { when } = ffmRead(p1, ev);
-      out.push({ event_id: ev.id, folder: f.key, label: f.label, type: f.type, date: when.slice(0, 10), when, load: async () => { const all = await pdf(f.url, true); return all ? { url: f.url, official: true, source: `FFM result PDF (${f.cat})`, rows: ffmRead(all, ev).rows } : null; } });
+      const s: any = { event_id: ev.id, folder: f.key, label: f.label, type: f.type, date: ev.start_date, when: `${ev.start_date}T00:00` };
+      s.load = async () => {
+        const r = await fetch(`${SB}/functions/v1/results`, { method: "POST", headers: { "x-cron-secret": sec.value, "Content-Type": "application/json" }, body: JSON.stringify({ action: "ffm_pdf", url: f.url, ev: { start_date: ev.start_date, end_date: end } }) });
+        const j = await r.json().catch(() => null); if (!j?.rows) return null;
+        s.when = j.when; s.date = j.when.slice(0, 10);
+        return { url: f.url, official: true, source: `FFM result PDF (${f.cat})`, rows: j.rows };
+      };
+      out.push(s);
     }
   }
   return out;
@@ -840,6 +842,7 @@ Deno.serve(async (req: Request) => {
   if (!ok) return json({ error: "not allowed" }, 403);
   try {
     if (b.action === "due") return json(await due());
+    if (b.action === "ffm_pdf" && cron) return json(await ffmPdf(String(b.url), b.ev || {}) || { error: "not readable" });
     if (b.action === "series") { const y = +b.year || new Date().getUTCFullYear(); return json(await run(String(b.series_id), `year=eq.${y}&start_date=lte.${today()}`, "results")); }
     if (b.action === "sample") {   // setup test of a recipe (b.src) on the championship's last finished races: writes nothing
       const [series] = await db(`series?id=eq.${b.series_id}&select=id,name,short_name,results_source`);

@@ -2070,13 +2070,15 @@ Deno.serve(async (req) => {
   if (cron) {
     // with the cron secret, the full test run can also be started from the database (no admin sign-in needed)
     const b = await req.json().catch(() => ({}));
-    if (!["test_all", "test_one", "classes", "links", "check_event", "cars", "cars_run", "class_format", "specs", "results_source", "results_repair", "results_step", "read_results", "read_pdfs"].includes(b.action)) return tick(cron);
+    if (!["test_all", "test_one", "classes", "links", "check_event", "discover", "cars", "cars_run", "class_format", "specs", "results_source", "results_repair", "results_step", "read_results", "read_pdfs"].includes(b.action)) return tick(cron);
     const [row] = await db(`agent_secrets?key=eq.cron&select=value`);
     if (!row || row.value !== cron) return json({ error: "bad secret" }, 403);
     if (!AKEY) return json({ error: "ANTHROPIC_API_KEY is not set" }, 500);
     await loadGuidance();
     // a check started from the database (e.g. by Claude for an admin away from the admin page): the same run as the admin's button
     if (b.action === "classes" || b.action === "links" || b.action === "check_event") return startJob(b);
+    // the calendar check, same as the admin's button (runs on its own; the run appears in the agent's history)
+    if (b.action === "discover") { const job = startJob(b).catch(() => null); if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(job); else await job; return json({ started: true }); }
     if (b.action === "specs") return specsStart();
     if (b.action === "results_source") return resultsSourceStart(String(b.series_id || ""));
     if (b.action === "results_repair") return resultsRepairStart(String(b.series_id || ""));

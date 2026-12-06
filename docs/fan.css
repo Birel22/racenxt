@@ -579,7 +579,7 @@
   /* weekend in progress with a result in: Schedule | Results */
   .tt-btn.is-mix{color:var(--text) !important;border-color:var(--line2)}
   .tt-btn.is-mix svg:last-of-type{color:#E9C25A}
-  .tt-btn.is-mix svg + svg,.cd-tt.is-mix svg + svg{margin-left:-3px}
+  .tt-bsep{width:1px;height:12px;background:var(--line2);margin:0 2px;flex:none}
   .cd-tt.is-mix svg:last-of-type{color:#E9C25A}
   /* phones: with a Car button, Where to watch takes the full row below */
   @media (max-width:620px){ .cd-btns:has(.cd-car) .wbtn{flex-basis:100%} }

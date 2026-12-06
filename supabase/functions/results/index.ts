@@ -624,22 +624,46 @@ async function ffmSessions(series: any, url: string, events: any[]) {
       if (`${d[3]}-${d[2]}-${d[1]}` <= end && `${d[6]}-${d[5]}-${d[4]}` >= ev.start_date) { block = b; break; }
     }
     if (!block) continue;
-    const files = new Map<string, any>();
+    const files = new Map<string, any>(), lists = new Map<string, { cls: string; url: string }[]>();
     for (const m of block.matchAll(/href="(https?:\/\/[^"]*\/sites\/default\/files\/resultats\/[^"]+\.pdf)"/gi)) {
       const href = m[1].replace(/&amp;/g, "&"), p = decodeURIComponent(href).split("/");
       const sess = p[p.length - 3], round = p[p.length - 2], cat = p[p.length - 4] === "En voir plus" ? p[p.length - 5] : p[p.length - 4];
-      if (FFM_SKIP.test(sess) || !FFM_KEEP.test(sess) || (cats.length && !cats.includes(catKey(cat)))) continue;
+      if (cats.length && !cats.includes(catKey(cat))) continue;
+      // the championship standings of one class ("Situation au championnat CFS 3"): who races in that class
+      const lc = sess.match(/^\d+-situation (?:au )?championnat (.+)$/i);
+      if (lc) { const l = lists.get(cat) || lists.set(cat, []).get(cat)!; if (!l.some(x => x.url === href)) l.push({ cls: lc[1].trim(), url: href }); continue; }
+      if (FFM_SKIP.test(sess) || !FFM_KEEP.test(sess)) continue;
       const key = `ffm-${round.split(" ")[0]}-${catKey(cat)}-${catKey(sess)}`;   // the number alone repeats ("130-Finale Or", "130-Chronos Groupe A")
       if (!files.has(key)) files.set(key, { key, url: href, cat, label: ffmLabel(sess.replace(/^\d+-/, "")), type: /chrono/i.test(sess) ? "qualifying" : "race" });
     }
     // each PDF is read in its own call of this function (action ffm_pdf): text extraction is heavy, and one call
     // has a small processing budget. The file's start time ("Départ") is only known once it's read.
+    const read = async (u: string) => { const r = await fetch(`${SB}/functions/v1/results`, { method: "POST", headers: { "x-cron-secret": sec.value, "Content-Type": "application/json" }, body: JSON.stringify({ action: "ffm_pdf", url: u, ev: { start_date: ev.start_date, end_date: end } }) }); return await r.json().catch(() => null); };
+    const members = new Map<string, Promise<Map<string, string[]>>>();   // category → rider number → classes (read once)
     for (const f of files.values()) {
       const s: any = { event_id: ev.id, folder: f.key, label: f.label, type: f.type, date: ev.start_date, when: `${ev.start_date}T00:00` };
       s.load = async () => {
-        const r = await fetch(`${SB}/functions/v1/results`, { method: "POST", headers: { "x-cron-secret": sec.value, "Content-Type": "application/json" }, body: JSON.stringify({ action: "ffm_pdf", url: f.url, ev: { start_date: ev.start_date, end_date: end } }) });
-        const j = await r.json().catch(() => null); if (!j?.rows) return null;
+        const j = await read(f.url); if (!j?.rows) return null;
         s.when = j.when; s.date = j.when.slice(0, 10);
+        // a sheet without a class column, in a category that has classes: each rider's class from the class standings
+        // of the same round, then the position counted inside each class. A rider in none of them is in the main class.
+        const ls = lists.get(f.cat) || [];
+        if (ls.length && !j.rows.some((r: any) => r.cls)) {
+          if (!members.has(f.cat)) members.set(f.cat, (async () => {
+            const m = new Map<string, string[]>();
+            for (const l of ls) for (const r of (await read(l.url))?.rows || []) if (r.num) (m.get(r.num) || m.set(r.num, []).get(r.num)!).push(l.cls);
+            return m;
+          })());
+          const m = await members.get(f.cat)!, seen = new Map<string, number>();
+          for (const r of j.rows) {
+            const cs = m.get(r.num) || [];
+            r.cls = cs[0] || "";
+            if (r.status !== "classified") continue;
+            r.pics = {};
+            for (const c of cs.length ? cs : [""]) { const n = (seen.get(c) || 0) + 1; seen.set(c, n); r.pics[c] = n; }
+            r.pic = r.pics[r.cls];
+          }
+        }
         return { url: f.url, official: true, source: `FFM result PDF (${f.cat})`, rows: j.rows };
       };
       out.push(s);
@@ -660,8 +684,9 @@ function looksWrong(rows: any[], groups = false) {
 
 // ---------- matching ----------
 async function athletes(seriesId: string, years: number[], names?: string[]) {
-  if (names?.length) return names.map((n, i) => ({ id: "t" + i, year: years[0], car_number: "", category: "", profile_id: "test-" + i, profiles: { display_name: n, last_name: n.split(/\s+/).slice(-1)[0] } }));   // dry runs only
-  const rows: any[] = await db(`entries?series_id=eq.${seriesId}&year=in.(${years.join(",")})&show_results=eq.true&select=id,year,car_number,category,profile_id,profiles!inner(id,display_name,last_name,published,kind)`);
+  // dry runs only ("Name" or "Name|class")
+  if (names?.length) return names.map((x, i) => { const [n, sub] = x.split("|"); return { id: "t" + i, year: years[0], car_number: "", category: "", subclass: sub || "", profile_id: "test-" + i, profiles: { display_name: n, last_name: n.split(/\s+/).slice(-1)[0] } }; });
+  const rows: any[] = await db(`entries?series_id=eq.${seriesId}&year=in.(${years.join(",")})&show_results=eq.true&select=id,year,car_number,category,subclass,profile_id,profiles!inner(id,display_name,last_name,published,kind)`);
   return rows.filter(r => r.profiles?.published);
 }
 const lastName = (p: any) => norm(p.last_name || String(p.display_name || "").split(/\s+/).slice(-1)[0]);
@@ -742,9 +767,12 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
         // teams: their car number decides (a team owns its numbers)
         const row = a.profiles?.kind === "team" ? byNum : byName.find(r => r.num === num) || (byName.length === 1 ? byName[0] : null) || byName.find(r => sameCls(a.category, r.cls)) || (byNum && !byNum.drivers ? byNum : null);
         if (!row) continue;
+        // a rider counted in several classes (e.g. CFS 3 and CFS F): the class the athlete chose in the app
+        const own = row.pics && a.subclass ? Object.keys(row.pics).find(c => c && sameCls(a.subclass, c)) : undefined;
+        const cls = own ?? row.cls, pic = own ? row.pics[own] : row.pic;
         const ck = a.profiles?.kind === "team" ? String(row.num ?? "") : "";
-        const rec = { event_id: ev.id, profile_id: a.profile_id, car_key: ck, session_id: sessionId, session_key: s.folder, session_type: s.type, session_label: s.label, local_start: s.when, car_number: row.num, class_name: row.cls || null, pos_class: row.pic, pos_overall: row.pos, pos_rookie: row.rookie_pos ?? null, status: row.status, official: pick.official, source_url: pick.url };
-        if (opt.dry) { out.found.push({ athlete: a.profiles.display_name, race: ev.name, session: s.label, car: row.num, cls: row.cls, pos_class: row.pic, pos_overall: row.pos, pos_rookie: row.rookie_pos ?? null, status: row.status, official: pick.official, file: pick.url.split('/').slice(-2).join('/') }); continue; }
+        const rec = { event_id: ev.id, profile_id: a.profile_id, car_key: ck, session_id: sessionId, session_key: s.folder, session_type: s.type, session_label: s.label, local_start: s.when, car_number: row.num, class_name: cls || null, pos_class: pic, pos_overall: row.pos, pos_rookie: row.rookie_pos ?? null, status: row.status, official: pick.official, source_url: pick.url };
+        if (opt.dry) { out.found.push({ athlete: a.profiles.display_name, race: ev.name, session: s.label, car: row.num, cls, pos_class: pic, pos_overall: row.pos, pos_rookie: row.rookie_pos ?? null, status: row.status, official: pick.official, file: pick.url.split('/').slice(-2).join('/') }); continue; }
         const old = existing.find(x => x.profile_id === a.profile_id && x.session_key === s.folder && (x.car_key || "") === ck);
         if (old && old.official && !pick.official) { out.unchanged++; continue; }   // a provisional result never replaces the official one
         if (old && old.official === rec.official && old.pos_class === rec.pos_class && old.pos_overall === rec.pos_overall && old.pos_rookie === rec.pos_rookie && old.status === rec.status) { out.unchanged++; continue; }

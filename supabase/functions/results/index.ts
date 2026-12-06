@@ -848,6 +848,7 @@ Deno.serve(async (req: Request) => {
     }
     if (b.action === "test") {   // dry run: shows what would be published, writes nothing
       const [series] = await db(`series?id=eq.${b.series_id}&select=id,name,short_name,results_source`);
+      if (series && b.src) series.results_source = b.src;   // try a recipe before it's approved
       const events: any[] = await db(`events?series_id=eq.${b.series_id}&owner_profile_id=is.null&year=eq.${+b.year}&start_date=lte.${today()}&select=id,name,year,round,start_date,end_date&order=start_date`);
       return json({ series: series?.name, ...(await processSeries(series, events, undefined, { dry: true, entryYear: +b.entry_year || undefined, names: Array.isArray(b.names) ? b.names : undefined })) });
     }

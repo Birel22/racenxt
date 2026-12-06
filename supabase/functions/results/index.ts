@@ -577,12 +577,13 @@ function ffmLabel(s: string) {
 // one PDF: rows + when it ran. Lines are "pos  number  SURNAME First name  [class]  club  brand  laps  gap  time  best lap"
 function ffmRead(pages: string[], ev: any) {
   const lines = pages.join("\n").split("\n").map(l => l.trim());
-  const head = lines.slice(0, 12).join("\n");
+  const head = lines.slice(0, 15).join("\n");
   const withCls = /^(Groupe|Cat[ée]gorie|Classe)$/m.test(head);   // the sheet has a class column (CFS-1, Jeunes…)
   const rows: any[] = []; let nc = false;
   for (const line of lines) {
     if (/^Non Class/i.test(line)) { nc = true; continue; }
-    const m = line.match(/^(\d{1,3})\s+(\d{1,4})\s+(.+)$/); if (!m || +m[1] !== rows.length + 1) continue;
+    // "(C) 12 2 NAME…": a rider with a penalty
+    const m = line.match(/^(?:\([A-Z]\)\s*)?(\d{1,3})\s+(\d{1,4})\s+(.+)$/); if (!m || +m[1] !== rows.length + 1) continue;
     const tok = m[3].split(/\s+/); let i = 0; const sur: string[] = [];
     while (i < tok.length && /^[A-ZÀ-ÝŒ'’\-]+…?$/.test(tok[i])) sur.push(tok[i++]);
     if (!sur.length) continue;

@@ -1187,9 +1187,10 @@ Official sources only: the championship's or organiser's website, official docum
    - "shared": the classes race together in the same races (and mostly the same practice); a few sessions may be for one class only (e.g. qualifying per class).
    - "separate": each class has its own practice, qualifying and races (e.g. karting categories).
    Count, on that timetable, the sessions for one class only and the sessions for everyone.
+3b. Check the classes against the official REGULATIONS (sporting regulations, category article): every class or category the rules define must be in your answer, even when it has no results or standings of its own. Often the main class (e.g. the biggest engines, the Pro class) has no separate classification: its riders are simply the overall / scratch classification. Give such a class its official name from the rules (e.g. "CFS 1"), never "Scratch"; only if the rules give the main class no name at all, call it "Overall". List these classes in "overall_only" so the team can check them.
 4. Only for "separate": inside a group, are there several classes that race TOGETHER in that group's race, each with its own classification and podium (e.g. sand racing Motos: CFS-1, CFS-2, CFS-3, CFS-F, CFS-V by engine size, women and veterans; karting KZ2 with KZ2 Under 18 and KZ2 Masters)? List them per group, with the championship's short names. Leave out rookie / overall / scratch labels. A group without such classes is left out.
 JSON schema:
-{"class_format": "none"|"shared"|"separate", "classes": [string], "groups": {"<a class from classes>": [string]}|null (step 4), "evidence_url": string|null, "evidence_event": string|null, "results_urls": [string], "sessions_read": number|null, "class_specific": number|null, "examples": [string], "reason": string}`;
+{"class_format": "none"|"shared"|"separate", "classes": [string], "groups": {"<a class from classes>": [string]}|null (step 4), "overall_only": [string] (classes from step 3b with no classification of their own: their results are the overall / scratch), "regulations_url": string|null, "evidence_url": string|null, "evidence_event": string|null, "results_urls": [string], "sessions_read": number|null, "class_specific": number|null, "examples": [string], "reason": string}`;
 }
 const CLASS_DEEP = `\nA first look found fewer than two classes. Look harder before answering "none": open the official race results (classification) of the last two or three races, also PDFs and the official timing provider's results, and read the class / category / cup column of every car.`;
 async function classFormatJob(series: any, runId: string, src: any = null) {
@@ -1201,14 +1202,16 @@ async function classFormatJob(series: any, runId: string, src: any = null) {
     try { const d = await ask(SYS(), classFormatPrompt(series, new Date().getUTCFullYear(), src) + CLASS_DEEP, 14, [STRONG]); addUsage(usage, d.usage); addTrace(trace, d.trace); if (Array.isArray(d.out.classes) && d.out.classes.filter(Boolean).length >= 2) out = d.out; } catch (_) { /* keep the first answer */ }
   }
   const fmt = ["none", "shared", "separate"].includes(out.class_format) ? out.class_format : null;
-  const classes = [...new Set((Array.isArray(out.classes) ? out.classes : []).map((c: any) => String(c || "").trim()).filter(Boolean).filter((c: string) => !TROPHY.test(c)))].slice(0, 30) as string[];
+  const ovOnly = new Set((Array.isArray(out.overall_only) ? out.overall_only : []).map((c: any) => String(c || "").trim().toLowerCase()).filter(Boolean));
+  const keep = (c: string) => !TROPHY.test(c) || ovOnly.has(c.toLowerCase());
+  const classes = [...new Set((Array.isArray(out.classes) ? out.classes : []).map((c: any) => String(c || "").trim()).filter(Boolean).filter(keep))].slice(0, 30) as string[];
   if (!fmt || (fmt !== "none" && classes.length < 2)) return { result: "no_change", summary: "Classes: no official timetable or results found to tell.", usage, pages: [], trace: { ...trace, answer: out } };
   const k = (x: string) => x.toUpperCase().replace(/[^A-Z0-9]/g, "");
   // classes inside a group (separate format only): keys are groups we listed, two classes at least
   const groups: Record<string, string[]> = {};
   if (fmt === "separate" && out.groups && typeof out.groups === "object") for (const [g, v] of Object.entries(out.groups)) {
     const key = classes.find(c => k(c) === k(String(g))); if (!key || !Array.isArray(v)) continue;
-    const sub = [...new Set(v.map((x: any) => String(x || "").trim()).filter(Boolean).filter((x: string) => !TROPHY.test(x) && !/^(scratch|overall|absolute|general)$/i.test(x)))].slice(0, 12) as string[];
+    const sub = [...new Set(v.map((x: any) => String(x || "").trim()).filter(Boolean).filter((x: string) => keep(x) && (!/^(scratch|overall|absolute|general)$/i.test(x) || ovOnly.has(x.toLowerCase()))))].slice(0, 12) as string[];
     if (sub.length >= 2) groups[key] = sub;
   }
   const gk = (g: any) => JSON.stringify(Object.keys(g || {}).sort().map(x => [k(x), (g[x] || []).map(k).sort()]));
@@ -1219,7 +1222,7 @@ async function classFormatJob(series: any, runId: string, src: any = null) {
   let chk: any = okUrl(proofUrl) && classes.length ? await checkSource(proofUrl, classes.map(c => `the class or category "${c}"`)) : null;
   if (chk?.usage) { addUsage(usage, chk.usage); delete chk.usage; }
   await ins("proposals", { run_id: runId, series_id: series.id, kind: "class_format",
-    payload: { class_format: fmt, classes: fmt === "none" ? [] : classes, groups, sessions_read: Number.isFinite(+out.sessions_read) ? +out.sessions_read : null, class_specific: Number.isFinite(+out.class_specific) ? +out.class_specific : null, examples: (out.examples || []).map(String).slice(0, 8), from: out.evidence_event ? String(out.evidence_event).slice(0, 120) : null },
+    payload: { class_format: fmt, classes: fmt === "none" ? [] : classes, groups, overall_only: [...classes, ...Object.values(groups).flat()].filter(c => ovOnly.has(c.toLowerCase())), regulations_url: okUrl(out.regulations_url) ? out.regulations_url : null, sessions_read: Number.isFinite(+out.sessions_read) ? +out.sessions_read : null, class_specific: Number.isFinite(+out.class_specific) ? +out.class_specific : null, examples: (out.examples || []).map(String).slice(0, 8), from: out.evidence_event ? String(out.evidence_event).slice(0, 120) : null },
     evidence: { url: okUrl(out.evidence_url) ? out.evidence_url : (series.website_url || ""), excerpt: String(out.reason || "").slice(0, 500), check: chk } });
   return { result: "proposal", summary: `Found: classes (${fmt}${classes.length ? ": " + classes.join(", ") : ""}${Object.keys(groups).length ? `; inside ${Object.keys(groups).map(g => `${g}: ${groups[g].join(", ")}`).join("; ")}` : ""}).`, usage, pages: [], trace: { ...trace, answer: out } };
 }

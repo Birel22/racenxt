@@ -76,4 +76,5 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 - If a push is rejected, the "Link previews" bot has committed: fetch, rebase onto origin/main, push again. On conflicts in docs/<slug>/index.html, keep the bot's version.
 - Edge functions (agent, billing, ics, results…) are deployed as small stubs importing the file from GitHub at a pinned commit, verify_jwt off. To update: push, then redeploy the stub with the new commit hash.
 - Database changes: a numbered file in supabase/migrations.
+- When adding a championship, add every round of the season in progress, past ones too (no timetable search for past rounds); a season that is completely over is left out.
 - Results come only from official places, best first: (1) the official timing provider's result files / PDFs (Al Kamel, WSK…), free and exact; (2) an exact reader we built for an official site (formula1.com, fiaformula2/3.com); (3) the championship's own official results page, read for free when it is a table or PDF, by AI (paid) only when that fails. Never news, Wikipedia, fan or stats sites. A new place is always tested on a past race and approved in the Review queue.

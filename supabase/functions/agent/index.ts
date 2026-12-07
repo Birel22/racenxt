@@ -936,7 +936,9 @@ Official calendar: ${calUrl || series.website_url || "unknown"}
 Classes: ${cls.join(", ")}
 Today: ${new Date().toISOString().slice(0, 10)}
 Task: these classes race together in this championship's races, and not every class races at every round. For each numbered round below, say which of the classes race there. (Other championships sharing the weekend don't count.)
-Read the official calendar page first: it usually shows each round's classes (often as small class labels or logos). The official news article announcing the season's calendar usually says, race by race, which classes go there: read it too. Open a round's own official page only if neither shows them. If you can't tell for a round, use null. Use the class names exactly as listed above.
+Read the official calendar page first: it usually shows each round's classes (often as small class labels or logos). The official news article announcing the season's calendar usually says, race by race, which classes go there: read it too. Open a round's own official page only if neither shows them. A class may also have its own official page with its own calendar (e.g. a junior cup that only goes to some rounds): read it.
+When you find no round list for a class, don't leave it out: read the official class page or its sporting regulations to understand how it works. If entries are open to it at every round (even when competitors only score at some rounds they choose), it races at every round.
+If you can't tell for a round, use null. Use the class names exactly as listed above.
 Rounds:
 ${evs.map((e, i) => `${i + 1}. ${e.name} (${e.venues?.name || "circuit ?"}), ${e.start_date} to ${e.end_date}`).join("\n")}
 JSON schema: {"calendar_url": string|null, "rounds": [{"n": number, "classes": [string]|null}]}`;

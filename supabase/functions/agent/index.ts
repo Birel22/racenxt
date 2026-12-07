@@ -197,7 +197,7 @@ function cleanName(name: string, series: any) {
   return n.length >= 3 ? n : orig;
 }
 
-const TYPES = ["practice", "qualifying", "race", "warmup", "other"];
+const TYPES = ["practice", "qualifying", "race", "warmup", "shakedown", "stage", "power_stage", "other"];
 // one name per session kind, whatever wording the official page uses ("First Practice Session" -> "Practice 1")
 const ORD: Record<string, string> = { first: "1", second: "2", third: "3", fourth: "4", "1st": "1", "2nd": "2", "3rd": "3", "4th": "4" };
 function normLabel(label: string) {
@@ -208,6 +208,8 @@ function normLabel(label: string) {
   if (/^free practice$/i.test(l)) return "Practice";
   if (/^grand prix$/i.test(l)) return "Race";
   m = l.match(/^(first|second|third|1st|2nd|3rd)\s+qualifying$/i); if (m) return `Qualifying ${ORD[m[1].toLowerCase()]}`;
+  // rally stages: "SS 3 - Esclangon" / "SS3: Esclangon" -> "SS3 Esclangon"
+  m = l.match(/^SS\s*(\d+)\s*[-–—:]?\s*(.*)$/i); if (m) return `SS${m[1]}${m[2] ? " " + m[2] : ""}`;
   return l.replace(/^\w/, c => c.toUpperCase());
 }
 // rookie / women's / overall labels: standings inside the same race, never a class
@@ -246,7 +248,7 @@ function classShape(sessions: any[]) {
   return { total, specific, classes: [...seen], guess };
 }
 
-const DEF_MIN: Record<string, number> = { practice: 60, qualifying: 60, race: 60, warmup: 20, other: 60 };
+const DEF_MIN: Record<string, number> = { practice: 60, qualifying: 60, race: 60, warmup: 20, shakedown: 180, stage: 60, power_stage: 60, other: 60 };
 function cleanSessions(list: any[], start: string, end: string) {
   const lo = new Date(start + "T00:00:00Z").getTime() - 2 * 864e5, hi = new Date(end + "T23:59:00Z").getTime() + 864e5;
   const ms = (w: string) => new Date(w.replace(" ", "T") + ":00Z").getTime();
@@ -258,7 +260,8 @@ function cleanSessions(list: any[], start: string, end: string) {
       if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(x.local_end || "")) dur = Math.round((ms(x.local_end) - ms(x.local_start)) / 60000);
       if (!(dur > 0 && dur <= 1800) && +x.duration_min > 0) dur = Math.round(+x.duration_min);
       if (!(dur > 0 && dur <= 1800)) { dur = DEF_MIN[type]; est = true; }
-      return { label: normLabel(x.label), type, local_start: x.local_start, duration_min: dur, ...(est ? { end_estimated: true } : {}), category: x.category || null };
+      const km = +x.km > 0 && +x.km < 200 ? Math.round(+x.km * 100) / 100 : null;
+      return { label: normLabel(x.label), type, local_start: x.local_start, duration_min: dur, ...(est ? { end_estimated: true } : {}), category: x.category || null, ...(km ? { km } : {}) };
     });
 }
 // "TBC" on the visible timetable means it isn't published, even if the page's hidden data has placeholder times
@@ -553,12 +556,12 @@ Task:
    a. Open the race's page on the championship website (and its documents / downloads section).
    b. If it isn't there, search the web, for example "${series.short_name || series.name} ${v.name || ev.name} ${ev.start_date.slice(0, 4)} timetable", and also in the local language of the circuit (horaires, programme, horario, Zeitplan, orari, tijdschema).
    c. The timetable is often a PDF on the organiser's or the circuit's website, or published with the event's supplementary regulations. Open PDFs: you can read them.
-   List every on-track session of THIS championship (all its classes/categories): practice, qualifying, hyperpole, warm-up, races. Skip support series and non-track events.
+${series.sport === "rally" ? `   This is a rally: the timetable is usually called the "itinerary". List the shakedown (type "shakedown") and every special stage (type "stage"; the Power Stage: type "power_stage"), with the time the FIRST car starts it and its length in "km". Label stages "SS<number> <stage name>". Skip recce, service, regroup, tyre fitting, parc fermé, ceremonial start and podium. A stage has no published end time: leave "local_end" and "duration_min" null.` : `   List every on-track session of THIS championship (all its classes/categories): practice, qualifying, hyperpole, warm-up, races. Skip support series and non-track events.`}
 If the timetable is not published yet, set "timetable_found": false and an empty list. If only part of it is published (e.g. practice only, or sessions still TBC), give what is published and set "complete": false.
 Say what your source is. "source_kind": "timetable" for a timetable document or the timetable section of a race page (a list or table of sessions with their times), "article" for a news story or press release that gives times in its text. Always prefer a timetable to an article: an article often merges sessions (e.g. "qualifying at 10:50" for Q1 and Q2) and has no end times. "publisher": who publishes the source: "championship", "organiser", "circuit", "timing_provider", "press" or "other".
 JSON schema:
 {"timetable_found": boolean, "complete": boolean, "source_kind": "timetable"|"article"|null, "publisher": string|null, "complete_classes": [string], "source_url": string|null, "race_page_url": string|null, "excerpt": string|null, "times_zone": "local"|"UTC"|string|null, "zone_label": string|null,
- "sessions": [{"label": string, "type": "practice"|"qualifying"|"race"|"warmup"|"other", "local_start": "YYYY-MM-DD HH:MM", "local_end": "YYYY-MM-DD HH:MM"|null, "duration_min": number|null, "category": string|null}]}`;
+ "sessions": [{"label": string, "type": ${series.sport === "rally" ? `"shakedown"|"stage"|"power_stage"|"other"` : `"practice"|"qualifying"|"race"|"warmup"|"other"`}, "local_start": "YYYY-MM-DD HH:MM", "local_end": "YYYY-MM-DD HH:MM"|null, "duration_min": number|null, ${series.sport === "rally" ? `"km": number|null, ` : ""}"category": string|null}]}`;
 }
 const fmtText = (f: any) => { if (!f || typeof f !== "object") return ""; const n: Record<string, string> = { practice: "practice", qualifying: "qualifying", race: "race" }; return Object.entries(f).filter(([k, v]) => n[k] && +(v as any) > 0).map(([k, v]) => `${v} ${n[k]} session${+(v as any) > 1 ? "s" : ""}`).join(", "); };
 const DEEP = "\nA first search didn't find the timetable. Look harder: search the web in English and in the local language, and check the circuit's own website and official PDF documents.";

@@ -563,6 +563,10 @@
   /* whatsthelink logo: whats[the]link, brackets in orange */
 
   .tt-row.done.has-res{opacity:.8}
+  /* rally: stage length, and the Power Stage in the championship's colour */
+  .tt-km{margin-left:8px;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .tt-row.ps > span:nth-child(2){color:var(--c,var(--accent));font-weight:600}
+  .ps-tag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:5px;border:1px solid currentColor;font:700 11px/1.4 'Barlow Condensed';letter-spacing:.06em;text-transform:uppercase;vertical-align:1px}
   .tt-pos{justify-self:end;display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:24px;padding:0 6px;border-radius:6px;border:1px solid var(--line);color:var(--text);font:700 14px/1 'Barlow Condensed';letter-spacing:.03em;white-space:nowrap}
   .tt-modal.selecting .tt-row .tt-pos,.tt-modal.selecting .tt-row .tt-res{display:none}
   .tt-row.has-res{grid-template-columns:56px 1fr auto !important}

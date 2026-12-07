@@ -28,8 +28,8 @@
   }
   const wd = d => fmt(dt(d), { weekday: "short" }).toUpperCase();
   const dm = d => `${dt(d).getUTCDate()} ${fmt(dt(d), { month: "short" }).toUpperCase()}`;
-  const isRace = s => s.type === "race" || (!s.type && /\brace\b|course|feature|sprint/i.test(s.label || ""));
-  const isQuali = s => s.type === "qualifying" || /quali|hyperpole|pole/i.test(s.label || "");
+  const isRace = s => s.type === "race" || s.type === "power_stage" || (!s.type && /\brace\b|course|feature|sprint/i.test(s.label || ""));
+  const isQuali = s => s.type === "qualifying" || s.type === "stage" || /quali|hyperpole|pole/i.test(s.label || "");
   function t2(s, zone) {
     if (!zone || !s.utc) return "";
     const d = new Date(s.utc);

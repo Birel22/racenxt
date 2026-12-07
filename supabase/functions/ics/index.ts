@@ -83,8 +83,8 @@ Deno.serve(async (req) => {
       sessions = [...sessions, ...own.map((x: any) => ({ ...x, type: "other", classes: [] }))].sort((a: any, b: any) => String(a.start_utc).localeCompare(String(b.start_utc)));
     }
     if (ids.length) sessions = sessions.filter(s => ids.includes(s.id));
-    else if (kind === "qr") sessions = sessions.filter(s => s.type === "qualifying" || s.type === "race");
-    else if (kind === "r") sessions = sessions.filter(s => s.type === "race");
+    else if (kind === "qr") sessions = sessions.filter(s => s.type === "qualifying" || s.type === "race" || s.type === "stage" || s.type === "power_stage");   // rally: the stages are the competition
+    else if (kind === "r") sessions = sessions.filter(s => s.type === "race" || s.type === "stage" || s.type === "power_stage");
     if (ids.length && !sessions.length) return new Response("Not found", { status: 404 });
 
     const now = dt(new Date());

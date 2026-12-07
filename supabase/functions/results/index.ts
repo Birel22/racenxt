@@ -178,7 +178,7 @@ const WRCF = "https://p-p.redbull.com/rb-wrccom-lintegration-yv-prod/api";
 async function wrcSessions(series: any, src: any, events: any[], years: number[]) {
   const out: any[] = [];
   const seasons: any[] = await getJson(`${WRCF}/seasons.json`).catch(() => []);
-  const classes: string[] = series.classes || [];
+  const classes: string[] = series.classes || (await db(`series?id=eq.${series.id}&select=classes`).catch(() => []))?.[0]?.classes || [];
   // a feed class name -> ours ("JWRC" -> "FIA Junior WRC"; the Rally1 group -> "WRC" / "WRC1")
   const ours = (t: string) => classes.find(c => norm(c) === norm(t)) || (t === "JWRC" ? classes.find(c => /junior/i.test(c)) : undefined) || (t === "Rally1" ? classes.find(c => /^wrc1?$/i.test(c.trim())) : undefined) || "";
   const clsOf = (e: any) => { const set = new Set<string>(); if (e.group?.name === "Rally1") set.add(ours("Rally1")); for (const t of String(e.eligibility || "").replace(/\([^)]*\)/g, " ").split(/[\s/]+/)) if (t) set.add(ours(t)); set.delete(""); return [...set]; };

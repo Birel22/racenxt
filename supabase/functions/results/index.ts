@@ -146,7 +146,7 @@ async function f1Sessions(events: any[], years: number[]) {
         race = open.find(x => words.includes(" " + x.slug.replace(/-/g, " ") + " ")) || open[0];
       }
       if (!race) continue;
-      const ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(practice,qualifying,race,warmup)&select=id,type,label,local_start&order=local_start`);
+      const ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(practice,qualifying,race,warmup,stage,power_stage)&select=id,type,label,local_start&order=local_start`);
       const prac = ours.filter(o => o.type === "practice");
       for (const o of ours) {
         if (o.type === "warmup") continue;
@@ -164,6 +164,70 @@ async function f1Sessions(events: any[], years: number[]) {
           }) };
         } });
       }
+    }
+  }
+  return out;
+}
+
+
+// ---------- WRC (wrc.com): the official results feed behind wrc.com's results pages (exact and free) ----------
+// One "session" per special stage: the crew's time and position on the stage, and the classification of the rally
+// after that stage. Then the final classification. Positions in a class (WRC2, WRC3, Junior WRC…) are counted here
+// from each crew's eligibility on the entry list ("WRC2 (D/C)", "JWRC / WRC3"); Rally1 cars are the top class.
+const WRCF = "https://p-p.redbull.com/rb-wrccom-lintegration-yv-prod/api";
+async function wrcSessions(series: any, src: any, events: any[], years: number[]) {
+  const out: any[] = [];
+  const seasons: any[] = await getJson(`${WRCF}/seasons.json`).catch(() => []);
+  const classes: string[] = series.classes || [];
+  // a feed class name -> ours ("JWRC" -> "FIA Junior WRC"; the Rally1 group -> "WRC" / "WRC1")
+  const ours = (t: string) => classes.find(c => norm(c) === norm(t)) || (t === "JWRC" ? classes.find(c => /junior/i.test(c)) : undefined) || (t === "Rally1" ? classes.find(c => /^wrc1?$/i.test(c.trim())) : undefined) || "";
+  const clsOf = (e: any) => { const set = new Set<string>(); if (e.group?.name === "Rally1") set.add(ours("Rally1")); for (const t of String(e.eligibility || "").replace(/\([^)]*\)/g, " ").split(/[\s/]+/)) if (t) set.add(ours(t)); set.delete(""); return [...set]; };
+  for (const y of years) {
+    const sea = seasons.find(x => x.year === y && norm(x.name) === norm(src.season || "World Rally Championship"));
+    if (!sea) continue;
+    const det = await getJson(`${WRCF}/season-detail.json?seasonId=${sea.seasonId}`).catch(() => null);
+    for (const ev of events.filter(e => (e.year || +e.start_date.slice(0, 4)) === y)) {
+      const round = (det?.seasonRounds || []).find((r: any) => r.event?.startDate && Math.abs(Date.parse(r.event.startDate) - Date.parse(ev.start_date)) <= 3 * 864e5);
+      if (!round) continue;
+      const id = round.eventId, base = `${WRCF}/events/${id}`;
+      const info = await getJson(`${base}.json`).catch(() => null); const rally = info?.rallies?.find((r: any) => r.isMain) || info?.rallies?.[0];
+      if (!rally) continue;
+      const [stages, entries, itin, rets] = await Promise.all([getJson(`${base}/stages.json`), getJson(`${base}/rallies/${rally.rallyId}/entries.json`), getJson(`${base}/itineraries/${rally.itineraryId}.json`).catch(() => null), getJson(`${base}/retirements.json`).catch(() => [])]);
+      const byEntry = new Map<number, any>(entries.map((e: any) => [e.entryId, e]));
+      const startAt: Record<string, string> = {};
+      for (const leg of itin?.itineraryLegs || []) for (const sec of leg.itinerarySections || []) for (const c of sec.controls || []) if (c.type === "StageStart" && c.firstCarDueDateTimeLocal) startAt[c.code] = c.firstCarDueDateTimeLocal.slice(0, 16);
+      const ourSes: any[] = ev._sessions || await db(`sessions?event_id=eq.${ev.id}&type=in.(stage,power_stage)&select=id,type,label,local_start&order=local_start`).catch(() => []) || [];
+      const gone = new Set<number>((rets || []).filter((r: any) => r.status === "Permanent").map((r: any) => r.entryId));
+      // ordered list -> rows: overall position, position in each class
+      const rowsOf = (list: any[], after?: any[]) => {
+        const seen: Record<string, number> = {}, seenA: Record<string, number> = {}, afterPics = new Map<number, Record<string, number>>(), afterPos = new Map<number, number>();
+        for (const x of [...(after || [])].sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9))) { const e = byEntry.get(x.entryId); if (!e || x.position == null) continue; afterPos.set(x.entryId, x.position); const p: Record<string, number> = {}; for (const c of clsOf(e)) p[c] = seenA[c] = (seenA[c] || 0) + 1; afterPics.set(x.entryId, p); }
+        return [...list].sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9)).map(x => {
+          const e = byEntry.get(x.entryId); if (!e) return null;
+          const ok = x.position != null && (!x.status || x.status === "Completed");
+          const pics: Record<string, number> = {}; if (ok) for (const c of clsOf(e)) pics[c] = seen[c] = (seen[c] || 0) + 1;
+          const cl = clsOf(e);
+          return { pos: ok ? x.position : null, pic: ok && cl.length ? pics[cl[0]] : ok ? x.position : null, pics, num: carNo(e.identifier), cls: cl[0] || "", status: ok ? "classified" : gone.has(x.entryId) ? "dnf" : "nc",
+            drivers: norm(`${e.driver?.fullName || ""} ${e.codriver?.fullName || ""}`), after: afterPos.get(x.entryId) ?? null, after_pics: afterPics.get(x.entryId) || {} };
+        }).filter(Boolean);
+      };
+      let lastWhen = "";
+      for (const st of stages.filter((x: any) => /^SS\d+$/.test(x.code) && x.status !== "ToRun" && x.status !== "Cancelled")) {
+        const n = st.code.slice(2), mine = ourSes.find(o => new RegExp(`^SS\\s*${n}\\b`, "i").test(o.label));
+        const when = (mine?.local_start || startAt[st.code] || "").replace(" ", "T").slice(0, 16);
+        if (!when) continue;
+        lastWhen = when > lastWhen ? when : lastWhen;
+        const type = st.stageType === "PowerStage" ? "power_stage" : "stage";
+        out.push({ event_id: ev.id, folder: `wrc-${id}-${st.code}`, label: mine?.label || `${st.code} ${st.name}`, type, date: when.slice(0, 10), when, load: async () => {
+          const [times, after] = await Promise.all([getJson(`${base}/stages/${st.stageId}/stagetimes.json?rallyId=${rally.rallyId}`), getJson(`${base}/stages/${st.stageId}/results.json?rallyId=${rally.rallyId}`)]);
+          return { url: `${base}/stages/${st.stageId}/stagetimes.json`, official: st.status === "Completed" || st.status === "Interrupted", source: "wrc.com results feed", rows: rowsOf(times, after) };
+        } });
+      }
+      // the final classification, once the rally is over
+      if (lastWhen && info.finishDate && info.finishDate < today()) out.push({ event_id: ev.id, folder: `wrc-${id}-final`, label: "Final classification", type: "race", date: info.finishDate, when: lastWhen, final: true, load: async () => {
+        const res = await getJson(`${base}/rallies/${rally.rallyId}/results.json`);
+        return { url: `${base}/rallies/${rally.rallyId}/results.json`, official: true, source: "wrc.com results feed", rows: rowsOf(res) };
+      } });
     }
   }
   return out;
@@ -192,7 +256,7 @@ async function f2Sessions(site: string, events: any[], years: number[], fia?: st
       const rd = rounds.find(x => x.end >= ev.start_date && x.end <= addDays(ev.end_date || ev.start_date, 1)); if (!rd) continue;
       const url = site + rd.path;
       const fr = fiaByDate.find(x => x.end >= ev.start_date && x.end <= addDays(ev.end_date || ev.start_date, 1));
-      const ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(practice,qualifying,race,warmup)&select=id,type,label,local_start&order=local_start`);
+      const ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(practice,qualifying,race,warmup,stage,power_stage)&select=id,type,label,local_start&order=local_start`);
       for (const o of ours) out.push({ event_id: ev.id, folder: `f2-${rd.path.split("/").pop()}-${norm(o.label).replace(/\s/g, "-")}`, label: o.label, type: o.type, date: o.local_start.slice(0, 10), when: o.local_start.slice(0, 16), load: async () => {
         // practice: the site's own results data (every session, any time); the FIA has no practice page
         if (o.type === "practice" || o.type === "warmup") { const d = await f2Data(url, o); if (d) return d; }
@@ -343,7 +407,7 @@ async function tslSessions(series: any, src: any, events: any[], years: number[]
       const url = `${TSL}/event/${rd.id}`;
       let sect: any = undefined;
       const section = async () => { if (sect === undefined) { const p = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" } }); sect = p.ok ? tslSection(await p.text(), want) : null; } return sect; };
-      let ours: any[] = ev._sessions || await db(`sessions?event_id=eq.${ev.id}&type=in.(practice,qualifying,race,warmup)&select=id,type,label,local_start&order=local_start`);
+      let ours: any[] = ev._sessions || await db(`sessions?event_id=eq.${ev.id}&type=in.(practice,qualifying,race,warmup,stage,power_stage)&select=id,type,label,local_start&order=local_start`);
       // a past round added without its timetable: TSL's own list of sessions
       if (!ours.length && rd.end < today()) { const sc = await section(); if (sc) ours = sc.links.filter((l: any) => !/grid|points|standing|lap ?chart|analysis|entry|timetable|bulletin|book/i.test(l.label)).map((l: any, i: number) => ({ id: `t${i}`, type: /warm/i.test(l.label) ? "warmup" : /practice|essais/i.test(l.label) ? "practice" : /qualif/i.test(l.label) && !/race/i.test(l.label) ? "qualifying" : "race", label: l.label.replace(/\s*(result|results|classification)$/i, "").trim(), local_start: `${rd.end}T12:00:00` })); }
       for (const o of ours) out.push({ event_id: ev.id, folder: `tsl-${rd.id}-${norm(o.label).replace(/\s/g, "-")}`, label: o.label, type: o.type, date: o.local_start.slice(0, 10), when: o.local_start.slice(0, 16), load: async () => {
@@ -479,7 +543,7 @@ async function genericRead(src: any, ev: any, o: any, get: Getter) {
 async function browserSessions(series: any, events: any[], src: any = series.results_source) {
   const out: any[] = [];
   for (const ev of events) {
-    const ours: any[] = ev._sessions || await db(`sessions?event_id=eq.${ev.id}&type=in.(practice,qualifying,race,warmup)&select=id,type,label,local_start&order=local_start`);
+    const ours: any[] = ev._sessions || await db(`sessions?event_id=eq.${ev.id}&type=in.(practice,qualifying,race,warmup,stage,power_stage)&select=id,type,label,local_start&order=local_start`);
     for (const o of ours) out.push({ event_id: ev.id, folder: `br-${o.id}`, label: o.label, type: o.type, date: o.local_start.slice(0, 10), when: o.local_start.slice(0, 16), load: async () => Deno.env.get("BROWSERLESS_TOKEN") ? await genericRead(src, ev, o, browserGet) : null });
   }
   return out;
@@ -493,7 +557,7 @@ async function webSessions(series: any, events: any[], src: any = series.results
   const classes = [...new Set(cl.flatMap(c => [c.category, c.subclass]).filter(Boolean))];
   const out: any[] = [];
   for (const ev of events) {
-    let ours: any[] = ev._sessions || await db(`sessions?event_id=eq.${ev.id}&type=in.(practice,qualifying,race,warmup)&select=id,type,label,local_start&order=local_start`);
+    let ours: any[] = ev._sessions || await db(`sessions?event_id=eq.${ev.id}&type=in.(practice,qualifying,race,warmup,stage,power_stage)&select=id,type,label,local_start&order=local_start`);
     if (!ours.length) ours = [{ id: ev.id, type: "race", label: "Final", local_start: `${ev.end_date || ev.start_date}T18:00:00` }];   // no schedule in the app: the final classification
     const have: any[] = await db(`results?event_id=eq.${ev.id}&official=eq.true&select=session_key`);
     for (const o of ours) {
@@ -705,6 +769,7 @@ async function sessionsFor(series: any, src: any, events: any[], years: number[]
   }
   if (src.provider === "tsl" && src.club) return await tslSessions(series, src, events, years);
   if (src.provider === "f1web") return await f1Sessions(events, years);
+  if (src.provider === "wrcfeed") return await wrcSessions(series, src, events, years);
   if (src.provider === "f2web" && src.site) return await f2Sessions(src.site, events, years, src.fia, src.fia_rounds || {}, src.fia_calendar);
   if (src.provider === "web" && src.url) return await webSessions(series, events, src);
   if (src.provider === "wsk" && src.url) return await wskSessions(series, src.url, events);
@@ -735,8 +800,8 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
     // only sessions that are over: a result read mid-session would be saved and never checked again
     const ended = (when: string) => { const t = Date.parse(when.slice(0, 16) + ":00Z") - off, m = tz.find(x => x.local_start.slice(0, 16) === when.slice(0, 16)); return (m?.end_utc ? Date.parse(m.end_utc) : t + 60 * 60000) <= Date.now(); };
     const evSess = sessions.filter(s => (s.event_id ? s.event_id === ev.id : s.date >= addDays(ev.start_date, -1) && s.date <= addDays(ev.end_date || ev.start_date, 1)) && ended(s.when));
-    const ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(practice,qualifying,race,warmup)&select=id,type,label,local_start`);
-    const existing: any[] = await db(`results?event_id=eq.${ev.id}&select=id,profile_id,session_key,car_key,official,pos_class,pos_overall,pos_rookie,status`);
+    const ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(practice,qualifying,race,warmup,stage,power_stage)&select=id,type,label,local_start`);
+    const existing: any[] = await db(`results?event_id=eq.${ev.id}&select=id,profile_id,session_key,car_key,official,pos_class,pos_overall,pos_rookie,pos_after,status`);
     // a setup test reads every session of the race at the same time (one after another would pass the 150 s limit)
     const pre = opt.sample ? await Promise.all(evSess.map(s => s.load().catch(() => null))) : null;
     for (const [i, s] of evSess.entries()) {
@@ -774,14 +839,15 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
         const row = a.profiles?.kind === "team" ? byNum : byName.find(r => r.num === num) || (byName.length === 1 ? byName[0] : null) || byName.find(r => sameCls(a.category, r.cls)) || (byNum && !byNum.drivers ? byNum : null);
         if (!row) continue;
         // a rider counted in several classes (e.g. CFS 3 and CFS F): the class the athlete chose in the app
-        const own = row.pics && a.subclass ? Object.keys(row.pics).find(c => c && sameCls(a.subclass, c)) : undefined;
+        const want = a.subclass || (row.after_pics ? a.category : "");
+        const own = row.pics && want ? Object.keys(row.pics).find(c => c && sameCls(want, c)) : undefined;
         const cls = own ?? row.cls, pic = own ? row.pics[own] : row.pic;
         const ck = a.profiles?.kind === "team" ? String(row.num ?? "") : "";
-        const rec = { event_id: ev.id, profile_id: a.profile_id, car_key: ck, session_id: sessionId, session_key: s.folder, session_type: s.type, session_label: s.label, local_start: s.when, car_number: row.num, class_name: cls || null, pos_class: pic, pos_overall: row.pos, pos_rookie: row.rookie_pos ?? null, status: row.status, official: pick.official, source_url: pick.url };
-        if (opt.dry) { out.found.push({ athlete: a.profiles.display_name, race: ev.name, session: s.label, car: row.num, cls, pos_class: pic, pos_overall: row.pos, pos_rookie: row.rookie_pos ?? null, status: row.status, official: pick.official, file: pick.url.split('/').slice(-2).join('/') }); continue; }
+        const rec = { event_id: ev.id, profile_id: a.profile_id, car_key: ck, session_id: sessionId, session_key: s.folder, session_type: s.type, session_label: s.label, local_start: s.when, car_number: row.num, class_name: cls || null, pos_class: pic, pos_overall: row.pos, pos_rookie: row.rookie_pos ?? null, ...(row.after_pics ? { pos_after: own ? row.after_pics[own] ?? null : row.after ?? null } : {}), status: row.status, official: pick.official, source_url: pick.url };
+        if (opt.dry) { out.found.push({ athlete: a.profiles.display_name, race: ev.name, session: s.label, car: row.num, cls, pos_class: pic, pos_overall: row.pos, pos_rookie: row.rookie_pos ?? null, pos_after: (rec as any).pos_after ?? null, status: row.status, official: pick.official, file: pick.url.split('/').slice(-2).join('/') }); continue; }
         const old = existing.find(x => x.profile_id === a.profile_id && x.session_key === s.folder && (x.car_key || "") === ck);
         if (old && old.official && !pick.official) { out.unchanged++; continue; }   // a provisional result never replaces the official one
-        if (old && old.official === rec.official && old.pos_class === rec.pos_class && old.pos_overall === rec.pos_overall && old.pos_rookie === rec.pos_rookie && old.status === rec.status) { out.unchanged++; continue; }
+        if (old && old.official === rec.official && old.pos_class === rec.pos_class && old.pos_overall === rec.pos_overall && old.pos_rookie === rec.pos_rookie && (old.pos_after ?? null) === ((rec as any).pos_after ?? null) && old.status === rec.status) { out.unchanged++; continue; }
         await db("results?on_conflict=event_id,profile_id,session_key,car_key", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ ...rec, checked_at: new Date().toISOString() }) });
         out.published++;
       }
@@ -831,7 +897,7 @@ async function due() {
   const from = new Date(Date.now() - 72 * 36e5).toISOString(), to = new Date(Date.now() - 5 * 60000).toISOString();
   const evs: any[] = await db(`events?series_id=in.(${list.map(s => s.id).join(",")})&owner_profile_id=is.null&start_date=lte.${today()}&end_date=gte.${addDays(today(), -4)}&select=id,series_id,end_date`);
   if (!evs.length) return { checked: [] };
-  const ses: any[] = await db(`session_times?event_id=in.(${evs.map(e => e.id).join(",")})&type=in.(practice,qualifying,race,warmup)&end_utc=gte.${from}&end_utc=lte.${to}&select=id,event_id,end_utc`);
+  const ses: any[] = await db(`session_times?event_id=in.(${evs.map(e => e.id).join(",")})&type=in.(practice,qualifying,race,warmup,stage,power_stage)&end_utc=gte.${from}&end_utc=lte.${to}&select=id,event_id,end_utc`);
   const seen: any[] = await db(`results_checks?event_id=in.(${evs.map(e => e.id).join(",")})&select=key,checked_at`);
   const last = new Map(seen.map(x => [x.key, Date.parse(x.checked_at)]));
   // a session with its official result is done: no more checks. A provisional one keeps being checked (free sources)

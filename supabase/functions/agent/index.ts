@@ -258,10 +258,11 @@ function cleanSessions(list: any[], start: string, end: string) {
       // the end time shown on the timetable wins; otherwise the stated length; otherwise a typical length, flagged
       let dur = 0, est = false;
       if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(x.local_end || "")) dur = Math.round((ms(x.local_end) - ms(x.local_start)) / 60000);
-      if (!(dur > 0 && dur <= 1800) && +x.duration_min > 0) dur = Math.round(+x.duration_min);
-      if (!(dur > 0 && dur <= 1800)) { dur = DEF_MIN[type]; est = true; }
+      if (!(dur > 0 && dur <= 1800) && +x.duration_min > 0) { dur = Math.round(+x.duration_min); if (x.length_shown === false) est = true; }
+      let def = false;
+      if (!(dur > 0 && dur <= 1800)) { dur = DEF_MIN[type]; est = true; def = true; }
       const km = +x.km > 0 && +x.km < 200 ? Math.round(+x.km * 100) / 100 : null;
-      return { label: normLabel(x.label), type, local_start: x.local_start, duration_min: dur, ...(est ? { end_estimated: true } : {}), category: x.category || null, ...(km ? { km } : {}) };
+      return { label: normLabel(x.label), type, local_start: x.local_start, duration_min: dur, ...(est ? { end_estimated: true } : {}), ...(def ? { _def: true } : {}), category: x.category || null, ...(km ? { km } : {}) };
     });
 }
 // "TBC" on the visible timetable means it isn't published, even if the page's hidden data has placeholder times
@@ -557,11 +558,11 @@ Task:
    b. If it isn't there, search the web, for example "${series.short_name || series.name} ${v.name || ev.name} ${ev.start_date.slice(0, 4)} timetable", and also in the local language of the circuit (horaires, programme, horario, Zeitplan, orari, tijdschema).
    c. The timetable is often a PDF on the organiser's or the circuit's website, or published with the event's supplementary regulations. Open PDFs: you can read them.
 ${series.sport === "rally" ? `   This is a rally: the timetable is usually called the "itinerary". List the shakedown (type "shakedown") and every special stage (type "stage"; the Power Stage: type "power_stage"), with the time the FIRST car starts it and its length in "km". Label stages "SS<number> <stage name>". Skip recce, service, regroup, tyre fitting, parc fermé, ceremonial start and podium. A stage has no published end time: leave "local_end" and "duration_min" null.` : `   List every on-track session of THIS championship (all its classes/categories): practice, qualifying, hyperpole, warm-up, races. Skip support series and non-track events.`}
-If the timetable is not published yet, set "timetable_found": false and an empty list. If only part of it is published (e.g. practice only, or sessions still TBC), give what is published and set "complete": false.
+${series.sport === "rally" ? "" : `If the timetable shows only start times (no end time or length for a session), set that session's "length_shown" to false and give its "duration_min" from this championship's most recent official timetable that does show lengths (an earlier round this season, or this round last season); put that timetable's address in "lengths_from". If you find none, leave "duration_min" null.\n`}If the timetable is not published yet, set "timetable_found": false and an empty list. If only part of it is published (e.g. practice only, or sessions still TBC), give what is published and set "complete": false.
 Say what your source is. "source_kind": "timetable" for a timetable document or the timetable section of a race page (a list or table of sessions with their times), "article" for a news story or press release that gives times in its text. Always prefer a timetable to an article: an article often merges sessions (e.g. "qualifying at 10:50" for Q1 and Q2) and has no end times. "publisher": who publishes the source: "championship", "organiser", "circuit", "timing_provider", "press" or "other".
 JSON schema:
 {"timetable_found": boolean, "complete": boolean, "source_kind": "timetable"|"article"|null, "publisher": string|null, "complete_classes": [string], "source_url": string|null, "race_page_url": string|null, "excerpt": string|null, "times_zone": "local"|"UTC"|string|null, "zone_label": string|null,
- "sessions": [{"label": string, "type": ${series.sport === "rally" ? `"shakedown"|"stage"|"power_stage"|"other"` : `"practice"|"qualifying"|"race"|"warmup"|"other"`}, "local_start": "YYYY-MM-DD HH:MM", "local_end": "YYYY-MM-DD HH:MM"|null, "duration_min": number|null, ${series.sport === "rally" ? `"km": number|null, ` : ""}"category": string|null}]}`;
+ "sessions": [{"label": string, "type": ${series.sport === "rally" ? `"shakedown"|"stage"|"power_stage"|"other"` : `"practice"|"qualifying"|"race"|"warmup"|"other"`}, "local_start": "YYYY-MM-DD HH:MM", "local_end": "YYYY-MM-DD HH:MM"|null, "duration_min": number|null, ${series.sport === "rally" ? `"km": number|null, ` : `"length_shown": boolean, `}"category": string|null}]${series.sport === "rally" ? "" : `, "lengths_from": string|null`}}`;
 }
 const fmtText = (f: any) => { if (!f || typeof f !== "object") return ""; const n: Record<string, string> = { practice: "practice", qualifying: "qualifying", race: "race" }; return Object.entries(f).filter(([k, v]) => n[k] && +(v as any) > 0).map(([k, v]) => `${v} ${n[k]} session${+(v as any) > 1 ? "s" : ""}`).join(", "); };
 const DEEP = "\nA first search didn't find the timetable. Look harder: search the web in English and in the local language, and check the circuit's own website and official PDF documents.";
@@ -1241,6 +1242,20 @@ async function classFormatJob(series: any, runId: string, src: any = null) {
   return { result: "proposal", summary: `Found: classes (${fmt}${classes.length ? ": " + classes.join(", ") : ""}${Object.keys(groups).length ? `; inside ${Object.keys(groups).map(g => `${g}: ${groups[g].join(", ")}`).join("; ")}` : ""}).`, usage, pages: [], trace: { ...trace, answer: out } };
 }
 
+// how long this championship's sessions usually last, from its approved official timetables that showed the lengths
+// (free; used only when a timetable gives start times and nothing else)
+async function usualLengths(seriesId: string) {
+  const props: any[] = await db(`proposals?series_id=eq.${seriesId}&kind=eq.timetable&status=eq.approved&select=payload&order=reviewed_at.desc.nullslast&limit=20`).catch(() => []) || [];
+  const key = (x: any) => `${x.type}:${norm(String(x.label || "").replace(/\s+-\s+.*$/, "")).replace(/\b(\d+|session|free|first|second|third|fourth)\b/g, " ").replace(/\s+/g, " ").trim()}`;
+  const by = new Map<string, number[]>(), byType = new Map<string, number[]>();
+  for (const p of props) for (const x of p.payload?.sessions || []) {
+    if (x.end_estimated || !(+x.duration_min > 0)) continue;
+    (by.get(key(x)) || by.set(key(x), []).get(key(x))!).push(+x.duration_min);
+    (byType.get(x.type) || byType.set(x.type, []).get(x.type)!).push(+x.duration_min);
+  }
+  const med = (a?: number[]) => a && a.length ? [...a].sort((p, q) => p - q)[Math.floor(a.length / 2)] : 0;
+  return (x: any) => med(by.get(key(x))) || ((byType.get(x.type) || []).length >= 2 ? med(byType.get(x.type)) : 0);
+}
 async function computeSchedule(ev: any, series: any, src: any, current: any[], models = [FAST, STRONG]) {
   const v = ev.venues || {};
   // the race's own broadcast page is only published in the days before the race
@@ -1283,7 +1298,12 @@ async function computeSchedule(ev: any, series: any, src: any, current: any[], m
     if (starts(asUtc) === starts(current)) { sessions = asUtc; zoneFix = ` (times were shown in UTC: converted to local ${ctz})`; }
   }
   if (!(out.timetable_found && sessions.length)) sessions = [];
-  sessions = sessions.map((x: any) => ({ ...x, category: fixCategory(x.category, series.classes) }));
+  if (series.sport !== "rally" && sessions.some((x: any) => x._def)) {   // rally stages: their length comes from the rally's own timing
+    const usual = await usualLengths(series.id);
+    const hrs = parseFloat((String(ev.duration_label || "").match(/(\d+(?:\.\d+)?)\s*(?:h|hours?|heures|ore|stunden)\b/i) || String(ev.name || "").match(/(\d+(?:\.\d+)?)\s*(?:h|hours?|heures|ore|stunden)\b/i) || [])[1]);
+    sessions = sessions.map((x: any) => { if (!x._def) return x; const u = x.type === "race" && hrs > 0 && hrs <= 30 ? Math.round(hrs * 60) : usual(x); return u ? { ...x, duration_min: u } : x; });
+  }
+  sessions = sessions.map(({ _def, ...x }: any) => ({ ...x, category: fixCategory(x.category, series.classes) }));
   out.complete_classes = (Array.isArray(out.complete_classes) ? out.complete_classes : []).flatMap((c: any) => String(fixCategory(c, series.classes) || "").split(/\s*,\s*/)).filter(Boolean);
   return { out, usage, trace, sessions, zoneNote, zoneFix, raceWeek };
 }
@@ -1383,7 +1403,8 @@ async function checkEvent(ev: any, series: any, src: any, runId: string, kind = 
       const before = await earlier("timetable", `event_id=eq.${ev.id}`);
       // same times as one waiting for review, but now with a session's type or a rally stage's length: that one is updated
       const [waiting] = changed(r.list) ? await db(`proposals?event_id=eq.${ev.id}&kind=eq.timetable&status=eq.pending&select=id,payload&order=created_at.desc&limit=1`).catch(() => []) || [] : [];
-      if (waiting && key(waiting.payload?.sessions || []) === key(r.list) && full(waiting.payload?.sessions || []) !== full(r.list)) {
+      const lens = (l: any[]) => JSON.stringify(l.map((x: any) => `${k1(x)}|${x.duration_min}`).sort());
+      if (waiting && key(waiting.payload?.sessions || []) === key(r.list) && (full(waiting.payload?.sessions || []) !== full(r.list) || lens(waiting.payload?.sessions || []) !== lens(r.list))) {
         await patch("proposals", `id=eq.${waiting.id}`, { run_id: runId, payload: { ...waiting.payload, sessions: r.list } });
         props.push(`timetable details (${r.list.length} sessions)`);
       } else if (changed(r.list) && !before.some((p: any) => (series.sport === "rally" ? full : key)(p.payload?.sessions || []) === (series.sport === "rally" ? full : key)(r.list))) {

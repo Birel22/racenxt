@@ -954,7 +954,7 @@ Deno.serve(async (req: Request) => {
       const ex = b.example, exDate = /^\d{4}-\d{2}-\d{2}$/.test(ex?.date || "") ? ex.date : "";
       if (!events.length && exDate && exDate < today()) {
         const ss = (Array.isArray(ex.sessions) ? ex.sessions : []).filter((x: any) => x?.label && /^\d{4}-\d{2}-\d{2}/.test(x.date || "")).slice(0, 10)
-          .map((x: any, i: number) => ({ id: `x${i}`, type: ["practice", "qualifying", "race", "warmup"].includes(x.type) ? x.type : "race", label: String(x.label), local_start: `${String(x.date).slice(0, 10)}T${/^\d{2}:\d{2}/.test(x.time || "") ? x.time.slice(0, 5) : "12:00"}:00` }));
+          .map((x: any, i: number) => ({ id: `x${i}`, type: ["practice", "qualifying", "race", "warmup", "stage", "power_stage"].includes(x.type) ? x.type : "race", label: String(x.label), local_start: `${String(x.date).slice(0, 10)}T${/^\d{2}:\d{2}/.test(x.time || "") ? x.time.slice(0, 5) : "12:00"}:00` }));
         const first = ss.map((x: any) => x.local_start.slice(0, 10)).sort()[0];
         events = [{ id: "00000000-0000-0000-0000-000000000000", name: String(ex.name || "Last race"), year: +exDate.slice(0, 4), round: ex.round ?? null, start_date: first && first < exDate ? first : addDays(exDate, -2), end_date: exDate, _sessions: ss.length ? ss : undefined }];
       }

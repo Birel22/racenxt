@@ -233,6 +233,69 @@ async function wrcSessions(series: any, src: any, events: any[], years: number[]
   return out;
 }
 
+
+// ---------- ITS (its-results.com): the timing company of the Ultimate Cup Series and others (exact and free) ----------
+// Its results app reads a public data feed: championship -> seasons -> races (one folder per category) -> sessions ->
+// the official classification as an Excel file, which we read exactly. src: { cs: "ucs", folder: "European Endurance Prototype Cup" }
+const ITS = "https://api.its-results.com/v1";
+async function itsSessions(series: any, src: any, events: any[], years: number[]) {
+  const out: any[] = [];
+  const cs = await getJson(`${ITS}/Cs/getChampionship/${encodeURIComponent(src.cs)}`).catch(() => null); if (!cs?.id) return out;
+  const seasons: any[] = await getJson(`${ITS}/Cs/getSeasons/${cs.id}`).catch(() => []);
+  const classes: string[] = series.classes || (await db(`series?id=eq.${series.id}&select=classes`).catch(() => []))?.[0]?.classes || [];
+  // "BC" -> "Bronze Cup" (a class's initials), "-" -> no class
+  const clsName = (c: string) => { const k = norm(c).replace(/\s/g, ""); if (!k) return ""; return classes.find(x => norm(x).replace(/\s/g, "") === k) || classes.find(x => norm(x).split(" ").map(w => w[0]).join("") === k) || c; };
+  const overall = classes.find(x => /^(overall|general|scratch)$/i.test(x.trim()));
+  for (const y of years) {
+    const sea = seasons.find(x => String(x.name) === String(y)) || seasons.find(x => String(x.name).includes(String(y))); if (!sea) continue;
+    const races: any[] = await getJson(`${ITS}/Cs/getEvents/${sea.id}`).catch(() => []);
+    for (const ev of events.filter(e => (e.year || +e.start_date.slice(0, 4)) === y)) {
+      const race = races.find(r => r.beginDate && Math.abs(Date.parse(r.beginDate) - Date.parse(ev.start_date)) <= 3 * 864e5);
+      const folder = race?.folders?.find((f: any) => norm(f.name) === norm(src.folder)) || race?.folders?.find((f: any) => norm(f.name).includes(norm(src.folder)));
+      if (!folder) continue;
+      const ss: any[] = await getJson(`${ITS}/Results/getSessions/${folder.id}`).catch(() => []);
+      for (const se of ss) {
+        const d = String(se.day || "").match(/(\d{1,2})\/(\d{1,2})/), h = String(se.hour || "").match(/(\d{1,2})h(\d{2})/);
+        if (!d) continue;
+        const when = `${y}-${d[2].padStart(2, "0")}-${d[1].padStart(2, "0")}T${h ? `${h[1].padStart(2, "0")}:${h[2]}` : "12:00"}`;
+        const nm = norm(se.name);
+        const type = /warm/.test(nm) ? "warmup" : /qualif/.test(nm) ? "qualifying" : /practice|essais|libre|test/.test(nm) ? "practice" : /race|course|endurance|\b\d+ ?h\b|hours|heures/.test(nm) ? "race" : "";
+        if (!type) continue;
+        out.push({ event_id: ev.id, folder: `its-${se.id}`, label: se.name, type, date: when.slice(0, 10), when, load: async () => {
+          const docs: any[] = await getJson(`${ITS}/Results/getResults/${se.id}`);
+          const fin = docs.find(x => x.online !== false && x.xlsUploaded && /^(final ranking|final classification|classement final)/i.test(x.name)), prov = docs.find(x => x.online !== false && x.xlsUploaded && /^(provisional ranking|provisional classification|classement provisoire)/i.test(x.name));
+          const doc = fin || prov; if (!doc) return null;
+          const url = `${ITS}/download-xls?result=${doc.id}&name=results`;
+          const r = await fetch(url); if (!r.ok) return null;
+          const XLSX: any = await import("https://esm.sh/xlsx@0.18.5");
+          const wb = XLSX.read(new Uint8Array(await r.arrayBuffer()), { type: "array" });
+          const rows: any[][] = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "" });
+          return { url, official: !!fin, source: "ITS results (Excel)", rows: itsRows(rows, clsName, overall) };
+        } });
+      }
+    }
+  }
+  return out;
+}
+function itsRows(rows: any[][], clsName: (c: string) => string, overall?: string) {
+  const hi = rows.findIndex(r => r.some(c => /^pos\.?$/i.test(String(c).trim())) && r.some(c => /^(no|n°|#)\.?$/i.test(String(c).trim())));
+  if (hi < 0) return [];
+  const H = rows[hi].map(c => String(c).trim().toLowerCase()), col = (re: RegExp) => H.findIndex(h => re.test(h));
+  const iPos = col(/^pos/), iNo = col(/^(no|n°|#)/), iDrv = col(/^drivers?$|^pilotes?$/), iCat = col(/^cat/);
+  const seen: Record<string, number> = {}, out: any[] = [];
+  for (const r of rows.slice(hi + 1)) {
+    const num = carNo(r[iNo]); if (!num) continue;
+    const p = parseInt(String(r[iPos]), 10), ok = !isNaN(p);
+    const cat = iCat >= 0 && !/^-?$/.test(String(r[iCat]).trim()) ? clsName(String(r[iCat]).trim()) : "";
+    const pics: Record<string, number> = {};
+    if (ok) { if (overall) pics[overall] = p; if (cat) pics[cat] = seen[cat] = (seen[cat] || 0) + 1; }
+    const txt = r.map(c => String(c)).join(" ");
+    out.push({ pos: ok ? p : null, pic: ok ? (cat ? pics[cat] : p) : null, pics, by_cat: true, num, cls: cat, drivers: norm(String(r[iDrv] ?? "")),
+      status: ok ? "classified" : /\bDSQ|disq/i.test(txt) ? "dsq" : /\bDNS\b/i.test(txt) ? "dns" : /\bDNF|ab\b|abandon/i.test(txt) ? "dnf" : "nc" });
+  }
+  return out;
+}
+
 // ---------- F2 / F3: the round page on the official site ----------
 // Results: the FIA's results page for each session (fia.com/events/…); the round page's Results box as a fallback.
 async function f2Sessions(site: string, events: any[], years: number[], fia?: string, fiaRounds: Record<string, string> = {}, fiaCal?: string) {
@@ -770,6 +833,7 @@ async function sessionsFor(series: any, src: any, events: any[], years: number[]
   if (src.provider === "tsl" && src.club) return await tslSessions(series, src, events, years);
   if (src.provider === "f1web") return await f1Sessions(events, years);
   if (src.provider === "wrcfeed") return await wrcSessions(series, src, events, years);
+  if (src.provider === "its" && src.cs && src.folder) return await itsSessions(series, src, events, years);
   if (src.provider === "f2web" && src.site) return await f2Sessions(src.site, events, years, src.fia, src.fia_rounds || {}, src.fia_calendar);
   if (src.provider === "web" && src.url) return await webSessions(series, events, src);
   if (src.provider === "wsk" && src.url) return await wskSessions(series, src.url, events);
@@ -839,7 +903,7 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
         const row = a.profiles?.kind === "team" ? byNum : byName.find(r => r.num === num) || (byName.length === 1 ? byName[0] : null) || byName.find(r => sameCls(a.category, r.cls)) || (byNum && !byNum.drivers ? byNum : null);
         if (!row) continue;
         // a rider counted in several classes (e.g. CFS 3 and CFS F): the class the athlete chose in the app
-        const want = a.subclass || (row.after_pics ? a.category : "");
+        const want = a.subclass || (row.after_pics || row.by_cat ? a.category : "");
         const own = row.pics && want ? Object.keys(row.pics).find(c => c && sameCls(want, c)) : undefined;
         const cls = own ?? row.cls, pic = own ? row.pics[own] : row.pic;
         const ck = a.profiles?.kind === "team" ? String(row.num ?? "") : "";

@@ -1261,7 +1261,9 @@ async function akLengths(series: any) {
     const who = norm(rs.folder || series.name), out: any[] = [];
     for (const m of String(text).matchAll(/(\d{1,2}:\d{2})\s+(\d{1,2}:\d{2})\s+([^\n]{3,140}?)\s+(\d{1,4})\s*['’′]/g)) {
       const what = norm(m[3]); if (who && !what.includes(who)) continue;
-      const label = what.replace(who, " ").trim();
+      // a line can carry the end of the line before it ("... 10 10 11 40 free practice 1"): keep what follows the last times
+      const label = what.replace(/^.*\b\d{1,2} \d{2} \d{1,2} \d{2}\b/, " ").replace(who, " ").replace(/\s+/g, " ").trim();
+      if (/director|inspection|briefing|check|walk|exercise|shoot|photo|scrutineering|parade|autograph/.test(label)) continue;
       const type = /warm/.test(label) ? "warmup" : /qualif|hyperpole/.test(label) ? "qualifying" : /practice|essais/.test(label) && !/private|test/.test(label) ? "practice" : /\brace\b|hours of/.test(label) ? "race" : "";
       if (type && +m[4] > 0) out.push({ type, label, duration_min: +m[4], end_estimated: false });
     }

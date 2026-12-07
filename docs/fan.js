@@ -184,7 +184,8 @@ function fillTT(i){
       const tm = dt.toLocaleTimeString(TLOC(), RNX_U.tOpts({timeZone:zone}));
       let g = days[days.length-1]; if (!g || g.label !== dl) { g = {label:dl, rows:[]}; days.push(g); }
       const nowT = NOW(), isLive = sesStart(s) <= nowT && nowT < sesEnd(s), isDone = nowT >= sesEnd(s);
-      const rl = res.filter(r => r.session ? r.session === s.id : r.type === s.type && r.start && Math.abs(Date.parse(r.start + "Z") - Date.parse(s.date + "T" + s.time + ":00Z")) <= 3 * 36e5), rr = rl[0];
+      // a result attached to this session wins; a result attached to none only fills a session that has none of its own
+      const own = res.filter(r => r.session === s.id), rl = own.length ? own : res.filter(r => !r.session && r.type === s.type && r.start && Math.abs(Date.parse(r.start + "Z") - Date.parse(s.date + "T" + s.time + ":00Z")) <= 3 * 36e5), rr = rl[0];
       // shared car: the session was driven by a teammate ("J-D Delétraz", "G. Forgione")
       const by = rr && rr.by ? (() => { const w = rr.by.trim().split(/\s+/), l = w.pop(), i = w.flatMap(x => x.split("-")).filter(Boolean).map(x => x[0].toUpperCase()); return `${i.join("-")}${i.length === 1 ? "." : ""} ${l}`.trim(); })() : "";
       const ps = s.type === "power_stage", km = (s.km ? `<span class="tt-km">${Number(s.km).toLocaleString(T("locale"), {maximumFractionDigits:2})} km</span>` : "") + (s.first ? `<span class="tt-km">${T("firstCar")} ${new Date(s.first).toLocaleTimeString(TLOC(), RNX_U.tOpts({timeZone:zone}))}</span>` : "");

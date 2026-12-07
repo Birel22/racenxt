@@ -1244,11 +1244,38 @@ async function classFormatJob(series: any, runId: string, src: any = null) {
 
 // how long this championship's sessions usually last, from its approved official timetables that showed the lengths
 // (free; used only when a timetable gives start times and nothing else)
-async function usualLengths(seriesId: string) {
+// championships timed by Al Kamel (WEC, ELMS, Asian Le Mans…): the lengths printed on their latest published timetable PDF
+async function akLengths(series: any) {
+  const rs = series.results_source || {};
+  if (rs.provider !== "alkamel" || !rs.client) return [];
+  const AK = "https://files.alkamelcloud.com/", url = (r: string) => r.startsWith("http") ? r : AK + r.split("/").map(encodeURIComponent).join("/");
+  try {
+    const idx = await (await fetch(`${AK}${rs.client}/manifests/results.json`)).json();
+    const files: string[] = [], walk = (n: any[]) => { for (const f of n || []) { if (f?.url) files.push(f.url); walk(f?.children); } };
+    for (const se of (idx?.seasons || []).slice(-2)) { try { walk((await (await fetch(url(se.manifestUrl))).json())?.folders); } catch (_) { /* skip */ } }
+    const tt = files.filter(u => /event info\/.*timetable.*\.pdf$/i.test(u)).pop();
+    if (!tt) return [];
+    const r = await fetch(url(tt)); if (!r.ok) return [];
+    const { extractText, getDocumentProxy } = await import("https://esm.sh/unpdf@0.12.1");
+    const { text } = await extractText(await getDocumentProxy(new Uint8Array(await r.arrayBuffer())), { mergePages: true });
+    const who = norm(rs.folder || series.name), out: any[] = [];
+    for (const m of String(text).matchAll(/(\d{1,2}:\d{2})\s+(\d{1,2}:\d{2})\s+([^\n]{3,140}?)\s+(\d{1,4})\s*['’′]/g)) {
+      const what = norm(m[3]); if (who && !what.includes(who)) continue;
+      const label = what.replace(who, " ").trim();
+      const type = /warm/.test(label) ? "warmup" : /qualif|hyperpole/.test(label) ? "qualifying" : /practice|essais/.test(label) && !/private|test/.test(label) ? "practice" : /\brace\b|hours of/.test(label) ? "race" : "";
+      if (type && +m[4] > 0) out.push({ type, label, duration_min: +m[4], end_estimated: false });
+    }
+    return out;
+  } catch (_) { return []; }
+}
+async function usualLengths(series: any) {
+  const seriesId = series.id;
   const props: any[] = await db(`proposals?series_id=eq.${seriesId}&kind=eq.timetable&status=eq.approved&select=payload&order=reviewed_at.desc.nullslast&limit=20`).catch(() => []) || [];
   const key = (x: any) => `${x.type}:${norm(String(x.label || "").replace(/\s+-\s+.*$/, "")).replace(/\b(\d+|session|free|first|second|third|fourth)\b/g, " ").replace(/\s+/g, " ").trim()}`;
   const by = new Map<string, number[]>(), byType = new Map<string, number[]>();
-  for (const p of props) for (const x of p.payload?.sessions || []) {
+  const past = props.flatMap(p => p.payload?.sessions || []);
+  // nothing learned yet: the timing company's latest timetable
+  for (const x of past.some((x: any) => !x.end_estimated && +x.duration_min > 0) ? past : await akLengths(series)) {
     if (x.end_estimated || !(+x.duration_min > 0)) continue;
     (by.get(key(x)) || by.set(key(x), []).get(key(x))!).push(+x.duration_min);
     (byType.get(x.type) || byType.set(x.type, []).get(x.type)!).push(+x.duration_min);
@@ -1299,7 +1326,7 @@ async function computeSchedule(ev: any, series: any, src: any, current: any[], m
   }
   if (!(out.timetable_found && sessions.length)) sessions = [];
   if (series.sport !== "rally" && sessions.some((x: any) => x._def)) {   // rally stages: their length comes from the rally's own timing
-    const usual = await usualLengths(series.id);
+    const usual = await usualLengths(series);
     const hrs = parseFloat((String(ev.duration_label || "").match(/(\d+(?:\.\d+)?)\s*(?:h|hours?|heures|ore|stunden)\b/i) || String(ev.name || "").match(/(\d+(?:\.\d+)?)\s*(?:h|hours?|heures|ore|stunden)\b/i) || [])[1]);
     sessions = sessions.map((x: any) => { if (!x._def) return x; const u = x.type === "race" && hrs > 0 && hrs <= 30 ? Math.round(hrs * 60) : usual(x); return u ? { ...x, duration_min: u } : x; });
   }
@@ -2124,7 +2151,7 @@ Deno.serve(async (req) => {
   if (cron) {
     // with the cron secret, the full test run can also be started from the database (no admin sign-in needed)
     const b = await req.json().catch(() => ({}));
-    if (!["test_all", "test_one", "classes", "links", "check_event", "discover", "cars", "cars_run", "class_format", "specs", "results_source", "results_repair", "results_step", "read_results", "read_pdfs"].includes(b.action)) return tick(cron);
+    if (!["usual_lengths", "test_all", "test_one", "classes", "links", "check_event", "discover", "cars", "cars_run", "class_format", "specs", "results_source", "results_repair", "results_step", "read_results", "read_pdfs"].includes(b.action)) return tick(cron);
     const [row] = await db(`agent_secrets?key=eq.cron&select=value`);
     if (!row || row.value !== cron) return json({ error: "bad secret" }, 403);
     if (!AKEY) return json({ error: "ANTHROPIC_API_KEY is not set" }, 500);
@@ -2134,6 +2161,7 @@ Deno.serve(async (req) => {
     // the calendar check, same as the admin's button (runs on its own; the run appears in the agent's history)
     if (b.action === "discover") { const job = startJob(b).catch(() => null); if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(job); else await job; return json({ started: true }); }
     if (b.action === "specs") return specsStart();
+    if (b.action === "usual_lengths") { const [se] = await db(`series?id=eq.${b.series_id}&select=*`); const ak = await akLengths(se); const u = await usualLengths(se); return json({ timetable: ak, practice: u({ type: "practice", label: "Practice 1" }), qualifying: u({ type: "qualifying", label: "Qualifying 1 - GT3" }), warmup: u({ type: "warmup", label: "Warm up" }) }); }
     if (b.action === "results_source") return resultsSourceStart(String(b.series_id || ""));
     if (b.action === "results_repair") return resultsRepairStart(String(b.series_id || ""));
     if (b.action === "results_step") { const job = resultsStage(String(b.run_id || ""), String(b.stage || "")); if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(job); else await job; return json({ started: true }); }

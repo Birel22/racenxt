@@ -1841,6 +1841,7 @@ async function resultsStage(runId: string, stage: string) {
       if (!main && (tUrl || tEx)) main = { provider: "web", url: tUrl || tEx, example_url: tEx, how: `${out.timing_company || "Timing company"} results: read for free when it's a plain table or PDF, otherwise by AI (about 1–3 US cents a session)` };
       if (main) main.timing_company = out.timing_company || null;
       const official = oUrl ? await officialRecipe(oUrl, oEx, out.official_format) : null;
+      if (official && official !== "dead" && official.provider === "its" && !official.folder) official.folder = series.name;   // its folder for this championship
       const pl: any = main || (official !== "dead" ? official : null);
       if (!pl) return void await finish("no_change", official === "dead" ? "Results: the official results page found doesn't open." : "Results: no official results place found.");
       if (main && official && official !== "dead") pl.backup = official;
@@ -1872,6 +1873,9 @@ async function resultsStage(runId: string, stage: string) {
 async function officialRecipe(url: string, example: string | null, format: string | null): Promise<any> {
   const h = host(url);
   if (/(^|\.)formula1\.com$/i.test(h)) return { provider: "f1web", url, example_url: example, how: "Formula 1 official results pages (read exactly, no AI)" };
+  // ITS (its-results.com/<championship>): the timing company's public feed + official Excel classifications
+  const its = url.match(/its-results\.com\/([a-z0-9-]+)/i);
+  if (its) return { provider: "its", cs: its[1].toLowerCase(), url: `https://www.its-results.com/${its[1].toLowerCase()}`, example_url: example, how: "ITS results: the timing company's official classifications (Excel files), read exactly, no AI" };
   // WRC and ERC: their sites' results pages are built on one official results feed, which we read exactly (every stage, by class)
   if (/(^|\.)(wrc\.com|fiaerc\.com)$/i.test(h)) return { provider: "wrcfeed", season: /fiaerc/i.test(h) ? "European Rally Championship" : "World Rally Championship", url, example_url: example, how: "Official results feed behind the championship's results pages: every special stage and the final classification, by class (read exactly, no AI)" };
   const f23 = h.match(/^fiaformula([23])\.com$/i);
@@ -1924,7 +1928,7 @@ async function tslRecipe(url: string, series: any) {
 // 1. Official timing provider's result files (Al Kamel, WSK…): exact, free.  2. Exact readers we built for official sites
 // (formula1.com, fiaformula2/3.com): free.  3. The championship's official results page: PDFs / tables read for free when
 // possible, AI only when that fails (paid).  Never news, Wikipedia, fan or stats sites.
-const TIER: Record<string, string> = { wrcfeed: "2 · Official site, exact reader (free)", alkamel: "1 · Official timing files (free, exact)", tsl: "1 · Official timing files (free, exact)", wsk: "1 · Official result PDFs (AI reads the PDFs, ~1 cent each)", ffm: "1 · Official timing files (free, exact)", f1web: "2 · Official site, exact reader (free)", f2web: "2 · Official site, exact reader (free)", web: "3 · Official results page (free when it's a table or PDF, AI otherwise)", browser: "3 · Official results page, only readable in a browser" };
+const TIER: Record<string, string> = { its: "1 · Official timing files (free, exact)", wrcfeed: "2 · Official site, exact reader (free)", alkamel: "1 · Official timing files (free, exact)", tsl: "1 · Official timing files (free, exact)", wsk: "1 · Official result PDFs (AI reads the PDFs, ~1 cent each)", ffm: "1 · Official timing files (free, exact)", f1web: "2 · Official site, exact reader (free)", f2web: "2 · Official site, exact reader (free)", web: "3 · Official results page (free when it's a table or PDF, AI otherwise)", browser: "3 · Official results page, only readable in a browser" };
 // Al Kamel: does this client's latest season have a folder with this championship's name? -> the recipe
 async function akRecipe(client: string, series: any, exampleUrl?: string | null) {
   try {

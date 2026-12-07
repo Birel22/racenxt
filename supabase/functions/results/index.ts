@@ -884,9 +884,67 @@ function dueNow(endUtc: number, last: number | null, now = Date.now(), ai = fals
   if (age <= 24 * 36e5) return since >= 59 * 60000;
   return since >= 23.5 * 36e5;
 }
+
+// ---------- rally timing (WRC feed): how long each stage really lasts, and each athlete's own start time ----------
+// Cars start one after another, so a stage lasts from the first car's start until the last car's finish.
+// Before the start order is out: first car + (crews - 1) × the usual gap + the drive itself.
+// Once it's out (usually the evening before each day): the last car's start + the drive, and each athlete's own start.
+const RALLY_GAP_MIN = 2.5, RALLY_KMH = 70;
+async function rallyTimes(opt: { days?: number; force?: boolean } = {}) {
+  const list: any[] = await db(`series?results_source->>provider=eq.wrcfeed&select=id,results_source`).catch(() => []) || [];
+  const done: any[] = [];
+  const now = new Date(), daily = now.getUTCHours() === 3 && now.getUTCMinutes() < 15;
+  for (const series of list) {
+    const evs: any[] = await db(`events?series_id=eq.${series.id}&owner_profile_id=is.null&end_date=gte.${today()}&start_date=lte.${addDays(today(), opt.days || 30)}&select=id,name,year,start_date,end_date&order=start_date`);
+    for (const ev of evs) {
+      const soon = ev.start_date <= addDays(today(), 3);   // the start order exists only in the last days
+      if (!soon && !daily && !opt.force) continue;
+      const ours: any[] = await db(`session_times?event_id=eq.${ev.id}&type=in.(stage,power_stage)&select=id,label,start_utc,duration_min,km`);
+      if (!ours.length) continue;
+      const seasons: any[] = await getJson(`${WRCF}/seasons.json`).catch(() => []);
+      const sea = seasons.find(x => x.year === (ev.year || +ev.start_date.slice(0, 4)) && norm(x.name) === norm(series.results_source.season || "World Rally Championship"));
+      const det = sea ? await getJson(`${WRCF}/season-detail.json?seasonId=${sea.seasonId}`).catch(() => null) : null;
+      const round = (det?.seasonRounds || []).find((r: any) => r.event?.startDate && Math.abs(Date.parse(r.event.startDate) - Date.parse(ev.start_date)) <= 3 * 864e5);
+      if (!round) continue;
+      const base = `${WRCF}/events/${round.eventId}`;
+      const info = await getJson(`${base}.json`).catch(() => null), rally = info?.rallies?.find((r: any) => r.isMain) || info?.rallies?.[0];
+      if (!rally) continue;
+      const [stages, entries] = await Promise.all([getJson(`${base}/stages.json`), getJson(`${base}/rallies/${rally.rallyId}/entries.json`)]);
+      const crews = entries.filter((e: any) => !/withdraw|not ?start/i.test(e.status || "")).length;
+      // our athletes in this rally, matched by name (driver or co-driver) and car number, like their results
+      const ath: any[] = soon ? await db(`entries?series_id=eq.${series.id}&year=eq.${ev.year || +ev.start_date.slice(0, 4)}&select=profile_id,car_number,profiles!inner(display_name,last_name,kind)`).catch(() => []) || [] : [];
+      const crewOf = (a: any) => { const ln = lastName(a.profiles), num = carNo(a.car_number);
+        const hits = entries.filter((e: any) => ln && (" " + norm(`${e.driver?.fullName || ""} ${e.codriver?.fullName || ""}`) + " ").includes(" " + ln + " "));
+        return hits.find((e: any) => carNo(e.identifier) === num) || (hits.length === 1 ? hits[0] : null) || (num ? entries.find((e: any) => carNo(e.identifier) === num && a.profiles?.kind === "team") : null); };
+      let changed = 0, starts = 0;
+      for (const o of ours) {
+        const n = (String(o.label).match(/^SS\s*(\d+)/i) || [])[1]; if (!n) continue;
+        const st = stages.find((x: any) => x.code === `SS${n}`); if (!st || st.status === "Completed" || st.status === "Cancelled") continue;
+        const km = +o.km || +st.distance || 15, drive = Math.round(km / RALLY_KMH * 60) + 2;
+        let dues: { entryId: number; t: number }[] = [];
+        const ctl = (st.controls || []).find((c: any) => c.type === "StageStart");
+        if (soon && ctl) dues = ((await getJson(`${base}/controls/${ctl.controlId}/controlTimes.json`).catch(() => [])) || []).filter((x: any) => x.dueDateTime).map((x: any) => ({ entryId: x.entryId, t: Date.parse(x.dueDateTime + "Z") }));
+        const first = Date.parse(o.start_utc);
+        const end = dues.length ? Math.max(...dues.map(d => d.t)) + drive * 60000 : first + ((crews - 1) * RALLY_GAP_MIN + drive) * 60000;
+        const dur = Math.max(20, Math.round((end - first) / 60000));
+        if (dur !== o.duration_min && dur < 600) { await db(`sessions?id=eq.${o.id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ duration_min: dur }) }); changed++; }
+        for (const a of dues.length ? ath : []) {
+          const e = crewOf(a); const d = e && dues.find(x => x.entryId === e.entryId); if (!d) continue;
+          await db("start_times?on_conflict=profile_id,session_id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ profile_id: a.profile_id, session_id: o.id, event_id: ev.id, start_utc: new Date(d.t).toISOString(), drive_min: drive, updated_at: new Date().toISOString() }) });
+          starts++;
+        }
+      }
+      done.push({ race: ev.name, stages_retimed: changed, athlete_starts: starts });
+    }
+  }
+  return done;
+}
+
 async function due() {
+  // rally stages: real lengths and the athletes' own start times (WRC feed, free); never blocks the results
+  const rally = await rallyTimes().catch(e => [{ error: String(e) }]);
   const list: any[] = await db(`series?results_source=not.is.null&select=id,name,short_name,results_source`);
-  if (!list.length) return { checked: [] };
+  if (!list.length) return { checked: [], rally };
   // results switched back on for a championship: fill in this season's finished races once
   const refill: any[] = await db(`results_refill?select=entry_id,entries(series_id,year)`).catch(() => []) || [];
   const refilled: any[] = [];
@@ -896,7 +954,7 @@ async function due() {
   }
   const from = new Date(Date.now() - 72 * 36e5).toISOString(), to = new Date(Date.now() - 5 * 60000).toISOString();
   const evs: any[] = await db(`events?series_id=in.(${list.map(s => s.id).join(",")})&owner_profile_id=is.null&start_date=lte.${today()}&end_date=gte.${addDays(today(), -4)}&select=id,series_id,end_date`);
-  if (!evs.length) return { checked: [] };
+  if (!evs.length) return { checked: [], rally };
   const ses: any[] = await db(`session_times?event_id=in.(${evs.map(e => e.id).join(",")})&type=in.(practice,qualifying,race,warmup,stage,power_stage)&end_utc=gte.${from}&end_utc=lte.${to}&select=id,event_id,end_utc`);
   const seen: any[] = await db(`results_checks?event_id=in.(${evs.map(e => e.id).join(",")})&select=key,checked_at`);
   const last = new Map(seen.map(x => [x.key, Date.parse(x.checked_at)]));
@@ -927,7 +985,7 @@ async function due() {
     if (keys.length) await db("results_checks?on_conflict=key", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(keys.map(k => ({ ...k, checked_at: now }))) });
   }
   if (finalIds.length) await db(`events?id=in.(${finalIds.join(",")})`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ results_final_at: new Date().toISOString() }) }).catch(() => {});
-  return { checked: done, refilled, final: finalIds.length };
+  return { checked: done, refilled, final: finalIds.length, rally };
 }
 
 Deno.serve(async (req: Request) => {
@@ -943,6 +1001,7 @@ Deno.serve(async (req: Request) => {
   if (!ok) return json({ error: "not allowed" }, 403);
   try {
     if (b.action === "due") return json(await due());
+    if (b.action === "rally_times") return json(await rallyTimes({ days: Math.min(+b.days || 30, 120), force: !!b.force }));
     // is the server browser connected? (Browserless answers, and the page it opened)
     if (b.action === "browser_check") {
       const t = Deno.env.get("BROWSERLESS_TOKEN"); if (!t) return json({ connected: false, note: "BROWSERLESS_TOKEN is not set" });

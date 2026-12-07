@@ -42,7 +42,9 @@
   const SES_FR = [[/^free practice\b/i, "Essais libres"], [/^practice\b/i, "Essais"], [/^qualifying\b/i, "Qualifications"], [/^warm[- ]?up\b/i, "Warm-up"], [/^race\b/i, "Course"], [/^collective tests?\b/i, "Essais collectifs"], [/^official tests?\b/i, "Essais officiels"], [/^tests?\b/i, "Essais"]];
   const sesLabel = l => { const en = String(l || ""); let fr = en; for (const [re, t] of SES_FR) if (re.test(en)) { fr = en.replace(re, t); break; } return { en, fr }; };
   function build(raw) {
-    const { prof, entries, overrides, sponsors, events, sessions, mine = [], results = [] } = raw;
+    const { prof, entries, overrides, sponsors, events, sessions, mine = [], results = [], starts = [] } = raw;
+    // rally: the athlete's own start time on a stage (cars start one after another), once the start order is out
+    const startOf = Object.fromEntries(starts.map(x => [x.session_id, x]));
     const resBy = {}; for (const r of results) (resBy[r.event_id] = resBy[r.event_id] || []).push(r);
     // the athlete switched results off for this championship (a team: for every car of it, or for one car)
     const hideRes = new Set(entries.filter(en => en.show_results === false && entries.filter(x => x.series_id === en.series_id).every(x => x.show_results === false)).map(en => en.series_id));
@@ -109,7 +111,7 @@
         TT[id] = {
           src: official[sl] || "", tz: ss[0].timezone, missing: [],
           title: sl.startsWith("x-") ? e.name : `${label[sl]} ${e.name}`, loc: [v.name, v.city, v.country].filter(Boolean).join(", "),
-          sessions: ss.map(x => ({ id: x.id, date: x.local_start.slice(0, 10), time: x.local_start.slice(11, 16), label: sesLabel(x.label), type: x.type || "", min: x.duration_min, km: x.km || null, utc: new Date(x.start_utc).toISOString() }))
+          sessions: ss.map(x => ({ id: x.id, date: x.local_start.slice(0, 10), time: x.local_start.slice(11, 16), label: sesLabel(x.label), type: x.type || "", min: startOf[x.id] ? startOf[x.id].drive_min : x.duration_min, km: x.km || null, utc: new Date(startOf[x.id] ? startOf[x.id].start_utc : x.start_utc).toISOString(), ...(startOf[x.id] ? { first: new Date(x.start_utc).toISOString() } : {}) }))
         };
       }
     }
@@ -141,7 +143,7 @@
     if (window.rnxToken) { const t = await window.rnxToken().catch(() => null); if (t) H.Authorization = "Bearer " + t; }
     const b = await bundle(slugFromUrl());
     if (!b || !b.prof) throw new Error("page not found");
-    const R = make({ prof: b.prof, entries: b.entries, overrides: b.overrides, sponsors: b.sponsors, events: b.events, sessions: b.sessions, mine: b.mine, results: b.results, plinks: b.links });
+    const R = make({ prof: b.prof, entries: b.entries, overrides: b.overrides, sponsors: b.sponsors, events: b.events, sessions: b.sessions, mine: b.mine, starts: b.starts || [], results: b.results, plinks: b.links });
     // the page's code keeps references to these lists and maps: refill them instead of replacing them
     const plain = v => v && typeof v === "object" && !Array.isArray(v);
     for (const k of Object.keys(R)) {
@@ -191,13 +193,14 @@
       ors.push(`owner_profile_id.eq.${prof.id}`);
       const events = b ? b.events : await get(`events?or=(${ors.join(",")})&select=*,venues(*),vehicles(*)&order=start_date`);
       const ids = events.map(e => e.id);
-      const [sessions, mine, results] = b ? [b.sessions, b.mine, b.results] : ids.length ? await Promise.all([
+      const [sessions, mine, results, starts] = b ? [b.sessions, b.mine, b.results, b.starts || []] : ids.length ? await Promise.all([
         get(`session_times?event_id=in.(${ids.join(",")})&select=*&order=local_start`),
         get(`profile_session_times?profile_id=eq.${prof.id}&select=*`).catch(() => []),
-        get(`results?profile_id=eq.${prof.id}&select=*`).catch(() => [])
-      ]) : [[], [], []];
+        get(`results?profile_id=eq.${prof.id}&select=*`).catch(() => []),
+        get(`start_times?profile_id=eq.${prof.id}&select=*`).catch(() => [])
+      ]) : [[], [], [], []];
       fetch(C.url + "/rest/v1/rpc/track_view", { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ p_slug: slug }) }).catch(() => {});
-      const R = make({ prof, entries, overrides, sponsors, events, sessions, mine, results, plinks });
+      const R = make({ prof, entries, overrides, sponsors, events, sessions, mine, results, starts, plinks });
       if (window.rnxEditInit) window.rnxEditInit(R, EDIT);   // editor address: edit controls; fan address: just an "Edit my page" shortcut for the owner
       return R;
     } catch (err) {

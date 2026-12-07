@@ -877,6 +877,10 @@
     let year = en.year, color = (en.color || COLORS[0]).toUpperCase(), vehicle = en.vehicles || VEH.find(v => v.id === en.vehicle_id) || null;
     let linkPicks = [];
     let photoFile = null, photoUrl = en.car_photo_url || "", rounds = en.hide ? { year, hide: en.hide, show: [] } : null;
+    // rally: two people per car; the athlete is the driver or the co-driver, the name typed below is the other one
+    const CREW = s?.sport === "rally" && R.profile.kind !== "team";
+    let crew = en.crew_role || "driver";
+    const matesLabel = () => CREW ? (crew === "co_driver" ? "Driver" : "Co-driver") : R.profile.kind === "team" ? "Drivers" : "Teammates";
     const vbox = () => vehicle ? `<div class="rx-vchip"><b>${esc(vehicle.name)}</b><button type="button" class="rx-b" id="rx-vchg">Change</button></div>` : `<div id="rx-vpk"></div>`;
     const VN = VNOUN(s), VIC = X.DISC.find(d => d.key === s?.sport)?.icon_svg || "";
     const phbox = () => `<div class="rxtile">${rnxThumbBtn(rnxCarThumb(photoUrl, VIC, VN), "rx-carbox", photoUrl ? "Change photo" : "Add photo")}<div class="rxtile-t"><b>${CAP(VN)} photo</b><button type="button" class="rxtile-b" id="rx-ph">${photoUrl ? "Change" : "Add photo"}</button><span class="rxtile-h">With your livery. Fans see it when they tap ${VN === "motorcycle" ? "Bike" : "Car"}.</span></div></div>`;
@@ -885,7 +889,8 @@
       ${isNew ? "" : `<button type="button" class="rx-full" id="rx-rounds"><span><b>${(s?.classes || []).length > 1 ? "Class and races" : "Races"}</b><small>${(s?.classes || []).length > 1 ? (en.category ? esc(en.category) + (en.subclass ? " " + esc(en.subclass) : "") + " · choose the rounds you do" : "Choose your class") : "Choose the rounds you do"}</small></span>${CHEV}</button>`}
       <div class="rx-two" style="grid-template-columns:120px 1fr"><div><label class="rx-f" for="rx-num">Race number</label><input id="rx-num" value="${esc(en.car_number || "")}" inputmode="numeric" autocomplete="off"></div><div><span class="rx-f" id="rx-res-l">${R.profile.kind === "team" ? "Show our results" : "Show my results"}</span><button type="button" class="rx-full rx-mini" id="rx-res" role="switch" aria-labelledby="rx-res-l" aria-checked="${en.show_results !== false}"><i class="rx-tog"></i><span class="on">On</span><span class="off">Off</span></button></div></div>
       ${R.profile.kind === "team" ? `<input type="hidden" id="rx-team" value="${esc(en.team || "")}">` : `<div><label class="rx-f" for="rx-team">Team</label><input id="rx-team" value="${esc(en.team || "")}" autocomplete="off"></div>`}
-      <div><label class="rx-f" for="rx-mates">${R.profile.kind === "team" ? "Drivers" : "Teammates"}</label><input id="rx-mates" value="${esc((en.teammates || []).join(", "))}" autocomplete="off"><div class="rx-help">Separate names with commas.</div></div>
+      ${CREW ? `<div><label class="rx-f" id="rx-crl">I'm the</label><div class="rx-seg" role="radiogroup" aria-labelledby="rx-crl" id="rx-crew">${[["driver", "Driver"], ["co_driver", "Co-driver"]].map(([k, l]) => `<button type="button" role="radio" data-r="${k}" aria-checked="${k === crew}">${l}</button>`).join("")}</div></div>` : ""}
+      <div><label class="rx-f" for="rx-mates" id="rx-ml">${matesLabel()}</label><input id="rx-mates" value="${esc((en.teammates || []).join(", "))}" autocomplete="off"><div class="rx-help">${CREW ? "Their full name." : "Separate names with commas."}</div></div>
       <div><label class="rx-f">${CAP(VN)}</label><div id="rx-vbox">${vbox()}</div></div>
       <div id="rx-phbox">${phbox()}</div>
       ${R.profile.kind === "team" && !isNew ? `<button type="button" class="rx-full" id="rx-another"><span><b>Add another car</b><small>Another car in ${esc(s?.name || "this championship")} ${SEASON(s, year)}</small></span>${PLUS.replace("<svg", '<svg width="20" height="20" style="flex:none;color:var(--accent,#ff5a1f)"')}</button>` : ""}
@@ -907,13 +912,14 @@
         $$("#rx-cs button").forEach(b => b.onclick = () => { color = b.dataset.c; $$("#rx-cs button").forEach(x => x.setAttribute("aria-checked", x === b)); });
         $("#rx-cc").oninput = e => { color = e.target.value.toUpperCase(); $$("#rx-cs button").forEach(x => x.setAttribute("aria-checked", "false")); };
         bindV(); bindPh();
+        $$("#rx-crew button").forEach(b => b.onclick = () => { crew = b.dataset.r; $$("#rx-crew button").forEach(x => x.setAttribute("aria-checked", x === b)); $("#rx-ml").textContent = matesLabel(); });
         // a name typed in Drivers (team) or Team (driver) can be a whatsthelink page: pick it to ask for a link
         const lf = R.profile.kind === "team" ? $("#rx-mates") : $("#rx-team");
         if (lf && lf.type !== "hidden") rnxPageSuggest(lf, { kind: R.profile.kind === "team" ? "athlete" : "team", multi: R.profile.kind === "team", exclude: [R.profile.id, ...LINKS.map(l => R.profile.kind === "team" ? l.driver_id : l.team_id)] });
         if ($("#rx-another")) $("#rx-another").onclick = () => { sheetResolve = null; editEntry({ series_id: en.series_id, series: s, year, category: en.category || null, color }); };
         // teams: results need the car number, so "Show our results" can't be switched on without one
         $("#rx-res").onclick = e => { const b = e.currentTarget; if (R.profile.kind === "team" && b.getAttribute("aria-checked") !== "true" && !$("#rx-num").value.trim()) { $("#rx-num").focus(); alert(`Add the race number to show this ${VN}'s results.`); return; } b.setAttribute("aria-checked", b.getAttribute("aria-checked") !== "true"); };
-        if ($("#rx-vnew")) $("#rx-vnew").onclick = async () => { const draft = { show_results: $("#rx-res").getAttribute("aria-checked") === "true", car_number: $("#rx-num").value, team: $("#rx-team").value, teammates: $("#rx-mates").value.split(",").map(x => x.trim()).filter(Boolean) };
+        if ($("#rx-vnew")) $("#rx-vnew").onclick = async () => { const draft = { show_results: $("#rx-res").getAttribute("aria-checked") === "true", car_number: $("#rx-num").value, team: $("#rx-team").value, teammates: $("#rx-mates").value.split(",").map(x => x.trim()).filter(Boolean), ...(CREW ? { crew_role: crew } : {}) };
           sheetResolve = null; const v = await newVehicle(); editEntry({ ...en, ...draft, year, color, hide: rounds?.hide, vehicles: v || vehicle, vehicle_id: (v || vehicle)?.id || null }); };
       },
       collect() {
@@ -930,7 +936,7 @@
         }
         const lf2 = R.profile.kind === "team" ? $("#rx-mates") : $("#rx-team");
         linkPicks = lf2?.rnxPicks ? lf2.rnxPicks() : [];
-        return { year, show_results: $("#rx-res").getAttribute("aria-checked") === "true", color: /^#[0-9A-F]{6}$/i.test(color) ? color : COLORS[0], car_number: $("#rx-num").value.trim() || null, team: $("#rx-team").value.trim() || null, teammates: $("#rx-mates").value.split(",").map(x => x.trim()).filter(Boolean), vehicle_id: vehicle?.id || null }; } });
+        return { year, show_results: $("#rx-res").getAttribute("aria-checked") === "true", color: /^#[0-9A-F]{6}$/i.test(color) ? color : COLORS[0], car_number: $("#rx-num").value.trim() || null, team: $("#rx-team").value.trim() || null, teammates: $("#rx-mates").value.split(",").map(x => x.trim()).filter(Boolean), vehicle_id: vehicle?.id || null, ...(CREW ? { crew_role: crew } : {}) }; } });
     if (!r) return;
     if (r.__delete) return save(() => api(`entries?id=eq.${en.id}`, { method: "DELETE" }), "Removed");
     save(async () => {

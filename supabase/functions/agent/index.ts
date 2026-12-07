@@ -1377,7 +1377,13 @@ async function checkEvent(ev: any, series: any, src: any, runId: string, kind = 
       }
       // the same timetable was rejected before, or already waits for review: not again
       const before = await earlier("timetable", `event_id=eq.${ev.id}`);
-      if (changed(r.list) && !before.some((p: any) => key(p.payload?.sessions || []) === key(r.list))) {
+      // same times as one waiting for review, but now with a session's type or a rally stage's length: that one is updated
+      const full = (l: any[]) => JSON.stringify(l.map((x: any) => `${k1(x)}|${x.type || "other"}|${x.km || ""}`).sort());
+      const [waiting] = changed(r.list) ? await db(`proposals?event_id=eq.${ev.id}&kind=eq.timetable&status=eq.pending&select=id,payload&order=created_at.desc&limit=1`).catch(() => []) || [] : [];
+      if (waiting && key(waiting.payload?.sessions || []) === key(r.list) && full(waiting.payload?.sessions || []) !== full(r.list)) {
+        await patch("proposals", `id=eq.${waiting.id}`, { run_id: runId, payload: { ...waiting.payload, sessions: r.list } });
+        props.push(`timetable details (${r.list.length} sessions)`);
+      } else if (changed(r.list) && !before.some((p: any) => key(p.payload?.sessions || []) === key(r.list))) {
         await ins("proposals", { run_id: runId, series_id: series.id, event_id: ev.id, kind: "timetable", payload: { sessions: r.list }, evidence: { url: out.source_url || series.website_url || "", source: r.info, excerpt: (out.excerpt || "") + (zoneFix || zoneNote) + r.note + (out.complete === false ? " (only part of the timetable is published yet: the search goes on)" : ""), check: chk || undefined } });
         props.push(`timetable (${r.list.length} sessions)`);
       }

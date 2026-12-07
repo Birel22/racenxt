@@ -889,7 +889,8 @@ function dueNow(endUtc: number, last: number | null, now = Date.now(), ai = fals
 // Cars start one after another, so a stage lasts from the first car's start until the last car's finish.
 // Before the start order is out: first car + (crews - 1) × the usual gap + the drive itself.
 // Once it's out (usually the evening before each day): the last car's start + the drive, and each athlete's own start.
-const RALLY_GAP_MIN = 2.5, RALLY_KMH = 70;
+// RALLY_CREWS: a typical WRC field, used only until the rally's entry list is out
+const RALLY_GAP_MIN = 2.5, RALLY_KMH = 70, RALLY_CREWS = 50;
 async function rallyTimes(opt: { days?: number; force?: boolean } = {}) {
   const list: any[] = await db(`series?results_source->>provider=eq.wrcfeed&select=id,results_source`).catch(() => []) || [];
   const done: any[] = [];
@@ -910,7 +911,7 @@ async function rallyTimes(opt: { days?: number; force?: boolean } = {}) {
       const info = await getJson(`${base}.json`).catch(() => null), rally = info?.rallies?.find((r: any) => r.isMain) || info?.rallies?.[0];
       if (!rally) continue;
       const [stages, entries] = await Promise.all([getJson(`${base}/stages.json`), getJson(`${base}/rallies/${rally.rallyId}/entries.json`)]);
-      const crews = entries.filter((e: any) => !/withdraw|not ?start/i.test(e.status || "")).length;
+      const crews = entries.filter((e: any) => !/withdraw|not ?start/i.test(e.status || "")).length || RALLY_CREWS;
       // our athletes in this rally, matched by name (driver or co-driver) and car number, like their results
       const ath: any[] = soon ? await db(`entries?series_id=eq.${series.id}&year=eq.${ev.year || +ev.start_date.slice(0, 4)}&select=profile_id,car_number,profiles!inner(display_name,last_name,kind)`).catch(() => []) || [] : [];
       const crewOf = (a: any) => { const ln = lastName(a.profiles), num = carNo(a.car_number);
@@ -919,10 +920,10 @@ async function rallyTimes(opt: { days?: number; force?: boolean } = {}) {
       let changed = 0, starts = 0;
       for (const o of ours) {
         const n = (String(o.label).match(/^SS\s*(\d+)/i) || [])[1]; if (!n) continue;
-        const st = stages.find((x: any) => x.code === `SS${n}`); if (!st || st.status === "Completed" || st.status === "Cancelled") continue;
-        const km = +o.km || +st.distance || 15, drive = Math.round(km / RALLY_KMH * 60) + 2;
+        const st = stages.find((x: any) => x.code === `SS${n}`); if (st && (st.status === "Completed" || st.status === "Cancelled")) continue;
+        const km = +o.km || +st?.distance || 15, drive = Math.round(km / RALLY_KMH * 60) + 2;
         let dues: { entryId: number; t: number }[] = [];
-        const ctl = (st.controls || []).find((c: any) => c.type === "StageStart");
+        const ctl = (st?.controls || []).find((c: any) => c.type === "StageStart");
         if (soon && ctl) dues = ((await getJson(`${base}/controls/${ctl.controlId}/controlTimes.json`).catch(() => [])) || []).filter((x: any) => x.dueDateTime).map((x: any) => ({ entryId: x.entryId, t: Date.parse(x.dueDateTime + "Z") }));
         const first = Date.parse(o.start_utc);
         const end = dues.length ? Math.max(...dues.map(d => d.t)) + drive * 60000 : first + ((crews - 1) * RALLY_GAP_MIN + drive) * 60000;

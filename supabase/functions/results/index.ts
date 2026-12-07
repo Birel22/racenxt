@@ -892,8 +892,11 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
       out.sessions++;
       const t = Date.parse(s.when + ":00Z");
       // ITS names its sessions like the timetable ("Qualifying 2"), and lists extra ones we don't show ("Paid Practice 2"): match by name
-      const named = (o: any) => { const a = " " + norm(o.label) + " ", b = norm(s.label); return !!b && a.includes(" " + b + " "); };
-      const mine = s.folder.startsWith("its-") ? ours.filter(o => o.type === s.type && named(o))[0] : ours.filter(o => o.type === s.type).sort((a, b) => Math.abs(Date.parse(a.local_start + "Z") - t) - Math.abs(Date.parse(b.local_start + "Z") - t))[0];
+      // ("6H Endurance" vs our "Race": no name in common) -> the nearest session of that kind that no other ITS session is named after
+      const names = (o: any, x: any) => { const a = " " + norm(o.label) + " ", b = norm(x.label); return !!b && a.includes(" " + b + " "); };
+      const nearest = (l: any[]) => l.sort((a, b) => Math.abs(Date.parse(a.local_start + "Z") - t) - Math.abs(Date.parse(b.local_start + "Z") - t))[0];
+      const mine = !s.folder.startsWith("its-") ? nearest(ours.filter(o => o.type === s.type))
+        : ours.find(o => o.type === s.type && names(o, s)) || nearest(ours.filter(o => o.type === s.type && !evSess.some(x => names(o, x))));
       const sessionId = s.folder.startsWith("web-") && s.folder === `web-${ev.id}` ? null : mine && Math.abs(Date.parse(mine.local_start + "Z") - t) <= 3 * 36e5 ? mine.id : null;
       for (const a of ath.filter(x => opt.entryYear || opt.names ? true : x.year === (ev.year || +ev.start_date.slice(0, 4)))) {
         const ln = a.profiles?.kind === "team" ? "" : lastName(a.profiles), num = carNo(a.car_number);

@@ -943,6 +943,13 @@ Deno.serve(async (req: Request) => {
   if (!ok) return json({ error: "not allowed" }, 403);
   try {
     if (b.action === "due") return json(await due());
+    // is the server browser connected? (Browserless answers, and the page it opened)
+    if (b.action === "browser_check") {
+      const t = Deno.env.get("BROWSERLESS_TOKEN"); if (!t) return json({ connected: false, note: "BROWSERLESS_TOKEN is not set" });
+      const r = await fetch(`https://production-sfo.browserless.io/content?token=${t}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: String(b.url || "https://www.wrc.com/"), gotoOptions: { waitUntil: "networkidle2", timeout: 30000 } }) }).catch(e => ({ ok: false, status: 0, text: async () => String(e) } as any));
+      const body = await r.text();
+      return json({ connected: r.ok, status: r.status, length: body.length, tables: (body.match(/<table/gi) || []).length, text: r.ok ? strip(body).slice(0, 600) : body.slice(0, 300) });
+    }
     if (b.action === "ffm_pdfs" && cron) { const out: any = {}; for (const u of (b.urls || []).slice(0, 8)) out[u] = await ffmPdf(String(u), b.ev || {}).catch(e => ({ error: String(e) })); return json(out); }
     if (b.action === "series") { const y = +b.year || new Date().getUTCFullYear(); return json(await run(String(b.series_id), `year=eq.${y}&start_date=lte.${today()}`, "results")); }
     if (b.action === "sample") {   // setup test of a recipe (b.src) on the championship's last finished races: writes nothing

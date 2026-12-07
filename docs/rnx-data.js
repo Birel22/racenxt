@@ -102,7 +102,7 @@
       EVENTS.push({
         s: e.start_date, e: e.end_date, series: sl, id, uuid: e.id, name: e.name, dur: e.duration_label || "",
         where: v.name ? (v.city ? `${v.name} · ${v.city}` : v.name) : "", country: countryOf(v), flag: flagOf(v.country_code),
-        results: (hideRes.has(e.series_id) ? [] : (resBy[e.id] || []).filter(r => !r.car_key || !hideCar.has(e.series_id + "|" + r.car_key))).sort((a, b) => String(a.local_start).localeCompare(String(b.local_start))).map(r => ({ type: r.session_type, label: r.session_label || "", start: r.local_start, session: r.session_id, pic: r.pos_class, pos: r.pos_overall, rk: r.pos_rookie || null, car: r.car_key || "", cls: r.class_name || "", status: r.status, official: r.official })),
+        results: (hideRes.has(e.series_id) ? [] : (resBy[e.id] || []).filter(r => !r.car_key || !hideCar.has(e.series_id + "|" + r.car_key))).sort((a, b) => String(a.local_start).localeCompare(String(b.local_start))).map(r => ({ type: r.session_type, label: r.session_label || "", start: r.local_start, session: r.session_id, pic: r.pos_class, pos: r.pos_overall, rk: r.pos_rookie || null, car: r.car_key || "", cls: r.class_name || "", status: r.status, official: r.official, by: r.driven_by || "" })),
         note: notes[e.id] || e.note || undefined, watch: safeUrl(e.watch_url), timing: safeUrl(e.timing_url), carKey, links: [...(e.links || []), ...(ovLinks[e.id] || [])].filter(l => l && /^https?:\/\//.test(l.url || ""))
       });
       // sessions of the athlete's class + sessions for everyone (karting: each class has its own; WEC/ELMS: split qualifying)

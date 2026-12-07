@@ -290,9 +290,7 @@ function itsRows(rows: any[][], clsName: (c: string) => string, overall?: string
     const pics: Record<string, number> = {};
     if (ok) { if (overall) pics[overall] = p; if (cat) pics[cat] = seen[cat] = (seen[cat] || 0) + 1; }
     const txt = r.map(c => String(c)).join(" ");
-    // one driver named in full ("DELÉTRAZ Jean-Denis (B)", qualifying): the first name must match too (relatives share cars)
-    const one = String(r[iDrv] ?? "").trim().match(/^(.*?[A-ZÀ-ÖØ-Þ]{2,}[^a-zà-ÿ]*?)\s+([A-ZÀ-ÖØ-Þ][a-zà-ÿ][^(]*?)\s*(\([A-Z]\))?$/);
-    out.push({ pos: ok ? p : null, pic: ok ? (cat ? pics[cat] : p) : null, pics, by_cat: true, num, cls: cat, drivers: norm(String(r[iDrv] ?? "")), ...(one ? { first: norm(one[2]) } : {}),
+    out.push({ pos: ok ? p : null, pic: ok ? (cat ? pics[cat] : p) : null, pics, by_cat: true, num, cls: cat, drivers: norm(String(r[iDrv] ?? "")),
       status: ok ? "classified" : /\bDSQ|disq/i.test(txt) ? "dsq" : /\bDNS\b/i.test(txt) ? "dns" : /\bDNF|ab\b|abandon/i.test(txt) ? "dnf" : "nc" });
   }
   return out;
@@ -821,7 +819,7 @@ function looksWrong(rows: any[], groups = false) {
 async function athletes(seriesId: string, years: number[], names?: string[]) {
   // dry runs only ("Name" or "Name|class")
   if (names?.length) return names.map((x, i) => { const [n, sub] = x.split("|"); return { id: "t" + i, year: years[0], car_number: "", category: "", subclass: sub || "", profile_id: "test-" + i, profiles: { display_name: n, last_name: n.split(/\s+/).slice(-1)[0] } }; });
-  const rows: any[] = await db(`entries?series_id=eq.${seriesId}&year=in.(${years.join(",")})&show_results=eq.true&select=id,year,car_number,category,subclass,teammates,profile_id,profiles!inner(id,display_name,last_name,published,kind)`);
+  const rows: any[] = await db(`entries?series_id=eq.${seriesId}&year=in.(${years.join(",")})&show_results=eq.true&select=id,year,car_number,category,subclass,profile_id,profiles!inner(id,display_name,last_name,published,kind)`);
   return rows.filter(r => r.profiles?.published);
 }
 const lastName = (p: any) => norm(p.last_name || String(p.display_name || "").split(/\s+/).slice(-1)[0]);
@@ -867,7 +865,7 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
     const ended = (when: string) => { const t = Date.parse(when.slice(0, 16) + ":00Z") - off, m = tz.find(x => x.local_start.slice(0, 16) === when.slice(0, 16)); return (m?.end_utc ? Date.parse(m.end_utc) : t + 60 * 60000) <= Date.now(); };
     const evSess = sessions.filter(s => (s.event_id ? s.event_id === ev.id : s.date >= addDays(ev.start_date, -1) && s.date <= addDays(ev.end_date || ev.start_date, 1)) && ended(s.when));
     const ours: any[] = await db(`sessions?event_id=eq.${ev.id}&type=in.(practice,qualifying,race,warmup,stage,power_stage)&select=id,type,label,local_start`);
-    const existing: any[] = await db(`results?event_id=eq.${ev.id}&select=id,profile_id,session_key,car_key,official,pos_class,pos_overall,pos_rookie,pos_after,driven_by,status`);
+    const existing: any[] = await db(`results?event_id=eq.${ev.id}&select=id,profile_id,session_key,car_key,official,pos_class,pos_overall,pos_rookie,pos_after,status`);
     // a setup test reads every session of the race at the same time (one after another would pass the 150 s limit)
     const pre = opt.sample ? await Promise.all(evSess.map(s => s.load().catch(() => null))) : null;
     for (const [i, s] of evSess.entries()) {
@@ -907,21 +905,20 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
         // the athlete's name decides (car number and class only help when the name is in several cars);
         // a file without driver names: the car number
         // teams: their car number decides (a team owns its numbers)
-        // a shared car (endurance): the athlete's car, driven in that session by one of the teammates of their entry, is their result too
-        const mate = byNum && byNum.drivers && !byName.length ? (a.teammates || []).find((t: string) => { const w = norm(t).split(" "), l = w[w.length - 1], f = w[0];
-          return l && (" " + byNum.drivers + " ").includes(" " + l + " ") && (!byNum.first || !f || byNum.first.startsWith(f) || f.startsWith(byNum.first)); }) : undefined;
-        const row = a.profiles?.kind === "team" ? byNum : byName.find(r => r.num === num) || (byName.length === 1 ? byName[0] : null) || byName.find(r => sameCls(a.category, r.cls)) || (byNum && !byNum.drivers ? byNum : null) || (mate ? byNum : null);
+        // the athlete's car number decides (a shared car's result is every driver's result, whoever drove the session);
+        // the name only when the entry has no number
+        const row = byNum || (a.profiles?.kind === "team" ? null : byName.find(r => r.num === num) || (byName.length === 1 ? byName[0] : null) || byName.find(r => sameCls(a.category, r.cls)) || null);
         if (!row) continue;
         // a rider counted in several classes (e.g. CFS 3 and CFS F): the class the athlete chose in the app
         const want = a.subclass || (row.after_pics || row.by_cat ? a.category : "");
         const own = row.pics && want ? Object.keys(row.pics).find(c => c && sameCls(want, c)) : undefined;
         const cls = own ?? row.cls, pic = own ? row.pics[own] : row.pic;
         const ck = a.profiles?.kind === "team" ? String(row.num ?? "") : "";
-        const rec = { event_id: ev.id, profile_id: a.profile_id, car_key: ck, session_id: sessionId, session_key: s.folder, session_type: s.type, session_label: s.label, local_start: s.when, car_number: row.num, class_name: cls || null, pos_class: pic, pos_overall: row.pos, pos_rookie: row.rookie_pos ?? null, ...(row.after_pics ? { pos_after: own ? row.after_pics[own] ?? null : row.after ?? null } : {}), ...(mate && row === byNum ? { driven_by: mate } : {}), status: row.status, official: pick.official, source_url: pick.url };
-        if (opt.dry) { out.found.push({ athlete: a.profiles.display_name, race: ev.name, session: s.label, car: row.num, cls, pos_class: pic, pos_overall: row.pos, pos_rookie: row.rookie_pos ?? null, pos_after: (rec as any).pos_after ?? null, driven_by: (rec as any).driven_by ?? null, status: row.status, official: pick.official, file: pick.url.split('/').slice(-2).join('/') }); continue; }
+        const rec = { event_id: ev.id, profile_id: a.profile_id, car_key: ck, session_id: sessionId, session_key: s.folder, session_type: s.type, session_label: s.label, local_start: s.when, car_number: row.num, class_name: cls || null, pos_class: pic, pos_overall: row.pos, pos_rookie: row.rookie_pos ?? null, ...(row.after_pics ? { pos_after: own ? row.after_pics[own] ?? null : row.after ?? null } : {}), status: row.status, official: pick.official, source_url: pick.url };
+        if (opt.dry) { out.found.push({ athlete: a.profiles.display_name, race: ev.name, session: s.label, car: row.num, cls, pos_class: pic, pos_overall: row.pos, pos_rookie: row.rookie_pos ?? null, pos_after: (rec as any).pos_after ?? null, status: row.status, official: pick.official, file: pick.url.split('/').slice(-2).join('/') }); continue; }
         const old = existing.find(x => x.profile_id === a.profile_id && x.session_key === s.folder && (x.car_key || "") === ck);
         if (old && old.official && !pick.official) { out.unchanged++; continue; }   // a provisional result never replaces the official one
-        if (old && old.official === rec.official && old.pos_class === rec.pos_class && old.pos_overall === rec.pos_overall && old.pos_rookie === rec.pos_rookie && (old.pos_after ?? null) === ((rec as any).pos_after ?? null) && (old.driven_by ?? null) === ((rec as any).driven_by ?? null) && old.status === rec.status) { out.unchanged++; continue; }
+        if (old && old.official === rec.official && old.pos_class === rec.pos_class && old.pos_overall === rec.pos_overall && old.pos_rookie === rec.pos_rookie && (old.pos_after ?? null) === ((rec as any).pos_after ?? null) && old.status === rec.status) { out.unchanged++; continue; }
         await db("results?on_conflict=event_id,profile_id,session_key,car_key", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ ...rec, checked_at: new Date().toISOString() }) });
         out.published++;
       }

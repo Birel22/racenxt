@@ -891,7 +891,9 @@ async function processSeries(series: any, events: any[], runId?: string, opt: { 
       if (opt.dry) (out as any).read = [...((out as any).read || []), `${ev.name} · ${s.label}: ${rows.length} rows`];
       out.sessions++;
       const t = Date.parse(s.when + ":00Z");
-      const mine = ours.filter(o => o.type === s.type).sort((a, b) => Math.abs(Date.parse(a.local_start + "Z") - t) - Math.abs(Date.parse(b.local_start + "Z") - t))[0];
+      // ITS names its sessions like the timetable ("Qualifying 2"), and lists extra ones we don't show ("Paid Practice 2"): match by name
+      const named = (o: any) => { const a = " " + norm(o.label) + " ", b = norm(s.label); return !!b && a.includes(" " + b + " "); };
+      const mine = s.folder.startsWith("its-") ? ours.filter(o => o.type === s.type && named(o))[0] : ours.filter(o => o.type === s.type).sort((a, b) => Math.abs(Date.parse(a.local_start + "Z") - t) - Math.abs(Date.parse(b.local_start + "Z") - t))[0];
       const sessionId = s.folder.startsWith("web-") && s.folder === `web-${ev.id}` ? null : mine && Math.abs(Date.parse(mine.local_start + "Z") - t) <= 3 * 36e5 ? mine.id : null;
       for (const a of ath.filter(x => opt.entryYear || opt.names ? true : x.year === (ev.year || +ev.start_date.slice(0, 4)))) {
         const ln = a.profiles?.kind === "team" ? "" : lastName(a.profiles), num = carNo(a.car_number);

@@ -290,7 +290,9 @@ function itsRows(rows: any[][], clsName: (c: string) => string, overall?: string
     const pics: Record<string, number> = {};
     if (ok) { if (overall) pics[overall] = p; if (cat) pics[cat] = seen[cat] = (seen[cat] || 0) + 1; }
     const txt = r.map(c => String(c)).join(" ");
-    out.push({ pos: ok ? p : null, pic: ok ? (cat ? pics[cat] : p) : null, pics, by_cat: true, num, cls: cat, drivers: norm(String(r[iDrv] ?? "")),
+    // one driver named in full ("DELÉTRAZ Jean-Denis (B)", qualifying): the first name must match too (relatives share cars)
+    const one = String(r[iDrv] ?? "").trim().match(/^(.*?[A-ZÀ-ÖØ-Þ]{2,}[^a-zà-ÿ]*?)\s+([A-ZÀ-ÖØ-Þ][a-zà-ÿ][^(]*?)\s*(\([A-Z]\))?$/);
+    out.push({ pos: ok ? p : null, pic: ok ? (cat ? pics[cat] : p) : null, pics, by_cat: true, num, cls: cat, drivers: norm(String(r[iDrv] ?? "")), ...(one ? { first: norm(one[2]) } : {}),
       status: ok ? "classified" : /\bDSQ|disq/i.test(txt) ? "dsq" : /\bDNS\b/i.test(txt) ? "dns" : /\bDNF|ab\b|abandon/i.test(txt) ? "dnf" : "nc" });
   }
   return out;

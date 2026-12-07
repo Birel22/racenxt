@@ -918,22 +918,20 @@
         if (lf && lf.type !== "hidden") rnxPageSuggest(lf, { kind: R.profile.kind === "team" ? "athlete" : "team", multi: R.profile.kind === "team", exclude: [R.profile.id, ...LINKS.map(l => R.profile.kind === "team" ? l.driver_id : l.team_id)] });
         if ($("#rx-another")) $("#rx-another").onclick = () => { sheetResolve = null; editEntry({ series_id: en.series_id, series: s, year, category: en.category || null, color }); };
         // teams: results need the car number, so "Show our results" can't be switched on without one
-        $("#rx-res").onclick = e => { const b = e.currentTarget; if (R.profile.kind === "team" && b.getAttribute("aria-checked") !== "true" && !$("#rx-num").value.trim()) { $("#rx-num").focus(); alert(`Add the race number to show this ${VN}'s results.`); return; } b.setAttribute("aria-checked", b.getAttribute("aria-checked") !== "true"); };
+        $("#rx-res").onclick = e => { const b = e.currentTarget; if (b.getAttribute("aria-checked") !== "true" && !$("#rx-num").value.trim()) { $("#rx-num").focus(); alert(`Add the race number first: without it we can't track results.`); return; } b.setAttribute("aria-checked", b.getAttribute("aria-checked") !== "true"); };
         if ($("#rx-vnew")) $("#rx-vnew").onclick = async () => { const draft = { show_results: $("#rx-res").getAttribute("aria-checked") === "true", car_number: $("#rx-num").value, team: $("#rx-team").value, teammates: $("#rx-mates").value.split(",").map(x => x.trim()).filter(Boolean), ...(CREW ? { crew_role: crew } : {}) };
           sheetResolve = null; const v = await newVehicle(); editEntry({ ...en, ...draft, year, color, hide: rounds?.hide, vehicles: v || vehicle, vehicle_id: (v || vehicle)?.id || null }); };
       },
       collect() {
+        const n = $("#rx-num").value.trim().replace(/^#/, "");
         // teams: each car in a championship has its own number
-        if (R.profile.kind === "team") {
-          const n = $("#rx-num").value.trim().replace(/^#/, "");
-          if (n && R.entries.some(x => x.id !== en.id && x.series_id === en.series_id && x.year === year && String(x.car_number || "") === n)) { $("#rx-num").focus(); alert(`#${n} is already one of your cars in ${s?.name || "this championship"}.`); return null; }
-          // no number but results on: ask, then save with results off (or go back to the car)
-          if (!n && $("#rx-res").getAttribute("aria-checked") === "true") {
-            rnxConfirm({ title: "No race number?", text: `Without the number we can't add this ${VN}'s results.`, yes: "Yes, continue", no: "No, go back" }).then(ok => { if (!ok) return $("#rx-num").focus(); $("#rx-res").setAttribute("aria-checked", "false"); $("#rx-ok").click(); });
-            return null;
-          }
-          $("#rx-num").value = n;
+        if (R.profile.kind === "team" && n && R.entries.some(x => x.id !== en.id && x.series_id === en.series_id && x.year === year && String(x.car_number || "") === n)) { $("#rx-num").focus(); alert(`#${n} is already one of your cars in ${s?.name || "this championship"}.`); return null; }
+        // no number but results on (teams and drivers): back to the number, or save with results switched off
+        if (!n && $("#rx-res").getAttribute("aria-checked") === "true") {
+          rnxConfirm({ title: "No race number", text: `Without a race number we can't track results. Add the number, or save with results switched off.`, yes: "Save without results", no: "Add the number" }).then(ok => { if (!ok) return $("#rx-num").focus(); $("#rx-res").setAttribute("aria-checked", "false"); $("#rx-ok").click(); });
+          return null;
         }
+        $("#rx-num").value = n;
         const lf2 = R.profile.kind === "team" ? $("#rx-mates") : $("#rx-team");
         linkPicks = lf2?.rnxPicks ? lf2.rnxPicks() : [];
         return { year, show_results: $("#rx-res").getAttribute("aria-checked") === "true", color: /^#[0-9A-F]{6}$/i.test(color) ? color : COLORS[0], car_number: $("#rx-num").value.trim() || null, team: $("#rx-team").value.trim() || null, teammates: $("#rx-mates").value.split(",").map(x => x.trim()).filter(Boolean), vehicle_id: vehicle?.id || null, ...(CREW ? { crew_role: crew } : {}) }; } });

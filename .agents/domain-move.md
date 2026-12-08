@@ -1,5 +1,7 @@
 # Domain move checklist
 
+**Status (8 Dec 2026):** moved to whatsthelink.app. DNS on Cloudflare (DNS only, grey cloud) → GitHub Pages; code switched. Old links on louisdeletraz.app dropped on purpose (only test profiles). Still to do: Supabase Auth URLs, Stripe website/portal, Resend email, Search Console.
+
 The site currently runs on louisdeletraz.app. That is NOT the final domain.
 When the real domain is chosen, everything below must be redone. Don't do more
 SEO work tied to the address until then.

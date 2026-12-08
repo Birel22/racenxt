@@ -20,7 +20,7 @@
   window.RNX_CARSPECS = carSpecs;
   const get = p => fetch(C.url + "/rest/v1/" + p, { headers: H }).then(r => { if (!r.ok) throw new Error(r.status + " " + p); return r.json(); });
 
-  // Page address: louisdeletraz.app/<slug> (served by 404.html on static hosting) or ?a=<slug>
+  // Page address: whatsthelink.app/<slug> (served by 404.html on static hosting) or ?a=<slug>
   function slugFromUrl() {
     const q = new URLSearchParams(location.search).get("a");
     if (q) return q.toLowerCase();
@@ -157,7 +157,7 @@
 
   window.rnxLoad = async function () {
     const slug = slugFromUrl();
-    if (!slug) { message("Race Hub", "Open an athlete's page, for example louisdeletraz.app/louis"); return null; }
+    if (!slug) { message("Race Hub", "Open an athlete's page, for example whatsthelink.app/louis"); return null; }
     let signed = !!sess;
     if (EDIT) {   // the editor: renew the sign-in first; not signed in → sign in, then straight back here
       const t = window.rnxToken ? await window.rnxToken().catch(() => null) : (sess && sess.access_token);

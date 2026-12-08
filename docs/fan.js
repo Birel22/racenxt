@@ -435,7 +435,7 @@ let wLast = null;
 // whatsthelink, small, at the very bottom of the Schedule, Car and Where to watch windows
 // in the Car window it shares the units switch's row (switch left, logo right), so the window doesn't grow
 function carSig(){ const b = document.getElementById("tt-body"), u = b.querySelector(".u-sw"); if (u) u.insertAdjacentHTML("beforeend", WTL_SIG()); else b.insertAdjacentHTML("beforeend", `<div class="u-sw">${WTL_SIG()}</div>`); }
-const WTL_SIG = () => `<a class="wtl-sig" href="https://louisdeletraz.app/" target="_blank" rel="noopener" aria-label="whatsthelink"><span class="wtl-by">${T("by")}</span><span class="wtl">whats<i>[</i><em>the</em><i>]</i>link</span></a>`;
+const WTL_SIG = () => `<a class="wtl-sig" href="https://whatsthelink.app/" target="_blank" rel="noopener" aria-label="whatsthelink"><span class="wtl-by">${T("by")}</span><span class="wtl">whats<i>[</i><em>the</em><i>]</i>link</span></a>`;
 // ---------- a connected driver / team: a card with the essentials, and a button to open their page ----------
 const PC_CACHE = {};
 function pcFetch(slug){

@@ -12,7 +12,7 @@ import hashlib, html, io, json, os, pathlib, re, shutil, sys, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
-SITE = os.environ.get("RNX_SITE", "https://louisdeletraz.app").rstrip("/")
+SITE = os.environ.get("RNX_SITE", "https://whatsthelink.app").rstrip("/")
 MARK_A, MARK_B = "<!--rnx-og-->", "<!--/rnx-og-->"
 ACCENT = (255, 90, 31)
 W, H = 1200, 630

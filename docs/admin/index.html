@@ -1904,7 +1904,7 @@ async function users(){
 async function editProfile(p){
   const r = await drawer(p ? `Edit ${p.display_name}` : "Add page", [
     { row:[{ k:"display_name", l:"Full name", req:true }, { k:"first_name", l:"First name", help:"Shown as “<Name> Race Hub”" }] },
-    { row:[{ k:"slug", l:"Page address", req:true, ph:"louis", help:"louisdeletraz.app/…" }, { k:"sport", l:"Sport", def:"motorsport" }] },
+    { row:[{ k:"slug", l:"Page address", req:true, ph:"louis", help:"whatsthelink.app/…" }, { k:"sport", l:"Sport", def:"motorsport" }] },
     { k:"hero_url", l:"Main photo (image link)", type:"url" },
     { row:[{ k:"photo_url", l:"Profile photo (image link)", type:"url" }, { k:"logo_url", l:"Personal logo (image link)", type:"url" }] },
     { html:`<h3 style="margin:8px 0 0">Social links</h3>` },

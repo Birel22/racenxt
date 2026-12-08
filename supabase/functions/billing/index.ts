@@ -11,7 +11,7 @@ const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 const COMMIT_MONTHS = 12;
 // where the app may send people back to after Stripe
-const RETURN_HOSTS = ["louisdeletraz.app", "www.louisdeletraz.app", "localhost", "127.0.0.1"];
+const RETURN_HOSTS = ["whatsthelink.app", "www.whatsthelink.app", "localhost", "127.0.0.1"];
 
 async function db(path: string, opt: RequestInit = {}) {
   const r = await fetch(`${SB}/rest/v1/${path}`, { ...opt, headers: { apikey: SRK, Authorization: `Bearer ${SRK}`, "Content-Type": "application/json", Prefer: "return=representation", ...(opt.headers || {}) } });
@@ -95,7 +95,7 @@ async function canEdit(userId: string, profileId: string) {
 }
 function safeReturn(u: string) {
   try { const x = new URL(u); if (RETURN_HOSTS.includes(x.hostname)) return x; } catch (_) { /* fall through */ }
-  return new URL("https://louisdeletraz.app/app.html");
+  return new URL("https://whatsthelink.app/app.html");
 }
 async function customerFor(profileId: string, user: any) {
   const [b] = await db(`billing?profile_id=eq.${profileId}&select=stripe_customer_id`);

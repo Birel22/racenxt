@@ -4,4 +4,4 @@ Disallow: /admin/
 Disallow: /demo/
 Disallow: /app.html
 
-Sitemap: https://louisdeletraz.app/sitemap.xml
+Sitemap: https://whatsthelink.app/sitemap.xml

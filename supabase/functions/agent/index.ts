@@ -518,11 +518,21 @@ ${src?.agent_instructions ? `Instructions from the whatsthelink team:\n${src.age
 JSON schema: ${part === "timing" ? '{"timing_url": string|null}' : '{"stream_url": string|null, "stream_proof": {"quote": string, "url": string}|null, "broadcasters_url": string|null}'}`;
 }
 // agent 1, calendar: dates and circuits only (no logo, no timetable, no where to watch)
-function discoverPrompt(series: any, src: any, year: number) {
+// the class structure agent's latest answer (waiting in Review or approved): the calendar agent and the round-by-round
+// check use it as a guide, so a new championship's calendar doesn't wait for the admin's approval of its classes
+async function structureHint(series: any) {
+  const [p] = await db(`proposals?series_id=eq.${series.id}&kind=eq.class_format&status=in.(pending,approved)&select=payload&order=created_at.desc&limit=1`).catch(() => [null]);
+  const pl = p?.payload || {};
+  const classes: string[] = (series.classes || []).length ? series.classes : (Array.isArray(pl.classes) ? pl.classes : []);
+  return { classes: classes.length > 1 ? classes : [], format: series.class_format || pl.class_format || null, partial: Array.isArray(pl.partial) ? pl.partial : [] };
+}
+const partialText = (h: any) => (h?.partial || []).length ? `Classes that only race at some rounds (from the official class pages): ${h.partial.map((x: any) => `${x.class}${x.rounds?.length ? `: ${x.rounds.join(", ")}` : ""}${x.calendar_url ? ` (its calendar: ${x.calendar_url})` : ""}`).join("; ")}.\n` : "";
+function discoverPrompt(series: any, src: any, year: number, hint: any = null) {
+  const cls: string[] = hint?.classes || [];
   return `Championship: ${series.name}${series.short_name && series.short_name !== series.name ? ` (${series.short_name})` : ""}
 Sport category: ${series.sport}
 Known official website: ${series.website_url || "unknown"}
-${(series.classes || []).length ? `Known classes: ${series.classes.join(", ")}\n` : ""}Today: ${new Date().toISOString().slice(0, 10)}
+${cls.length ? `Known classes${(series.classes || []).length ? "" : " (from our class structure check)"}: ${cls.join(", ")}\n${partialText(hint)}` : ""}Today: ${new Date().toISOString().slice(0, 10)}
 ${src?.agent_instructions ? `Instructions from the whatsthelink team:\n${src.agent_instructions}\n` : ""}${(series.undated_rounds || []).length ? `At the last check these rounds had no exact date yet: ${(series.undated_rounds || []).map((t: any) => [t.year, t.round ? `round ${t.round}` : "", t.name || t.circuit, t.when].filter(Boolean).join(" ")).join("; ")}. Look specifically for their dates (official calendar first, then the press fallback below). Still undated: keep them in "tbc".\n` : ""}
 Task: the race calendar, nothing else.
 1. Find the official website of this championship. It may be published by its organiser together with other championships (e.g. a "Cup Series" running several classes): then use the organiser's calendar and keep only this championship's rounds.
@@ -533,11 +543,11 @@ Task: the race calendar, nothing else.
 6. If official sources disagree on a date, use the most recent one and say so in "doubts".
 7. Official announcements often show the calendar only as a picture, which you can't read: give the address of the official page announcing the ${year + 1} calendar in "announcement_url" (we read its pictures), even if its text has no dates.
 8. Fallback, only for rounds whose exact dates the official sites don't give in text: reliable motorsport press or the circuit's own official website (e.g. formula1.com, motorsport.com, autosport.com, the-race.com, racer.com, sportscar365.com, dailysportscar.com, endurance-info.com, speedweek.com). Use such a round only when at least 2 independent sources give the same race day (the last day of the weekend); the first day often differs between sources (some count practice or the Thursday): that is not a disagreement, use the earliest first day given. Then set "source": "press" and list the addresses in "sources". If the race days differ, keep the round in "tbc" with both versions in "when". Rounds read on official pages have "source": "official".
-9. Classes: only for a championship whose classes race TOGETHER, on track at the same time in the same race, when not every class races at every round (e.g. IMSA: GTP, LMP2, GTD PRO, GTD share each race; some rounds are GT only). Rookie, junior or women's trophies within the same race are NOT classes either. Separate championships that only share race weekends, each with its own races and title, are NOT classes (e.g. MotoGP, Moto2 and Moto3, WorldSBK and WorldSSP, IMSA and Michelin Pilot Challenge, F1 and F2): then "classes" is []. When it applies, list the classes in "classes" with their official short names${(series.classes || []).length ? " (use the known classes' names)" : ""}. Otherwise "classes" is []. (Which class races where is checked separately: don't research it.)
+${cls.length ? `9. Classes: this championship's classes are known (above). For EVERY round, put in its "classes" the classes that race there, using exactly these names; null when every class races there. Don't assume every class goes everywhere: read the main calendar (class labels or logos per round), the official news article announcing the calendar, and the own official calendar page of each class that may only do some rounds (junior, masters, one-make cups…), and match its rounds to the main calendar. Put the same names in "classes" at the top.` : `9. Classes: only for a championship whose classes race TOGETHER, on track at the same time in the same race, when not every class races at every round (e.g. IMSA: GTP, LMP2, GTD PRO, GTD share each race; some rounds are GT only). Rookie, junior or women's trophies within the same race are NOT classes either. Separate championships that only share race weekends, each with its own races and title, are NOT classes (e.g. MotoGP, Moto2 and Moto3, WorldSBK and WorldSSP, IMSA and Michelin Pilot Challenge, F1 and F2): then "classes" is []. When it applies, list the classes in "classes" with their official short names${(series.classes || []).length ? " (use the known classes' names)" : ""}. Otherwise "classes" is []. (Which class races where is checked separately: don't research it.)`}
 10. If you find NO race still to come (this year's season is over and next season's calendar has none for this championship), find out why from the organiser's official news: was it renamed, replaced by another series (give that series' exact official name), merged, cancelled, paused for a year, or simply not announced yet? Put the answer in "series_status" with the official page that says it. If races are coming, "series_status" is null.
 JSON schema:
 {"website_url": string|null, "calendar_url": string|null, "announcement_url": string|null, "classes": [string],
- "seasons": [{"label": "YYYY" or "YYYY-YYYY", "events": [{"round": number|null, "round_to": number|null, "name": string, "start_date": "YYYY-MM-DD", "end_date": "YYYY-MM-DD", "duration_label": string|null, "source": "official"|"press", "sources": [string],
+ "seasons": [{"label": "YYYY" or "YYYY-YYYY", "events": [{"round": number|null, "round_to": number|null, "name": string, "start_date": "YYYY-MM-DD", "end_date": "YYYY-MM-DD", "duration_label": string|null, "source": "official"|"press", "sources": [string],${cls.length ? ` "classes": [string]|null,` : ""}
    "circuit": {"name": string, "city": string|null, "country": string, "country_code": string|null, "timezone": string, "lat": number|null, "lng": number|null}}]}],
  "tbc": [{"year": number (the season's last year), "round": number|null, "name": string|null, "circuit": string|null, "when": string|null}],
  "series_status": {"status": "renamed"|"replaced"|"merged"|"cancelled"|"paused"|"not_announced", "new_name": string|null, "url": string|null, "details": string}|null,
@@ -709,9 +719,9 @@ function seasonKey(s: any) {
   return m[2] ? +(m[2].length === 2 ? m[1].slice(0, 2) + m[2] : m[2]) : +m[1];
 }
 const splitLabel = (s: any) => { const m = String(s?.label || "").match(/(\d{4})\s*[-\/–]\s*(\d{4}|\d{2})(?!\d)/); return !!m && seasonKey(s) === +m[1] + 1; };
-async function computeCalendar(series: any, src: any) {
+async function computeCalendar(series: any, src: any, hint: any = null) {
   const year = new Date().getUTCFullYear();
-  const user = discoverPrompt(series, src, year);
+  const user = discoverPrompt(series, src, year, hint);
   const { out, usage, trace } = await ask(SYS(), user, 10);
   const found = (out.seasons || []).flatMap((s: any) => (s.events || []).map((e: any) => ({ ...e, year: seasonKey(s) || +String(e.start_date).slice(0, 4) })))
     .map((e: any) => ({ ...e, name: cleanName(e.name, series) })).filter((e: any) => e.name && okDate(e.start_date) && okDate(e.end_date || e.start_date))
@@ -724,7 +734,7 @@ async function computeCalendar(series: any, src: any) {
         sessions: isTbc(e.timetable_note) ? [] : cleanSessions(conv ? toCircuitTime(e.sessions, zone, tz) : e.sessions, e.start_date, e.end_date || e.start_date) };
     });
   // classes on a shared calendar: the known names win; a round with every class is stored as null (= all)
-  const allCls: string[] = (series.classes || []).length ? series.classes : [...new Map((Array.isArray(out.classes) ? out.classes : []).map((c: any) => String(c || "").trim()).filter(Boolean).filter((c: string) => !TROPHY.test(c)).map((c: string) => [clsKey(c), c])).values()];
+  const allCls: string[] = (hint?.classes || []).length ? hint.classes : [...new Map((Array.isArray(out.classes) ? out.classes : []).map((c: any) => String(c || "").trim()).filter(Boolean).filter((c: string) => !TROPHY.test(c)).map((c: string) => [clsKey(c), c])).values()];
   out.classes = allCls.length > 1 ? allCls : [];
   // the official announcement's calendar picture: read when some rounds are undated or only from the press
   if (out.announcement_url && ((out.tbc || []).length || found.some((e: any) => e.source === "press"))) {
@@ -773,14 +783,16 @@ Answer with JSON only: {"found": boolean, "events": [{"round": number|null, "rou
   const v = await vision(STRONG, content);
   return v.out?.found ? { events: v.out.events || [], usage: v.usage, images: pics.map(p => p.url) } : { events: [], usage: v.usage, images: pics.map(p => p.url) };
 }
-async function discover(series: any, src: any, runId: string, kind = "discover") {
+async function discover(series: any, src: any, runId: string, kind = "discover", structured = false) {
   // undated rounds: the monthly check always asks the AI (their dates often appear in the press first, the official pages don't change)
   if (kind === "monthly" && !(series.undated_rounds || []).length) {
     const same = await unchanged(`series_id=eq.${series.id}&event_id=is.null`, 90);
     if (same) return { result: "skipped_unchanged", summary: SKIPPED, usage: null, pages: same };
   }
   const known = await db(`events?series_id=eq.${series.id}&select=id,year,round,round_to,name,start_date,end_date,duration_label,classes,venues(name)`);
-  const { out, usage, trace, found } = await computeCalendar(series, src);
+  const hint = await structureHint(series);
+  const { out, usage, trace, found } = await computeCalendar(series, src, hint);
+  const perRound = hint.classes.length > 1; // asked round by round which classes race
   const site = out.website_url || series.website_url;
   // remember the rounds still without a date (this year and next) for the next monthly check
   { const y0 = new Date().getUTCFullYear();
@@ -917,13 +929,13 @@ async function discover(series: any, src: any, runId: string, kind = "discover")
   }
   if (fresh.length) {
     await ins("proposals", { run_id: runId, series_id: series.id, kind: "new_season",
-      payload: { ...(out.classes.length > 1 && !(series.classes || []).length ? { classes: out.classes } : {}), tbc: (out.tbc || []).filter((t: any) => t && Number.isFinite(+t.round) && +t.round > 0).map((t: any) => ({ year: +t.year || null, round: +t.round, name: t.name || null, circuit: t.circuit || null, when: t.when || null })), known_rounds: [...new Set(fresh.map((e: any) => e.year))].map((y: any) => ({ year: y, rounds: known.filter((k: any) => k.year === y && k.round).flatMap((k: any) => { const a = []; for (let n = k.round; n <= (k.round_to || k.round); n++) a.push(n); return a; }) })), events: fresh.map((e: any) => ({ round: e.round ?? null, round_to: e.round_to ?? null, ...(e.source && e.source !== "official" ? { source: e.source, sources: (e.sources || []).filter(okUrl).slice(0, 4) } : {}), name: e.name, start_date: e.start_date, end_date: e.end_date, duration_label: e.duration_label || null, year: e.year, circuit: e.circuit || null, ...(e.sessions.length ? { sessions: e.sessions, timetable_note: (e.timetable_url ? `Source: ${e.timetable_url}` : "") + e.zoneNote } : {}) })) },
-      evidence: { url: out.calendar_url || site, excerpt: [fresh.some((e: any) => e.source === "press") ? `${fresh.filter((e: any) => e.source === "press").length} race(s) from reliable press (the official site doesn't give the dates yet): check them.` : "", fresh.some((e: any) => e.source === "official_image") ? `${fresh.filter((e: any) => e.source === "official_image").length} race(s) read on the official calendar picture.` : "", out.classes.length > 1 ? `Shared calendar: ${out.classes.join(", ")}. Once approved, the AI checks which classes race at each round.` : "", out.notes || "", extra].filter(Boolean).join(" "), check: chk ? (() => { const items = chk.items.filter((i: any) => fresh.some((e: any) => label(e) === i.item)); return { ...chk, items, found: items.filter((i: any) => i.found).length, total: items.length }; })() : null } });
+      payload: { ...(out.classes.length > 1 && !(series.classes || []).length ? { classes: out.classes } : {}), tbc: (out.tbc || []).filter((t: any) => t && Number.isFinite(+t.round) && +t.round > 0).map((t: any) => ({ year: +t.year || null, round: +t.round, name: t.name || null, circuit: t.circuit || null, when: t.when || null })), known_rounds: [...new Set(fresh.map((e: any) => e.year))].map((y: any) => ({ year: y, rounds: known.filter((k: any) => k.year === y && k.round).flatMap((k: any) => { const a = []; for (let n = k.round; n <= (k.round_to || k.round); n++) a.push(n); return a; }) })), ...(perRound ? { classes_checked: true } : {}), events: fresh.map((e: any) => ({ round: e.round ?? null, round_to: e.round_to ?? null, ...(perRound ? { classes: fixClasses(out.classes, e.classes) } : {}), ...(e.source && e.source !== "official" ? { source: e.source, sources: (e.sources || []).filter(okUrl).slice(0, 4) } : {}), name: e.name, start_date: e.start_date, end_date: e.end_date, duration_label: e.duration_label || null, year: e.year, circuit: e.circuit || null, ...(e.sessions.length ? { sessions: e.sessions, timetable_note: (e.timetable_url ? `Source: ${e.timetable_url}` : "") + e.zoneNote } : {}) })) },
+      evidence: { url: out.calendar_url || site, excerpt: [fresh.some((e: any) => e.source === "press") ? `${fresh.filter((e: any) => e.source === "press").length} race(s) from reliable press (the official site doesn't give the dates yet): check them.` : "", fresh.some((e: any) => e.source === "official_image") ? `${fresh.filter((e: any) => e.source === "official_image").length} race(s) read on the official calendar picture.` : "", out.classes.length > 1 ? (perRound ? `Classes: ${out.classes.join(", ")}. Each race shows the classes found racing there (none shown = every class).` : `Shared calendar: ${out.classes.join(", ")}. Once approved, the AI checks which classes race at each round.`) : "", out.notes || "", extra].filter(Boolean).join(" "), check: chk ? (() => { const items = chk.items.filter((i: any) => fresh.some((e: any) => label(e) === i.item)); return { ...chk, items, found: items.filter((i: any) => i.found).length, total: items.length }; })() : null } });
     props.push(`${fresh.length} new race${fresh.length > 1 ? "s" : ""} (timetables are checked race by race)`);
   }
   // agent 6 (cars) and the class structure agent: their own jobs (own time budget) when the championship is added or checked by hand
   if (kind === "discover") {
-    for (const action of ["class_format", "cars"]) {
+    for (const action of structured ? ["cars"] : ["class_format", "cars"]) {
       try {
         await fetch(`${SB}/functions/v1/agent`, { method: "POST", headers: { Authorization: `Bearer ${SRK}`, "Content-Type": "application/json" }, body: JSON.stringify({ action, series_id: series.id }) });
       } catch (_) { /* by hand from Edit championship */ }
@@ -934,11 +946,11 @@ async function discover(series: any, src: any, runId: string, kind = "discover")
 }
 
 // ---------- classes: which classes race at each round of a shared calendar ----------
-function classesPrompt(series: any, cls: string[], calUrl: string, evs: any[]) {
+function classesPrompt(series: any, cls: string[], calUrl: string, evs: any[], hint: any = null) {
   return `Championship: ${series.name}${series.short_name && series.short_name !== series.name ? ` (${series.short_name})` : ""}
 Official calendar: ${calUrl || series.website_url || "unknown"}
 Classes: ${cls.join(", ")}
-Today: ${new Date().toISOString().slice(0, 10)}
+${partialText(hint)}Today: ${new Date().toISOString().slice(0, 10)}
 Task: these classes race together in this championship's races, and not every class races at every round. For each numbered round below, say which of the classes race there. (Other championships sharing the weekend don't count.)
 Read the official calendar page first: it usually shows each round's classes (often as small class labels or logos). The official news article announcing the season's calendar usually says, race by race, which classes go there: read it too. Open a round's own official page only if neither shows them. A class may also have its own official page with its own calendar (e.g. a junior cup that only goes to some rounds): read it.
 When you find no round list for a class, don't leave it out: read the official class page or its sporting regulations to understand how it works. If entries are open to it at every round (even when competitors only score at some rounds they choose), it races at every round.
@@ -950,16 +962,18 @@ JSON schema: {"calendar_url": string|null, "rounds": [{"n": number, "classes": [
 async function classesJob(series: any, src: any, runId: string, body: any) {
   const cls: string[] = (series.classes || []).length > 1 ? series.classes : (Array.isArray(body.classes) ? body.classes.map((c: any) => String(c || "").trim()).filter(Boolean) : []);
   if (cls.length < 2) return { result: "no_change", summary: "One class: nothing to check.", usage: null, pages: [] };
-  // races still to come (a race already run doesn't need it)
-  const evs = await db(`events?series_id=eq.${series.id}&end_date=gte.${new Date().toISOString().slice(0, 10)}&select=id,name,start_date,end_date,classes,venues(name)&order=start_date&limit=40`);
-  if (!evs.length) return { result: "no_change", summary: "No races yet.", usage: null, pages: [] };
+  // the season in progress, its past rounds too (athletes see them in their season), and the races to come
+  const [first] = await db(`events?series_id=eq.${series.id}&end_date=gte.${new Date().toISOString().slice(0, 10)}&select=year&order=year&limit=1`);
+  if (!first) return { result: "no_change", summary: "No races yet.", usage: null, pages: [] };
+  const evs = await db(`events?series_id=eq.${series.id}&year=gte.${first.year}&select=id,name,start_date,end_date,classes,venues(name)&order=start_date&limit=40`);
   const calUrl = body.calendar_url || (src?.urls || [])[0]?.url || series.website_url || "";
-  const { out, usage, trace } = await ask(SYS(), classesPrompt(series, cls, calUrl, evs), 4);
+  const hint = await structureHint(series);
+  const { out, usage, trace } = await ask(SYS(), classesPrompt(series, cls, calUrl, evs, hint), 4);
   const by = new Map<number, any>((out.rounds || []).map((r: any) => [Math.round(Number(r.n)), r.classes]));
   // some rounds still unknown: the stronger model reads again, and fills only what it can tell
   if (evs.some((_: any, i: number) => !Array.isArray(by.get(i + 1)))) {
     try {
-      const r2 = await ask(SYS(), classesPrompt(series, cls, calUrl, evs), 5, [STRONG]); addUsage(usage, r2.usage); addTrace(trace, r2.trace);
+      const r2 = await ask(SYS(), classesPrompt(series, cls, calUrl, evs, hint), 5, [STRONG]); addUsage(usage, r2.usage); addTrace(trace, r2.trace);
       for (const r of r2.out.rounds || []) { const n = Math.round(Number(r.n)); if (Array.isArray(r.classes) && !Array.isArray(by.get(n))) by.set(n, r.classes); }
       (out as any).second_look = r2.out;
     } catch (_) { /* keep the first answer */ }
@@ -1204,8 +1218,9 @@ Official sources only: the championship's or organiser's website, official docum
    Count, on that timetable, the sessions for one class only and the sessions for everyone.
 3b. Check the classes against the official REGULATIONS (sporting regulations, category article): every class or category the rules define must be in your answer, even when it has no results or standings of its own. Often the main class (e.g. the biggest engines, the Pro class) has no separate classification: its riders are simply the overall / scratch classification. Give such a class its official name from the rules (e.g. "CFS 1"), never "Scratch"; only if the rules give the main class no name at all, call it "Overall". List these classes in "overall_only" so the team can check them.
 4. Only for "separate": inside a group, are there several classes that race TOGETHER in that group's race, each with its own classification and podium (e.g. sand racing Motos: CFS-1, CFS-2, CFS-3, CFS-F, CFS-V by engine size, women and veterans; karting KZ2 with KZ2 Under 18 and KZ2 Masters)? List them per group, with the championship's short names. Leave out rookie / overall / scratch labels. A group without such classes is left out.
+5. Does every class race at every round? Junior, Masters, rookie, ladies and one-make cups often only go to some rounds of the season (e.g. a junior championship with its own shorter calendar inside the main one), and some karting or sand-racing categories skip rounds. For every class that does NOT race at every round, give its official calendar page (the class's own page or document if it has one, else the main calendar showing it) and the names of the rounds it races at, from that official page. A class that races at every round is left out of "partial".
 JSON schema:
-{"class_format": "none"|"shared"|"separate", "classes": [string], "groups": {"<a class from classes>": [string]}|null (step 4), "overall_only": [string] (classes from step 3b with no classification of their own: their results are the overall / scratch), "regulations_url": string|null, "evidence_url": string|null, "evidence_event": string|null, "results_urls": [string], "sessions_read": number|null, "class_specific": number|null, "examples": [string], "reason": string}`;
+{"class_format": "none"|"shared"|"separate", "classes": [string], "partial": [{"class": "<a class from classes>", "calendar_url": string|null, "rounds": [string]}] (step 5), "groups": {"<a class from classes>": [string]}|null (step 4), "overall_only": [string] (classes from step 3b with no classification of their own: their results are the overall / scratch), "regulations_url": string|null, "evidence_url": string|null, "evidence_event": string|null, "results_urls": [string], "sessions_read": number|null, "class_specific": number|null, "examples": [string], "reason": string}`;
 }
 const CLASS_DEEP = `\nA first look found fewer than two classes. Look harder before answering "none": open the official race results (classification) of the last two or three races, also PDFs and the official timing provider's results, and read the class / category / cup column of every car.`;
 async function classFormatJob(series: any, runId: string, src: any = null) {
@@ -1229,6 +1244,8 @@ async function classFormatJob(series: any, runId: string, src: any = null) {
     const sub = [...new Set(v.map((x: any) => String(x || "").trim()).filter(Boolean).filter((x: string) => keep(x) && (!/^(scratch|overall|absolute|general)$/i.test(x) || ovOnly.has(x.toLowerCase()))))].slice(0, 12) as string[];
     if (sub.length >= 2) groups[key] = sub;
   }
+  // classes that only race some rounds (step 5): a hint for the calendar agent and the round-by-round check
+  const partial = (Array.isArray(out.partial) ? out.partial : []).map((x: any) => ({ class: classes.find(c => k(c) === k(String(x?.class || ""))), calendar_url: okUrl(x?.calendar_url) ? x.calendar_url : null, rounds: (Array.isArray(x?.rounds) ? x.rounds : []).map((r: any) => String(r || "").trim().slice(0, 120)).filter(Boolean).slice(0, 40) })).filter((x: any) => x.class).slice(0, 12);
   const gk = (g: any) => JSON.stringify(Object.keys(g || {}).sort().map(x => [k(x), (g[x] || []).map(k).sort()]));
   const same = fmt === (series.class_format || "none") && (fmt === "none" || (classes.length === (series.classes || []).length && classes.every(c => (series.classes || []).some((x: string) => k(x) === k(c))))) && gk(groups) === gk(series.class_groups);
   if (same) return { result: "no_change", summary: `Classes: unchanged (${fmt}${classes.length ? ": " + classes.join(", ") : ""}).`, usage, pages: [], trace: { ...trace, answer: out } };
@@ -1237,9 +1254,9 @@ async function classFormatJob(series: any, runId: string, src: any = null) {
   let chk: any = okUrl(proofUrl) && classes.length ? await checkSource(proofUrl, classes.map(c => `the class or category "${c}"`)) : null;
   if (chk?.usage) { addUsage(usage, chk.usage); delete chk.usage; }
   await ins("proposals", { run_id: runId, series_id: series.id, kind: "class_format",
-    payload: { class_format: fmt, classes: fmt === "none" ? [] : classes, groups, overall_only: [...classes, ...Object.values(groups).flat()].filter(c => ovOnly.has(c.toLowerCase())), regulations_url: okUrl(out.regulations_url) ? out.regulations_url : null, sessions_read: Number.isFinite(+out.sessions_read) ? +out.sessions_read : null, class_specific: Number.isFinite(+out.class_specific) ? +out.class_specific : null, examples: (out.examples || []).map(String).slice(0, 8), from: out.evidence_event ? String(out.evidence_event).slice(0, 120) : null },
+    payload: { class_format: fmt, classes: fmt === "none" ? [] : classes, groups, ...(partial.length ? { partial } : {}), overall_only: [...classes, ...Object.values(groups).flat()].filter(c => ovOnly.has(c.toLowerCase())), regulations_url: okUrl(out.regulations_url) ? out.regulations_url : null, sessions_read: Number.isFinite(+out.sessions_read) ? +out.sessions_read : null, class_specific: Number.isFinite(+out.class_specific) ? +out.class_specific : null, examples: (out.examples || []).map(String).slice(0, 8), from: out.evidence_event ? String(out.evidence_event).slice(0, 120) : null },
     evidence: { url: okUrl(out.evidence_url) ? out.evidence_url : (series.website_url || ""), excerpt: String(out.reason || "").slice(0, 500), check: chk } });
-  return { result: "proposal", summary: `Found: classes (${fmt}${classes.length ? ": " + classes.join(", ") : ""}${Object.keys(groups).length ? `; inside ${Object.keys(groups).map(g => `${g}: ${groups[g].join(", ")}`).join("; ")}` : ""}).`, usage, pages: [], trace: { ...trace, answer: out } };
+  return { result: "proposal", summary: `Found: classes (${fmt}${classes.length ? ": " + classes.join(", ") : ""}${Object.keys(groups).length ? `; inside ${Object.keys(groups).map(g => `${g}: ${groups[g].join(", ")}`).join("; ")}` : ""}${partial.length ? `; only some rounds: ${partial.map((x: any) => `${x.class}${x.rounds.length ? ` (${x.rounds.length})` : ""}`).join(", ")}` : ""}).`, usage, pages: [], trace: { ...trace, answer: out } };
 }
 
 // how long this championship's sessions usually last, from its approved official timetables that showed the lengths
@@ -2123,11 +2140,16 @@ async function bgStart(kind: "cars" | "class_format", seriesId: string) {
   bgRun(kind, series, run.id);
   return json({ run_id: run.id });
 }
-function bgRun(kind: "cars" | "class_format", series: any, runId: string) {
+function bgRun(kind: "cars" | "class_format", series: any, runId: string, thenDiscover = "") {
   const job = (async () => {
     try { const r = kind === "cars" ? await carsJob(series, runId) : await classFormatJob(series, runId, (await db(`series_sources?series_id=eq.${series.id}&select=agent_instructions`))[0] || null); await patch("check_runs", `id=eq.${runId}`, { result: r.result, summary: r.summary, usage: r.usage, pages: r.pages || [], trace: (r as any).trace || null, finished_at: new Date().toISOString() }); }
     catch (e) { await patch("check_runs", `id=eq.${runId}`, { result: "error", error: String((e as Error).message || e).slice(0, 500), finished_at: new Date().toISOString() }); }
     if (kind === "cars") await nextCars();
+    // a new championship: the calendar comes after its class structure, in its own invocation (own time budget)
+    if (thenDiscover) {
+      const [row] = await db(`agent_secrets?key=eq.cron&select=value`).catch(() => [null]);
+      if (row) await fetch(`${SB}/functions/v1/agent`, { method: "POST", headers: { "x-cron-secret": row.value, "Content-Type": "application/json" }, body: JSON.stringify({ action: "discover_chain", run_id: thenDiscover }) }).catch(() => {});
+    }
   })();
   // @ts-ignore EdgeRuntime is provided by Supabase
   if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(job);
@@ -2149,6 +2171,21 @@ async function carsRun(runId: string) {
   return json({ ok: true });
 }
 
+// the calendar of a new championship, after its class structure check (same run the admin page is waiting on)
+async function discoverChain(runId: string) {
+  const [run] = await db(`check_runs?id=eq.${runId}&kind=eq.discover&result=eq.running&select=id,series_id`).catch(() => [null]);
+  if (!run) return;
+  const [series] = await db(`series?id=eq.${run.series_id}&select=*`);
+  if (!series) { await patch("check_runs", `id=eq.${runId}`, { result: "error", error: "championship deleted", finished_at: new Date().toISOString() }); return; }
+  const [src] = await db(`series_sources?series_id=eq.${series.id}&select=*`);
+  try {
+    const r = await discover(series, src, runId, "discover", true);
+    await patch("check_runs", `id=eq.${runId}`, { result: r.result, summary: r.summary, usage: r.usage, pages: r.pages, trace: (r as any).trace || null, finished_at: new Date().toISOString() });
+  } catch (e) {
+    await patch("check_runs", `id=eq.${runId}`, { result: "error", error: String((e as Error).message || e).slice(0, 500), finished_at: new Date().toISOString() });
+  }
+}
+
 // ---------- entry ----------
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -2157,7 +2194,7 @@ Deno.serve(async (req) => {
   if (cron) {
     // with the cron secret, the full test run can also be started from the database (no admin sign-in needed)
     const b = await req.json().catch(() => ({}));
-    if (!["usual_lengths", "test_all", "test_one", "classes", "links", "check_event", "discover", "cars", "cars_run", "class_format", "specs", "results_source", "results_repair", "results_step", "read_results", "read_pdfs"].includes(b.action)) return tick(cron);
+    if (!["usual_lengths", "test_all", "test_one", "classes", "links", "check_event", "discover", "cars", "cars_run", "class_format", "specs", "results_source", "results_repair", "results_step", "read_results", "read_pdfs", "discover_chain"].includes(b.action)) return tick(cron);
     const [row] = await db(`agent_secrets?key=eq.cron&select=value`);
     if (!row || row.value !== cron) return json({ error: "bad secret" }, 403);
     if (!AKEY) return json({ error: "ANTHROPIC_API_KEY is not set" }, 500);
@@ -2166,6 +2203,7 @@ Deno.serve(async (req) => {
     if (b.action === "classes" || b.action === "links" || b.action === "check_event") return startJob(b);
     // the calendar check, same as the admin's button (runs on its own; the run appears in the agent's history)
     if (b.action === "discover") { const job = startJob(b).catch(() => null); if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(job); else await job; return json({ started: true }); }
+    if (b.action === "discover_chain") { const job = discoverChain(String(b.run_id || "")); if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(job); else await job; return json({ started: true }); }
     if (b.action === "specs") return specsStart();
     if (b.action === "usual_lengths") { const [se] = await db(`series?id=eq.${b.series_id}&select=*`); const ak = await akLengths(se); const u = await usualLengths(se); return json({ timetable: ak, practice: u({ type: "practice", label: "Practice 1" }), qualifying: u({ type: "qualifying", label: "Qualifying 1 - GT3" }), warmup: u({ type: "warmup", label: "Warm up" }) }); }
     if (b.action === "results_source") return resultsSourceStart(String(b.series_id || ""));
@@ -2212,7 +2250,7 @@ Deno.serve(async (req) => {
       { key: "timing", title: "4b · Live timing agent (championship)", when: "Runs next to the where-to-watch agent, on its own.", text: linksPrompt(S, null, "timing") },
       { key: "raceweek", title: "4b · Where-to-watch agent (this race)", when: "Race week only: a page made for that race weekend, if there is one.", text: raceWatchPrompt(EV, S) },
       { key: "classes", title: "1b · Classes (shared calendars)", when: "Only for championships whose classes share one calendar without every class racing everywhere (e.g. IMSA). Right after the calendar check (or once the new races are approved), then with each later calendar check.", text: classesPrompt(S, ["<class A>", "<class B>"], "<official calendar>", [{ name: "<race>", start_date: "2027-01-01", end_date: "2027-01-03", venues: { name: "<circuit>" } }]) },
-      { key: "class_format", title: "1c · Class structure", when: "When you add a championship (right after the calendar), or Check classes with AI in Edit championship. Reads the official results of recent races (the class / cup column, one event of each kind) for the classes, and a recent timetable for whether they share practice and races (WEC, ELMS, GT World Challenge cups) or each has its own (karting). Fewer than two classes found: one deeper look with the stronger model. The schedule agent also suggests a change when a timetable contradicts it.", text: classFormatPrompt(S, new Date().getUTCFullYear()) },
+      { key: "class_format", title: "1c · Class structure", when: "When you add a championship (FIRST, before the calendar: the calendar agent then notes the classes at each round, also those that only race some rounds), or Check classes with AI in Edit championship. Reads the official results of recent races (the class / cup column, one event of each kind) for the classes, and a recent timetable for whether they share practice and races (WEC, ELMS, GT World Challenge cups) or each has its own (karting). Fewer than two classes found: one deeper look with the stronger model. The schedule agent also suggests a change when a timetable contradicts it.", text: classFormatPrompt(S, new Date().getUTCFullYear()) },
       { key: "cars", title: "6 · Cars agent", when: "When you add a championship (right after the calendar), or Find cars with AI in Edit championship. Reads the official entry list; new cars come with their specs. Everything goes to the Review queue: untick a car to leave it out.", text: CAR_RULES + "\n\n" + carsPrompt(S, [{ name: "<cars already in the library>" }], new Date().getUTCFullYear()) },
       { key: "checker", title: "5 · Checker", when: "Before anything goes to the Review queue: opens the source page again and checks each date or time, with the exact words. You see the result on each suggestion. If nothing is confirmed, it reads again with the stronger model.", text: CHECK_RULES },
     ] });
@@ -2267,6 +2305,15 @@ Deno.serve(async (req) => {
     if (dup && (dup.result === "running" || scheduled)) return json({ run_id: dup.id, skipped: "already being checked" });
   }
   const [run] = await ins("check_runs", { series_id: series.id, event_id: ev?.id || null, kind, result: "running", pages: [] });
+  // a championship never checked for its classes: structure first (which classes, which only race some rounds), then the calendar
+  if (body.action === "discover" && kind === "discover" && !series.class_format) {
+    const [cf] = await db(`proposals?series_id=eq.${series.id}&kind=eq.class_format&select=id&limit=1`).catch(() => [null]);
+    if (!cf) {
+      const [cr] = await ins("check_runs", { series_id: series.id, kind: "class_format", result: "running", pages: [] });
+      bgRun("class_format", series, cr.id, run.id);
+      return json({ run_id: run.id });
+    }
+  }
   const job = (async () => {
     try {
       const r = body.action === "discover" ? await discover(series, src, run.id, kind) : body.action === "links" ? await links(series, run.id, src) : body.action === "classes" ? await classesJob(series, src, run.id, body) : await checkEvent(ev, series, src, run.id, kind);

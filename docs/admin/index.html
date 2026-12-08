@@ -1298,8 +1298,8 @@ function aiSetup(n){
   const label = n.short_name && n.short_name !== n.name ? n.short_name : n.name;
   const m = document.createElement("div");
   m.className = "ai-modal"; m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true"); m.setAttribute("aria-labelledby", "ai-h");
-  m.innerHTML = `<div class="ai-box"><div class="spin"></div><h2 id="ai-h">Setting up ${esc(label)}</h2><div class="dim">Usually about 30–60 seconds · <span class="t" id="ai-t">0s</span></div>
-    <ul><li>Official website</li><li>Logo</li><li>Season calendar and circuits</li><li>Where to watch</li><li>Classes and cars (a minute later, also to Review)</li></ul>
+  m.innerHTML = `<div class="ai-box"><div class="spin"></div><h2 id="ai-h">Setting up ${esc(label)}</h2><div class="dim">Usually about 2 minutes · <span class="t" id="ai-t">0s</span></div>
+    <ul><li>Classes, and which ones only race some rounds</li><li>Official website</li><li>Logo</li><li>Season calendar and circuits, with the classes at each round</li><li>Where to watch</li><li>Cars (a minute later, also to Review)</li></ul>
     <div class="bar" style="justify-content:center;margin:0"><button class="btn" id="ai-bg">Keep working, notify me</button></div></div>`;
   document.body.appendChild(m);
   const t0 = Date.now(), tick = setInterval(() => { const el = $("#ai-t"); if (el) el.textContent = Math.round((Date.now() - t0) / 1000) + "s"; }, 1000);
@@ -1672,6 +1672,7 @@ function classFormatView(p){
   const now = s.class_format || "none";
   return `<div class="diff"><div><label class="f">Now</label><div class="pre-l"><b>${CF_LABEL[now]}</b>${(s.classes || []).length ? `<div class="dim" style="margin-top:4px">${esc(s.classes.join(", "))}</div>` : ""}${groupsHtml(s.class_groups)}</div></div>
     <div><label class="f">Proposed</label><div class="pre-l"><b>${CF_LABEL[pl.class_format] || esc(pl.class_format)}</b>${(pl.classes || []).length ? `<div style="margin-top:4px">${(pl.classes || []).map(c => `<span class="chip">${esc(c)}</span>`).join(" ")}</div>` : ""}${groupsHtml(pl.groups)}</div></div></div>
+    ${(pl.partial || []).length ? `<div style="margin-top:10px;font-size:13px"><b>Only some rounds:</b> ${pl.partial.map(x => `${esc(x.class)}${(x.rounds || []).length ? ` <span class="muted">(${x.rounds.length}: ${esc(x.rounds.join(", "))})</span>` : ""}${x.calendar_url ? ` ${linkHtml(x.calendar_url)}` : ""}`).join("<br>")}</div>` : ""}
     ${(pl.overall_only || []).length ? `<div style="margin-top:10px;padding:10px 12px;border:1px solid var(--warn);border-radius:10px;font-size:13px"><span class="chip warn">Check</span> <b>${esc(pl.overall_only.join(", "))}</b> ${pl.overall_only.length > 1 ? "have" : "has"} no results of ${pl.overall_only.length > 1 ? "their" : "its"} own: ${pl.overall_only.length > 1 ? "they are" : "it is"} the overall (scratch) classification. Name taken from the rules${pl.regulations_url ? ` (${linkHtml(pl.regulations_url)})` : ""}: make sure it's right.</div>` : ""}
     ${pl.sessions_read ? `<div class="dim" style="font-size:13px;margin-top:8px">${pl.from ? esc(pl.from) + ": " : ""}${pl.class_specific ?? "?"} of ${pl.sessions_read} sessions are for one class only.</div>` : ""}
     ${(pl.examples || []).length ? `<details style="margin-top:6px"><summary class="dim" style="cursor:pointer;font-size:13px">Sessions it read</summary><ul class="dim" style="margin:6px 0 0;padding-left:18px;font-size:13px">${pl.examples.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}

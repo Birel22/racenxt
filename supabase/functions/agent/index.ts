@@ -524,7 +524,7 @@ async function structureHint(series: any) {
   const [p] = await db(`proposals?series_id=eq.${series.id}&kind=eq.class_format&status=in.(pending,approved)&select=payload&order=created_at.desc&limit=1`).catch(() => [null]);
   const pl = p?.payload || {};
   const classes: string[] = (series.classes || []).length ? series.classes : (Array.isArray(pl.classes) ? pl.classes : []);
-  return { classes: classes.length > 1 ? classes : [], format: series.class_format || pl.class_format || null, partial: Array.isArray(pl.partial) ? pl.partial : [] };
+  return { classes: classes.length > 1 ? classes : [], format: (series.classes || []).length ? series.class_format : pl.class_format || null, partial: Array.isArray(pl.partial) ? pl.partial : [] };
 }
 const partialText = (h: any) => (h?.partial || []).length ? `Classes that only race at some rounds (from the official class pages): ${h.partial.map((x: any) => `${x.class}${x.rounds?.length ? `: ${x.rounds.join(", ")}` : ""}${x.calendar_url ? ` (its calendar: ${x.calendar_url})` : ""}`).join("; ")}.\n` : "";
 function discoverPrompt(series: any, src: any, year: number, hint: any = null) {
@@ -2306,7 +2306,7 @@ Deno.serve(async (req) => {
   }
   const [run] = await ins("check_runs", { series_id: series.id, event_id: ev?.id || null, kind, result: "running", pages: [] });
   // a championship never checked for its classes: structure first (which classes, which only race some rounds), then the calendar
-  if (body.action === "discover" && kind === "discover" && !series.class_format) {
+  if (body.action === "discover" && kind === "discover" && !(series.classes || []).length) {
     const [cf] = await db(`proposals?series_id=eq.${series.id}&kind=eq.class_format&select=id&limit=1`).catch(() => [null]);
     if (!cf) {
       const [cr] = await ins("check_runs", { series_id: series.id, kind: "class_format", result: "running", pages: [] });

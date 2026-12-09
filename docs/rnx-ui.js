@@ -55,7 +55,7 @@
   /* editors (photo, logo): the house style, see DESIGN.md */
   .rxe{position:fixed;inset:0;z-index:1200;display:flex;align-items:flex-end;justify-content:center}
   .rxe-back{position:absolute;inset:0;background:rgba(5,6,8,.7);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);opacity:0;transition:opacity .28s ease}
-  .rxe-box{position:relative;width:100%;max-width:540px;max-height:96dvh;max-height:calc(var(--vvh,100dvh) - 8px);margin-bottom:var(--kb,0px);transition-property:transform,opacity,margin-bottom;background:#16181d;border:1px solid #2c2f37;border-bottom:0;border-radius:22px 22px 0 0;display:flex;flex-direction:column;color:#f2f2ef;font:16px Barlow,system-ui,sans-serif;box-shadow:0 -18px 50px rgba(0,0,0,.5);transform:translateY(100%);transition:transform .32s cubic-bezier(.2,.85,.25,1)}
+  .rxe-box{position:relative;width:100%;max-width:540px;max-height:96dvh;transition-property:transform,opacity;background:#16181d;border:1px solid #2c2f37;border-bottom:0;border-radius:22px 22px 0 0;display:flex;flex-direction:column;color:#f2f2ef;font:16px Barlow,system-ui,sans-serif;box-shadow:0 -18px 50px rgba(0,0,0,.5);transform:translateY(100%);transition:transform .32s cubic-bezier(.2,.85,.25,1)}
   .rxe.on .rxe-back{opacity:1}.rxe.on .rxe-box{transform:none}
   @media (min-width:700px){.rxe{align-items:center}.rxe-box{border-bottom:1px solid #2c2f37;border-radius:22px;max-height:92dvh;transform:translateY(12px) scale(.97);opacity:0;transition:transform .24s cubic-bezier(.2,.85,.25,1),opacity .2s ease;box-shadow:0 24px 70px rgba(0,0,0,.55)}.rxe.on .rxe-box{opacity:1}}
   @media (prefers-reduced-motion:reduce){.rxe-box,.rxe-back{transition:opacity .15s ease !important}.rxe-box{transform:none !important}}
@@ -517,40 +517,61 @@
     });
   };
 
-  // the phone keyboard never hides what you're typing in:
-  // sheets sit just above the keyboard, and the focused box scrolls into view
+  // the phone keyboard slides over the page (nothing moves up with it); only the box you're typing in
+  // scrolls into the part of the screen the keyboard leaves free. Buttons at the bottom stay where they are.
   (function keyboard() {
     if (window.__rnxKb) return; window.__rnxKb = 1;
     const vv = window.visualViewport, root = document.documentElement;
+    // room to scroll the last boxes above the keyboard (padding only: nothing on screen moves)
+    const st = document.createElement("style");
+    st.textContent = `html.kb-open body{padding-bottom:var(--kb,0px)}
+      html.kb-open .rx-sh-b,html.kb-open .rxe-b,html.kb-open .rxa-box,html.kb-open #cs-b,html.kb-open [data-scroll]{padding-bottom:calc(var(--kb,0px) + 24px)}`;
+    document.head.appendChild(st);
     const upd = () => {
-      const h = vv ? vv.height : innerHeight, k = vv ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0;
-      root.style.setProperty("--kb", (k > 60 ? k : 0) + "px"); root.style.setProperty("--vvh", Math.round(h) + "px");
+      const k = vv ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0;
+      root.style.setProperty("--kb", (k > 60 ? k : 0) + "px");
       root.classList.toggle("kb-open", k > 60);
     };
     if (vv) { vv.addEventListener("resize", upd); vv.addEventListener("scroll", upd); }
     upd();
     const typing = el => el && el.matches && el.matches('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=color]),textarea,select,[contenteditable="true"]');
+    const free = () => vv ? { top: vv.offsetTop, bottom: vv.offsetTop + vv.height } : { top: 0, bottom: innerHeight };
     const show = el => {
       if (!el || !el.isConnected || document.activeElement !== el) return;
       const sm = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
-      // inside a small form (box + its buttons): show the whole form when it fits, else the box
-      const box = el.closest(".rx-comp,[data-reveal]"), sc = el.closest(".rx-sh-b,.rxe-b,[data-scroll]");
-      if (box && sc && box.offsetHeight <= sc.clientHeight - 8) {
-        const r = box.getBoundingClientRect(), v = sc.getBoundingClientRect();
-        if (r.bottom > v.bottom - 6) sc.scrollBy({ top: r.bottom - v.bottom + 10, behavior: sm });
-        else if (r.top < v.top + 6) sc.scrollBy({ top: r.top - v.top - 10, behavior: sm });
-        return;
-      }
-      // inside a sheet: scroll only the sheet, never the page behind it (the page jumping down is what makes typing feel broken)
-      if (sc) { const r = el.getBoundingClientRect(), v = sc.getBoundingClientRect(); if (r.top < v.top + 8 || r.bottom > v.bottom - 8) sc.scrollBy({ top: (r.top + r.height / 2) - (v.top + v.height / 2), behavior: sm }); return; }
-      el.scrollIntoView({ block: "center", behavior: sm });
+      const sc = el.closest(".rx-sh-b,.rxe-b,.rxa-box,#cs-b,[data-scroll]"), f = free();
+      // the visible part: inside the window that scrolls, above the keyboard
+      const v = sc ? sc.getBoundingClientRect() : { top: f.top, bottom: f.bottom };
+      const top = Math.max(v.top, f.top) + 8, bottom = Math.min(v.bottom, f.bottom) - 8;
+      const by = d => d && (sc ? sc.scrollBy({ top: d, behavior: sm }) : window.scrollBy({ top: d, behavior: sm }));
+      // a small form (box + its own buttons): show the whole form when it fits
+      const box = el.closest(".rx-comp,[data-reveal]");
+      if (box && box.offsetHeight <= bottom - top) { const r = box.getBoundingClientRect(); return by(r.bottom > bottom ? r.bottom - bottom : r.top < top ? r.top - top : 0); }
+      // otherwise only when the box is hidden: bring it to the upper third of what's free
+      const r = el.getBoundingClientRect();
+      if (r.top < top || r.bottom > bottom) by(r.top - (top + (bottom - top) / 3));
     };
     document.addEventListener("focusin", e => {
       const el = e.target; if (!typing(el)) return;
-      if (el.closest(".rx-sheet,.rxe-box,.cls-box,[data-sheet]")) { const y = window.scrollY; requestAnimationFrame(() => { if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y); }); }
+      // inside a window: the page behind it never jumps
+      if (el.closest(".rx-sheet,.rxe-box,.cls-box,.rxa-box,[data-sheet]")) { const y = window.scrollY; requestAnimationFrame(() => { if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y); }); }
       setTimeout(() => show(el), 320);
       if (vv) { const once = () => { vv.removeEventListener("resize", once); setTimeout(() => show(el), 60); }; vv.addEventListener("resize", once); setTimeout(() => vv.removeEventListener("resize", once), 1200); }
     });
+    // the keyboard's "Next" key goes to the next box of the same form or window
+    document.addEventListener("keydown", e => {
+      const el = e.target; if (e.key !== "Enter" || e.defaultPrevented || !typing(el) || el.getAttribute("enterkeyhint") !== "next") return;
+      const scope = el.closest("form,.rx-sheet,.rxe-box,.cls-box,.rxa-box,.ob,[data-sheet]") || document.body;
+      const all = [...scope.querySelectorAll("input,textarea,select")].filter(x => typing(x) && !x.disabled && x.offsetParent !== null);
+      const nx = all[all.indexOf(el) + 1]; if (!nx) return;
+      e.preventDefault(); nx.focus();
+    });
+    // tapping outside a box closes the keyboard (so the buttons it covered are back)
+    document.addEventListener("pointerdown", e => {
+      const a = document.activeElement;
+      if (!root.classList.contains("kb-open") || !typing(a) || typing(e.target) || e.target.closest("button,a,label,[role=option],[role=listbox],.rxs,select")) return;
+      a.blur();
+    }, { passive: true });
     // something opening right under a tap (a calendar, a list): bring it into view too
     window.rnxReveal = el => setTimeout(() => el && el.isConnected && el.scrollIntoView({ block: "nearest", behavior: "smooth" }), 60);
   })();

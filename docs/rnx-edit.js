@@ -324,14 +324,6 @@
   .rx-photo-ph svg{width:26px;height:26px}
   /* sheets: the house style (see DESIGN.md) */
   .rx-scrim{position:fixed;inset:0;background:rgba(5,6,8,.62);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);z-index:950;opacity:0;pointer-events:none;transition:opacity .28s ease}
-  html.kb-open .rx-sheet{bottom:var(--kb,0px);max-height:calc(var(--vvh,100dvh) - 8px);border-radius:16px 16px 0 0}
-  /* keyboard up: the sheet gives all its room to what you're typing */
-  html.kb-open .rx-grab,html.kb-open .rx-sh-h small{display:none}
-  html.kb-open .rx-sh-h{padding:10px 16px;align-items:center}
-  html.kb-open .rx-sh-h b{margin:0;font-size:17px}
-  html.kb-open .rx-sh-h .rx-x{width:32px;height:32px}
-  html.kb-open .rx-sh-f{display:none}
-  html.kb-open .rx-sh-b{padding:12px 16px 16px;gap:12px}
   .rx-sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:560px;max-height:92vh;max-height:92dvh;z-index:951;background:#16181d;color:#f2f2ef;border:1px solid #2c2f37;border-bottom:0;border-radius:22px 22px 0 0;display:flex;flex-direction:column;transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.85,.25,1);font:16px/1.45 Barlow,system-ui,sans-serif;box-shadow:0 -18px 50px rgba(0,0,0,.5);visibility:hidden}
   body.rx-on .rx-scrim{opacity:1;pointer-events:auto}
   body.rx-on .rx-sheet{transform:none;visibility:visible}
@@ -659,12 +651,11 @@
   ];
   // "name", "@name", "youtube.com/@name" or a full link -> a full link
   const toUrl = (k, v) => { v = (v || "").trim(); if (!v) return ""; if (/^https?:\/\//i.test(v)) return v; if (/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+\//i.test(v) || /^(www\.)?[a-z0-9-]+\.(com|be|me|tv|net|org)$/i.test(v)) return "https://" + v; const s = SOCIALS.find(x => x.k === k); return s ? s.base + v.replace(/^@/, "") : "https://" + v.replace(/^\/+/, ""); };
-  const handleOf = (k, url) => { if (!url) return ""; const s = SOCIALS.find(x => x.k === k); return s && url.startsWith(s.base) ? url.slice(s.base.length) : url; };
   // one place for everything about you: photo, name, links, contact
   async function editProfile() {
     const p = R.profile, so = p.socials || {};
     const last = p.last_name || (p.display_name || "").replace(new RegExp("^" + (p.first_name || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*"), "");
-    let file = null, prev = p.hero_url || p.photo_url || "", pos = p.photo_pos || null, posChanged = false, phRemoved = false, lgs = +(p.photo_pos && p.photo_pos.lg) || 1;
+    let LK = null, file = null, prev = p.hero_url || p.photo_url || "", pos = p.photo_pos || null, posChanged = false, phRemoved = false, lgs = +(p.photo_pos && p.photo_pos.lg) || 1;
     // logo: what's saved, plus what the athlete prepared in the editor (saved with the profile)
     const LG = { url: p.logo_url || "", src: p.logo_src_url || "", mode: p.logo_style || "original", pending: null, removed: false };
     const lgUrl = () => LG.removed ? "" : LG.pending ? (LG.pending.url || (LG.pending.url = URL.createObjectURL(LG.pending.out))) : LG.url;
@@ -686,18 +677,15 @@
       <div class="rx-grp2">Logo</div><div id="rx-lgw">${lgHtml()}</div><div class="rx-help" style="margin-top:-6px">A logo file, a photo or a screenshot: we find your logo and remove the background.</div>
       <div class="rx-grp2">Name</div>
       ${TEAM ? `<div><label class="rx-f" for="rx-team-name">Team name</label><input id="rx-team-name" value="${esc(p.display_name || "")}" autocomplete="organization"><div class="rx-help">As it's written officially, for example Cadillac Wayne Taylor Racing.</div></div>`
-      : `<div class="rx-two"><div><label class="rx-f" for="rx-first">First name</label><input id="rx-first" value="${esc(p.first_name || "")}" autocomplete="given-name"></div>
-      <div><label class="rx-f" for="rx-last">Last name</label><input id="rx-last" value="${esc(last)}" autocomplete="family-name"></div></div>`}
+      : `<div class="rx-two"><div><label class="rx-f" for="rx-first">First name</label><input id="rx-first" value="${esc(p.first_name || "")}" autocomplete="given-name" enterkeyhint="next"></div>
+      <div><label class="rx-f" for="rx-last">Last name</label><input id="rx-last" value="${esc(last)}" autocomplete="family-name" enterkeyhint="done"></div></div>`}
       <div class="rx-two"><div><span class="rx-f" id="rx-nat-l">${TEAM ? "Country" : "Nationality"}</span><button type="button" class="rx-selb" id="rx-nat" aria-labelledby="rx-nat-l rx-nat">${natHtml()}</button></div>
       ${TEAM ? `<div><label class="rx-f" for="rx-founded">Founded</label><input id="rx-founded" value="${esc(p.founded_year || "")}" inputmode="numeric" maxlength="4" placeholder="Year" autocomplete="off"></div>`
       : `<div><label class="rx-f" for="rx-dob">Date of birth</label><input id="rx-dob" type="date" value="${esc(dob0)}" min="1930-01-01" max="${new Date().toISOString().slice(0, 10)}" autocomplete="bday"></div>`}</div>
       ${TEAM ? "" : `<div class="rx-agerow"><div><span class="rx-f" id="rx-age-l" style="margin:0">Show my age</span><div class="rx-help" style="margin-top:2px">Fans see your age, never your date of birth.</div></div><button type="button" class="rx-full rx-mini" id="rx-age" role="switch" aria-labelledby="rx-age-l" aria-checked="${p.show_age !== false}"><i class="rx-tog"></i><span class="on">On</span><span class="off">Off</span></button></div>`}
       <div class="rx-grp2">Links</div>
-      ${SOCIALS.map(s => `<div><label class="rx-f" for="rx-s-${s.k}">${s.l}</label><input id="rx-s-${s.k}" value="${esc(handleOf(s.k, so[s.k]))}" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="rx-help">${s.help}</div></div>`).join("")}
-      <div><label class="rx-f" for="rx-store">Merch store</label><input id="rx-store" value="${esc(so.store || "")}" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="e.g. shop.yourname.com"><div class="rx-help">Your official shop: caps, t-shirts, model cars… Shown with your links.</div></div>
-      <div><label class="rx-f" for="rx-web">Website</label><input id="rx-web" value="${esc(so.website || "")}" inputmode="url" autocapitalize="off"></div>
-      <div><label class="rx-f" for="rx-mail">Contact email</label><input id="rx-mail" type="email" value="${esc(p.contact_email || "")}" inputmode="email"><div class="rx-help">Shown on your page for teams, media and partners.</div></div>`,
-      { after() { if (window.rnxSocialWatch) SOCIALS.forEach(s => rnxSocialWatch($("#rx-s-" + s.k), s.k, token));
+      <div id="rx-links"></div>`,
+      { after() { LK = rnxLinks($("#rx-links"), { socials: so, email: p.contact_email, idp: "rx-s-", getToken: token });
         $("#rx-nat").onclick = async () => { const v = await rnxCountryPick({ value: nat, title: TEAM ? "Team country" : "Nationality" }); if (v != null) { nat = v; $("#rx-nat").innerHTML = natHtml(); } $("#rx-nat").focus(); };
         if ($("#rx-age")) $("#rx-age").onclick = e => { const b = e.currentTarget; b.setAttribute("aria-checked", String(b.getAttribute("aria-checked") !== "true")); };
         const bind = () => {
@@ -717,19 +705,15 @@
         bind(); },
         collect() {
           if (TEAM ? !need("#rx-team-name", "Add your team name.") : (!need("#rx-first", "Add your first name.") || !need("#rx-last", "Add your last name."))) return null;
-          const mail = $("#rx-mail").value.trim(); if (mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) { alert("That contact email doesn't look right."); return null; }
-          const socials = {}; SOCIALS.forEach(s => { const v = toUrl(s.k, $("#rx-s-" + s.k).value); if (v) socials[s.k] = v; });
-          const webRaw = $("#rx-web").value.trim();
-          if (webRaw && /@/.test(webRaw) && !/\//.test(webRaw.replace(/^https?:\/\//, ""))) { alert("That looks like an email address. Put it in Contact email, and your website address (like louisdeletraz.com) here."); $("#rx-web").focus(); return null; }
-          const web = toUrl("website", webRaw); if (web) socials.website = web;
-          const store = toUrl("website", $("#rx-store").value); if (store) socials.store = store;
+          const lk = LK.collect(); if (!lk) return null;
+          const { socials, contact_email } = lk;
           const tn = TEAM ? $("#rx-team-name").value.trim().replace(/\s+/g, " ") : "";
           const first = TEAM ? tn : $("#rx-first").value.trim(), lastn = TEAM ? null : $("#rx-last").value.trim();
           const fy = TEAM ? $("#rx-founded").value.replace(/\D/g, "") : "", dob = TEAM ? "" : $("#rx-dob").value;
           if (fy && !(+fy >= 1880 && +fy <= new Date().getFullYear())) { alert("The founding year doesn't look right."); $("#rx-founded").focus(); return null; }
           if (dob && !(dob > "1930-01-01" && dob < new Date().toISOString().slice(0, 10))) { alert("That date of birth doesn't look right."); $("#rx-dob").focus(); return null; }
           const about = { nationality: nat || null, ...(TEAM ? { founded_year: fy ? +fy : null } : { show_age: $("#rx-age").getAttribute("aria-checked") === "true" }), __dob: dob };
-          return { ...about, first_name: first, last_name: lastn, display_name: TEAM ? tn : `${first} ${lastn}`, socials, contact_email: mail || null, ...(posChanged ? { photo_pos: { ...(pos || {}), lg: lgs } } : {}), ...(phRemoved && !file ? { photo_url: null, hero_url: null, photo_pos: lgs !== 1 ? { lg: lgs } : null } : {}) };
+          return { ...about, first_name: first, last_name: lastn, display_name: TEAM ? tn : `${first} ${lastn}`, socials, contact_email, ...(posChanged ? { photo_pos: { ...(pos || {}), lg: lgs } } : {}), ...(phRemoved && !file ? { photo_url: null, hero_url: null, photo_pos: lgs !== 1 ? { lg: lgs } : null } : {}) };
         } });
     if (!r) return;
     save(async () => {

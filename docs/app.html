@@ -5,15 +5,15 @@
 <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/img/icon-192.png">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=overlays-content">
 <meta name="theme-color" content="#0b0c0f">
 <title>whatsthelink · Your Race Hub</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
 <script src="config.js?v=ed935135"></script>
-<script src="rnx-social.js?v=6f35cb88"></script>
-<script src="rnx-auth.js?v=2c05f8b4"></script>
-<script src="rnx-ui.js?v=cdc3d6dc"></script>
+<script src="rnx-links.js?v=0b650ca9"></script>
+<script src="rnx-auth.js?v=a1330289"></script>
+<script src="rnx-ui.js?v=8f82f837"></script>
 <style>
   :root{--bg:#0b0c0f;--panel:#15161b;--panel2:#1b1c22;--field:#0d0e11;--line:#2a2c33;--line2:#3b3e47;--text:#f4f4f2;--dim:#a9abb2;--mute:#7d808a;--acc:#FF5A1F;--good:#5fcf6e;--warn:#f2b20f;--bad:#e8352f}
   *{box-sizing:border-box}
@@ -245,17 +245,12 @@
   .cs-ph{display:flex;align-items:center;gap:12px} .cs-ph img{width:120px;aspect-ratio:16/10;object-fit:cover;border-radius:10px}
   .tile .tc{font:700 12px 'Barlow Condensed',Barlow,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--acc);min-height:0} .tile .tc:empty{display:none}
   .cls-ov{position:fixed;inset:0;z-index:60;background:rgba(5,6,8,.62);backdrop-filter:blur(2px);display:flex;align-items:flex-end;justify-content:center;animation:clsF .25s ease}
-  .cls-box{width:100%;max-width:520px;max-height:min(88dvh,calc(var(--vvh,100dvh) - 8px));margin-bottom:var(--kb,0px);display:flex;flex-direction:column;overflow:hidden;background:#16181d;border:1px solid #2c2f37;border-radius:22px 22px 0 0;padding:20px 18px 0;animation:clsU .32s cubic-bezier(.2,.85,.25,1)}
+  .cls-box{width:100%;max-width:520px;max-height:88dvh;display:flex;flex-direction:column;overflow:hidden;background:#16181d;border:1px solid #2c2f37;border-radius:22px 22px 0 0;padding:20px 18px 0;animation:clsU .32s cubic-bezier(.2,.85,.25,1)}
   .cls-box > #cs-b{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 -18px;padding:0 18px 6px}
   .cls-box > .cs-f{flex:none;margin:0 -18px;padding:12px 18px calc(14px + env(safe-area-inset-bottom));border-top:1px solid #24262d}
   .cs-q{position:sticky;top:0;z-index:1;background:#16181d;padding-bottom:10px;margin-bottom:0 !important}
   .cs-cars{gap:6px} .cs-cars .cls-row{min-height:46px;padding:0 14px;font-size:15.5px;border-radius:12px} .cs-cars .oc-h{margin:10px 0 4px}
   .cs-cars{min-width:0;max-width:100%;overflow-x:hidden;grid-template-columns:minmax(0,1fr)} .cs-cars .cls-row{width:100%;min-width:0;box-sizing:border-box;padding:10px 14px} .cs-cars .cls-row span{min-width:0;overflow-wrap:anywhere}
-  /* keyboard up: the window gives its room to what you're typing (same as the page editor's sheets) */
-  html.kb-open .cls-box{border-radius:16px 16px 0 0;padding-top:12px}
-  html.kb-open .cls-box .cs-dots,html.kb-open .cls-box .cls-k,html.kb-open .cls-box > .cs-f{display:none}
-  html.kb-open .cls-box .cls-top{align-items:center;margin-bottom:8px} html.kb-open .cls-box .cls-top h2{font-size:19px;margin:0}
-  html.kb-open .cls-box .cls-x{width:32px;height:32px}
   @media (min-width:700px){ .cls-ov{align-items:center} .cls-box{border-radius:22px} }
   .cls-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:8px}
   .tc-list{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:6px}
@@ -427,24 +422,14 @@ function openMenu(e){
 }
 
 function login(msg, email){
-  // same as the home page: the logo, then sign in, with "Create your Race Hub" right under it
+  // the logo, then one sign-in for everyone: email, then a code (new emails create their account on the way)
   $("#app").innerHTML = `<div class="center"><div class="auth"><div class="brand wtl" style="font-size:44px" role="img" aria-label="whatsthelink">whats<i>[</i><em>the</em><i>]</i>link</div><div class="dim" style="letter-spacing:.28em;text-transform:uppercase;font:600 14px 'Barlow Condensed',sans-serif;margin-top:-8px">Everything in one place</div>
     <div id="lbox" style="margin-top:14px"></div></div></div>`;
-  rnxAuth($("#lbox"), { simple: true, mode: email ? (localStorage.getItem("rnx_last_email") === email ? "signin" : "signup") : /[?&]new\b/.test(location.search) ? "signup" : "signin", note: msg, email, onSession: s => { S.set(s); boot(); } });
+  rnxAuth($("#lbox"), { note: msg, email, onSession: s => { S.set(s); boot(); } });
 }
 
 const slugify = t => (t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
 // ---------- sign-up: 3 short steps, so the page is mostly complete from the start ----------
-const SOCIALS = [
-  { k:"instagram", l:"Instagram", base:"https://instagram.com/", help:"Your username, without the @" },
-  { k:"x", l:"X (Twitter)", base:"https://x.com/", help:"Your username, without the @" },
-  { k:"tiktok", l:"TikTok", base:"https://tiktok.com/@", help:"Your username, without the @" },
-  { k:"youtube", l:"YouTube", base:"https://youtube.com/@", help:"Your channel name (the @name) or the channel link" },
-  { k:"facebook", l:"Facebook", base:"https://facebook.com/", help:"The link to your page or profile: copy it from Facebook (facebook.com/…)" }
-];
-// "name", "@name", "youtube.com/@name" or a full link -> a full link
-const toUrl = (k, v) => { v = (v || "").trim(); if (!v) return ""; if (/^https?:\/\//i.test(v)) return v; if (/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+\//i.test(v) || /^(www\.)?[a-z0-9-]+\.(com|be|me|tv|net|org)$/i.test(v)) return "https://" + v; const s = SOCIALS.find(x => x.k === k); return s ? s.base + v.replace(/^@/, "") : "https://" + v.replace(/^\/+/, ""); };
-const handleOf = (k, url) => { if (!url) return ""; const s = SOCIALS.find(x => x.k === k); return s && url.startsWith(s.base) ? url.slice(s.base.length) : url; };
 async function heroPhoto(file){
   const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(file); });
   const k = Math.min(1, 1800 / Math.max(img.naturalWidth, img.naturalHeight)), cv = document.createElement("canvas");
@@ -509,8 +494,8 @@ function obStep(){
         <div class="ob-tl"><span class="f">${TEAM ? "Team photo" : "Your photo"}</span>${OB.photoUrl ? `<button type="button" class="ob-lnk" id="ob-photo">Change</button><button type="button" class="ob-lnk" id="ob-adj">Adjust</button>` : `<button type="button" class="ob-lnk pri" id="ob-photo">Add photo</button><span class="ob-hint">Landscape works best</span>`}</div></div>
       <div class="ob-tile" id="ob-lgw"></div>
     </div>
-    ${TEAM ? `<div class="field"><label class="f" for="o-team">Team name</label><input id="o-team" value="${esc(OB.team)}" autocomplete="organization"><div class="help">As it's written officially, for example Cadillac Wayne Taylor Racing.</div></div>`
-    : `<div><div class="two"><div class="field"><label class="f" for="o-first">First name</label><input id="o-first" value="${esc(OB.first)}" autocomplete="given-name"></div><div class="field"><label class="f" for="o-last">Last name</label><input id="o-last" value="${esc(OB.last)}" autocomplete="family-name"></div></div>
+    ${TEAM ? `<div class="field"><label class="f" for="o-team">Team name</label><input id="o-team" value="${esc(OB.team)}" autocomplete="organization" enterkeyhint="done"><div class="help">As it's written officially, for example Cadillac Wayne Taylor Racing.</div></div>`
+    : `<div><div class="two"><div class="field"><label class="f" for="o-first">First name</label><input id="o-first" value="${esc(OB.first)}" autocomplete="given-name" enterkeyhint="next"></div><div class="field"><label class="f" for="o-last">Last name</label><input id="o-last" value="${esc(OB.last)}" autocomplete="family-name" enterkeyhint="done"></div></div>
     <p class="help">The name you race under: we use it to add your results.</p></div>`}
     <div class="two">
       <div class="field"><span class="f" id="o-nat-l">${TEAM ? "Country" : "Nationality"}</span><button type="button" class="ob-sel" id="o-nat" aria-labelledby="o-nat-l o-nat">${obNatHtml()}</button></div>
@@ -518,11 +503,7 @@ function obStep(){
       : `<div class="field"><label class="f" for="o-dob">Date of birth</label><input id="o-dob" type="date" value="${esc(OB.dob || "")}" min="1930-01-01" max="${new Date().toISOString().slice(0, 10)}" autocomplete="bday"></div>`}
     </div>
     <div class="field"><label class="f" for="o-slug">Your page link</label><div class="link" style="max-width:none;padding:0 0 0 14px"><code style="flex:none;color:var(--mute)">${esc(PAGE_BASE.replace(/^https?:\/\//, ""))}</code><input id="o-slug" value="${esc(OB.slug)}" style="border:0;background:none;padding-left:2px" autocapitalize="off" autocomplete="off" spellcheck="false"></div><div class="help" id="o-avail">Letters, numbers and dashes.</div></div>`;
-  if (n === 2) body = `
-    <div class="ob-list">${SOCIALS.map(s => `<div class="field"><label class="f" for="o-${s.k}">${s.l}</label><input id="o-${s.k}" value="${esc(handleOf(s.k, OB.socials[s.k]))}" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="help">${s.help}</div></div>`).join("")}
-    <div class="field"><label class="f" for="o-store">Merch store</label><input id="o-store" value="${esc(OB.store)}" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="e.g. shop.yourname.com"><div class="help">Your official shop: caps, t-shirts, model cars… Optional.</div></div>
-    <div class="field"><label class="f" for="o-web">Website</label><input id="o-web" value="${esc(OB.website)}" inputmode="url" autocomplete="url" autocapitalize="off"></div>
-    <div class="field"><label class="f" for="o-mail">Contact email</label><input id="o-mail" value="${esc(OB.email)}" type="email" inputmode="email" autocomplete="email"><div class="help">Shown on your page so teams, media and partners can reach you.</div></div></div>`;
+  if (n === 2) body = `<div id="o-links"></div>`;
   if (n === 3){
     body = `<div class="field oc-sw"><label class="f" for="o-q">Search championships</label>
         <div class="oc-q">${'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'}<input id="o-q" type="search" autocomplete="off" enterkeyhint="search" placeholder="e.g. ELMS, IMSA, WSK" aria-controls="o-sug"></div>
@@ -554,7 +535,7 @@ function obStep(){
     if ($("#ob-phbox")) $("#ob-phbox").onclick = () => $("#ob-photo").click();
     if ($("#ob-adj")) $("#ob-adj").onclick = async () => { obSave(); const n = await rnxPhotoEditor(OB.photoUrl, OB.pos, obTitle(), { logo: obLogoUrl(), lgs: OB.lgs || 1 }); if (n){ OB.pos = n; obStep(); } };
   }
-  if (n === 2 && window.rnxSocialWatch) SOCIALS.forEach(s => rnxSocialWatch($("#o-" + s.k), s.k, token));
+  if (n === 2) OB.lk = rnxLinks($("#o-links"), { socials: { ...OB.socials, ...(OB.website ? { website: OB.website } : {}), ...(OB.store ? { store: OB.store } : {}) }, email: OB.email, idp: "o-", getToken: token });
   if (n === 3) obChamps();
   $("#o-next").onclick = async () => {
     obSave();
@@ -568,8 +549,7 @@ function obStep(){
       if (!TEAM && OB.dob && !(OB.dob > "1930-01-01" && OB.dob < new Date().toISOString().slice(0, 10))){ $("#o-dob").focus(); return alert("That date of birth doesn't look right."); }
       if (!OB.avail){ $("#o-slug").focus(); return alert("Pick a page link that's available."); }
     }
-    if (n === 2 && OB.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(OB.email)){ $("#o-mail").focus(); return alert("That contact email doesn't look right."); }
-    if (n === 2 && OB.website && /@/.test(OB.website.replace(/^https?:\/\//, "").split("/")[0])){ $("#o-web").focus(); return alert("That looks like an email address. Put it in Contact email, and your website address (like louisdeletraz.com) here."); }
+    if (n === 2 && !OB.lk.collect()) return;
     if (n < 3){ OB.step++; obStep(); window.scrollTo(0, 0); return; }
     $("#o-next").disabled = true; $("#o-next").textContent = "Creating your page…";
     try {
@@ -880,7 +860,7 @@ function obSave(){
   if ($("#o-dob")) OB.dob = $("#o-dob").value;
   if ($("#o-founded")) OB.founded = $("#o-founded").value.replace(/\D/g, "");
   if ($("#o-slug")) OB.slug = $("#o-slug").value.trim().toLowerCase();
-  if ($("#o-web")){ SOCIALS.forEach(s => { const v = toUrl(s.k, $("#o-" + s.k).value); if (v) OB.socials[s.k] = v; else delete OB.socials[s.k]; }); OB.website = toUrl("website", $("#o-web").value); OB.store = toUrl("website", $("#o-store").value); OB.email = $("#o-mail").value.trim(); }
+  if ($("#o-links") && OB.lk){ const v = OB.lk.values(), { website, store, ...soc } = v.socials; OB.socials = soc; OB.website = website || ""; OB.store = store || ""; OB.email = v.contact_email || ""; }
 }
 
 // ---------- start ----------

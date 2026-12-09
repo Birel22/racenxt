@@ -446,6 +446,7 @@
       .wt-ppl-t small{font-size:13px;color:#8e919b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       .wt-ppl-x{height:32px;padding:0 12px;border:1px solid #3b3e47;border-radius:999px;background:none;color:#c9cbd1;font:600 13px Barlow,system-ui,sans-serif;cursor:pointer}
       .wt-ppl-x:hover{border-color:#ff5a1f;color:#fff}
+      .wt-ppl-ci{grid-column:2 / 4;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13.5px;color:#a9abb2;margin-top:-2px}
       .wt-ppl-role{font:700 12px 'Barlow Condensed',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#7d808a}
       .wt-ppl-inv{display:flex;gap:8px} .wt-ppl-inv input{flex:1}
       .wt-ppl-inv .rx-b{flex:none;min-height:48px}
@@ -455,21 +456,23 @@
       [people, invites] = await Promise.all([rpc("page_people", { p: p.id }).catch(() => []), X.api(`page_invites?profile_id=eq.${p.id}&select=id,email,created_at&order=created_at`).catch(() => [])]);
     };
     await load();
+    const MAY = () => OWNER || !!(people.find(m => m.is_me) || {}).can_invite;   // owner, or an editor the owner lets invite
     const ini = s => (String(s || "?").trim()[0] || "?").toUpperCase();
     const html = () => `
       <div class="wt-ppl">
         ${people.map(m => `<div class="wt-ppl-r"><span class="wt-ppl-av">${X.esc(ini(m.name || m.email))}</span>
           <span class="wt-ppl-t"><b>${X.esc(m.name || m.email)}${m.is_me ? " (you)" : ""}</b>${m.name ? `<small>${X.esc(m.email)}</small>` : ""}</span>
-          ${m.role === "owner" ? `<span class="wt-ppl-role">Owner</span>` : OWNER ? `<button type="button" class="wt-ppl-x" data-rm="${m.user_id}" data-n="${X.esc(m.name || m.email)}">Remove</button>` : `<span class="wt-ppl-role">Editor</span>`}</div>`).join("")}
+          ${m.role === "owner" ? `<span class="wt-ppl-role">Owner</span>` : OWNER ? `<button type="button" class="wt-ppl-x" data-rm="${m.user_id}" data-n="${X.esc(m.name || m.email)}">Remove</button>` : `<span class="wt-ppl-role">Editor</span>`}
+          ${OWNER && m.role !== "owner" ? `<span></span><span class="wt-ppl-ci"><span id="ci-${m.user_id}">Can invite people</span><button type="button" class="wt-sw" role="switch" aria-checked="${!!m.can_invite}" aria-labelledby="ci-${m.user_id}" data-ci="${m.user_id}"><i></i></button></span>` : ""}</div>`).join("")}
         ${invites.map(v => `<div class="wt-ppl-r pend"><span class="wt-ppl-av">@</span>
           <span class="wt-ppl-t"><b>${X.esc(v.email)}</b><small>Invite sent</small></span>
-          ${OWNER ? `<button type="button" class="wt-ppl-x" data-cx="${v.id}">Cancel</button>` : `<span class="wt-ppl-role">Pending</span>`}</div>`).join("")}
+          ${MAY() ? `<button type="button" class="wt-ppl-x" data-cx="${v.id}">Cancel</button>` : `<span class="wt-ppl-role">Pending</span>`}</div>`).join("")}
       </div>
-      ${OWNER ? `<label class="rx-f" for="wt-ppl-e">Invite an editor</label>
+      ${MAY() ? `<label class="rx-f" for="wt-ppl-e">Invite an editor</label>
         <div class="wt-ppl-inv"><input id="wt-ppl-e" type="email" inputmode="email" autocomplete="off" placeholder="name@email.com"><button type="button" class="rx-b pri" id="wt-ppl-go">Send invite</button></div>
-        <p class="wt-ppl-m" id="wt-ppl-m">Editors can change everything on this page. Only you manage the subscription and the people.</p>`
-      : `<p class="rx-help" style="margin:0 0 14px">The page owner manages the subscription and who can edit.</p>
-        <button type="button" class="rx-b bad" id="wt-ppl-leave">Leave this page</button>`}`;
+        <p class="wt-ppl-m" id="wt-ppl-m">${OWNER ? "Editors can change everything on this page. Only you manage the subscription, and you choose who can invite people." : "Editors can change everything on this page. The owner manages the subscription."}</p>` : ""}
+      ${OWNER ? "" : `${MAY() ? "" : `<p class="rx-help" style="margin:0 0 14px">The page owner manages the subscription and who can edit.</p>`}
+        <button type="button" class="rx-b bad" id="wt-ppl-leave" style="margin-top:14px">Leave this page</button>`}`;
     const draw = () => {
       const b = X.$("#rx-b"); if (!b) return;
       b.innerHTML = html();
@@ -489,6 +492,11 @@
       b.querySelectorAll("[data-rm]").forEach(x => x.onclick = async () => {
         if (!confirm(`Remove ${x.dataset.n}? They won't be able to edit this page anymore.`)) return;
         try { await rpc("remove_editor", { p: p.id, u: x.dataset.rm }); await load(); draw(); } catch (er) { msg(er.message, "bad"); }
+      });
+      b.querySelectorAll("[data-ci]").forEach(x => x.onclick = async () => {
+        const on = x.getAttribute("aria-checked") !== "true"; x.setAttribute("aria-checked", String(on));
+        try { await rpc("set_can_invite", { p: p.id, u: x.dataset.ci, on_: on }); const m = people.find(y => y.user_id === x.dataset.ci); if (m) m.can_invite = on; }
+        catch (er) { x.setAttribute("aria-checked", String(!on)); msg(er.message, "bad"); }
       });
       b.querySelectorAll("[data-cx]").forEach(x => x.onclick = async () => {
         try { await rpc("cancel_invite", { i: x.dataset.cx }); await load(); draw(); } catch (er) { msg(er.message, "bad"); }

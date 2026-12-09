@@ -924,6 +924,18 @@ async function acceptInvite(t){
   }
   invDrop(); boot();
 }
+function offerInvites(list){
+  $("#app").innerHTML = `<div class="center"><div class="auth"><div class="brand wtl" style="font-size:44px" role="img" aria-label="whatsthelink">whats<i>[</i><em>the</em><i>]</i>link</div>
+    <div class="card" style="text-align:left">${list.map(v => `<div style="display:grid;gap:10px"><p style="margin:0"><b>${esc(v.inviter)}</b> invited you to edit <b>${esc(v.page)}</b>.</p><button type="button" class="btn pri" data-acc="${v.id}" style="height:50px">Accept and open ${esc(v.page)}</button></div>`).join('<hr style="border:0;border-top:1px solid var(--line,#2a2c33);margin:4px 0">')}
+    <button type="button" class="btn" id="inv-later" style="height:50px;background:none">${ST.profile ? "Not now" : "Create my own page instead"}</button></div></div></div>`;
+  $("#app").querySelectorAll("[data-acc]").forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    try { const r = (await rpc("accept_my_invite", { i: b.dataset.acc }))[0]; if (r){ localStorage.setItem(CUR, r.profile_id); return location.replace(PAGE_BASE + r.slug + "/edit"); } }
+    catch(e){ b.disabled = false; return alert(e.message); }
+    boot();
+  });
+  $("#inv-later").onclick = () => { try { sessionStorage.setItem("rnx_inv_later", "1"); } catch(e){} boot(); };
+}
 async function boot(){
   readHash();
   const invQ = new URLSearchParams(location.search).get("invite");
@@ -941,6 +953,9 @@ async function boot(){
       OB.test = true; history.replaceState(null, "", location.pathname + "?test=1"); return onboarding(true);
     }
     await loadMembers();
+    // invites waiting for this email (even if the link was opened elsewhere): offered before anything else
+    let mine = []; try { if (!sessionStorage.getItem("rnx_inv_later")) mine = await rpc("my_invites"); } catch(e){}
+    if (mine && mine.length) return offerInvites(mine);
     if (!ST.profile) return onboarding(false);
     // "Create your Race Hub" while signed in: say which account first, never start a new page silently
     if (new URLSearchParams(location.search).has("new")) return newWhileSignedIn();

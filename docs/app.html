@@ -11,9 +11,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
 <script src="config.js?v=ed935135"></script>
-<script src="rnx-links.js?v=0b650ca9"></script>
+<script src="rnx-links.js?v=ab5713ea"></script>
 <script src="rnx-auth.js?v=a1330289"></script>
-<script src="rnx-ui.js?v=8f82f837"></script>
+<script src="rnx-ui.js?v=cf08a748"></script>
 <style>
   :root{--bg:#0b0c0f;--panel:#15161b;--panel2:#1b1c22;--field:#0d0e11;--line:#2a2c33;--line2:#3b3e47;--text:#f4f4f2;--dim:#a9abb2;--mute:#7d808a;--acc:#FF5A1F;--good:#5fcf6e;--warn:#f2b20f;--bad:#e8352f}
   *{box-sizing:border-box}
@@ -827,10 +827,10 @@ function champSetup(ser, d0, o = {}){
         };
         f.querySelector("#cs-ok").onclick = finish;
         if (f.querySelector("#cs-skip")) f.querySelector("#cs-skip").onclick = () => next();
-        b.querySelector("#cs-num").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); if (TM) { const m = b.querySelector("#cs-mates"); if (!b.querySelector("#cs-mates-f").hidden) m.focus(); else e.target.blur(); } else b.querySelector("#cs-team").focus(); } };
-        b.querySelector("#cs-team").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); if (!b.querySelector("#cs-mates-f").hidden) b.querySelector("#cs-mates").focus(); else e.target.blur(); } };
+        b.querySelector("#cs-num").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); if (TM) { const m = b.querySelector("#cs-mates"); if (!b.querySelector("#cs-mates-f").hidden) m.focus({ preventScroll: true }); else e.target.blur(); } else b.querySelector("#cs-team").focus({ preventScroll: true }); } };
+        b.querySelector("#cs-team").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); if (!b.querySelector("#cs-mates-f").hidden) b.querySelector("#cs-mates").focus({ preventScroll: true }); else e.target.blur(); } };
         b.querySelector("#cs-mates").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); finish(); } };
-        if (b.querySelector("#cs-name")) b.querySelector("#cs-name").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); b.querySelector("#cs-num").focus(); } };
+        if (b.querySelector("#cs-name")) b.querySelector("#cs-name").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); b.querySelector("#cs-num").focus({ preventScroll: true }); } };
       }
       const bk = f.querySelector("#cs-back"); if (bk) bk.onclick = prev;
     }

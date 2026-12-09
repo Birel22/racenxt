@@ -547,24 +547,37 @@
       // a small form (box + its own buttons): show the whole form when it fits
       const box = el.closest(".rx-comp,[data-reveal]");
       if (box && box.offsetHeight <= bottom - top) { const r = box.getBoundingClientRect(); return by(r.bottom > bottom ? r.bottom - bottom : r.top < top ? r.top - top : 0); }
-      // otherwise only when the box is hidden: bring it to the upper third of what's free
+      // otherwise only when the box is hidden, and only just enough to see it
       const r = el.getBoundingClientRect();
-      if (r.top < top || r.bottom > bottom) by(r.top - (top + (bottom - top) / 3));
+      by(r.bottom > bottom ? r.bottom - bottom + 12 : r.top < top ? r.top - top - 12 : 0);
     };
     document.addEventListener("focusin", e => {
       const el = e.target; if (!typing(el)) return;
       // inside a window: the page behind it never jumps
       if (el.closest(".rx-sheet,.rxe-box,.cls-box,.rxa-box,[data-sheet]")) { const y = window.scrollY; requestAnimationFrame(() => { if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y); }); }
-      setTimeout(() => show(el), 320);
-      if (vv) { const once = () => { vv.removeEventListener("resize", once); setTimeout(() => show(el), 60); }; vv.addEventListener("resize", once); setTimeout(() => vv.removeEventListener("resize", once), 1200); }
+      let done = false; const go = () => { if (!done) { done = true; show(el); } };
+      if (vv) { const once = () => { vv.removeEventListener("resize", once); setTimeout(go, 80); }; vv.addEventListener("resize", once); setTimeout(() => { vv.removeEventListener("resize", once); go(); }, 600); }
+      else setTimeout(go, 350);
     });
+    // a tap on a box: focus it without the browser's own jump (iPhone pushes the whole page up, even when there's room);
+    // our show() above moves things only if the keyboard would hide the box. Date/time boxes and lists keep the native tap.
+    let t0 = null;
+    document.addEventListener("touchstart", e => { const t = e.touches[0]; t0 = t ? { x: t.clientX, y: t.clientY } : null; }, { passive: true });
+    document.addEventListener("touchend", e => {
+      const lb = e.target.closest && e.target.closest("label"), el = typing(e.target) ? e.target : lb && typing(lb.control) ? lb.control : null;
+      if (!el || el === document.activeElement || el.disabled || el.readOnly || el.tagName === "SELECT" || /^(date|time|datetime-local|month|week|range)$/.test(el.type)) return;
+      const t = e.changedTouches[0]; if (!t0 || !t || Math.abs(t.clientX - t0.x) > 10 || Math.abs(t.clientY - t0.y) > 10) return;   // that was a scroll
+      e.preventDefault();
+      el.focus({ preventScroll: true });
+      try { const n = el.value.length; el.setSelectionRange(n, n); } catch (er) {}   // cursor at the end (email boxes don't allow it: fine)
+    }, { passive: false });
     // the keyboard's "Next" key goes to the next box of the same form or window
     document.addEventListener("keydown", e => {
       const el = e.target; if (e.key !== "Enter" || e.defaultPrevented || !typing(el) || el.getAttribute("enterkeyhint") !== "next") return;
       const scope = el.closest("form,.rx-sheet,.rxe-box,.cls-box,.rxa-box,.ob,[data-sheet]") || document.body;
       const all = [...scope.querySelectorAll("input,textarea,select")].filter(x => typing(x) && !x.disabled && x.offsetParent !== null);
       const nx = all[all.indexOf(el) + 1]; if (!nx) return;
-      e.preventDefault(); nx.focus();
+      e.preventDefault(); nx.focus({ preventScroll: true });
     });
     // tapping outside a box closes the keyboard (so the buttons it covered are back)
     document.addEventListener("pointerdown", e => {
@@ -731,16 +744,6 @@ window.rnxPageSuggest = function (input, o) {
   // the list hangs right under the box itself (not under its help text)
   const host = document.createElement("span"); host.className = "rxs-wrap"; input.parentNode.insertBefore(host, input); host.appendChild(input);
   const box = document.createElement("div"); box.className = "rxs"; box.hidden = true; box.setAttribute("role", "listbox"); host.appendChild(box);
-  // with the keyboard open: bring the box near the top of what's visible, so the list has room below it
-  const scroller = () => { let el = input.parentElement; while (el && el !== document.body) { const o = getComputedStyle(el).overflowY; if (o === "auto" || o === "scroll") return el; el = el.parentElement; } return null; };
-  const lift = () => {
-    const sp = scroller(), r = input.getBoundingClientRect();
-    // room to scroll the box up even when it's the last thing in the sheet (taken away on blur)
-    if (sp && !sp.dataset.rxsPad) { sp.dataset.rxsPad = sp.style.paddingBottom || "-"; sp.style.paddingBottom = "50vh"; }
-    if (sp) { const top = sp.getBoundingClientRect().top; sp.scrollTo({ top: sp.scrollTop + (r.top - top) - 44, behavior: "smooth" }); }
-    else { const vv = window.visualViewport; window.scrollBy({ top: r.top - (vv ? vv.offsetTop : 0) - 90, behavior: "smooth" }); }
-  };
-  input.addEventListener("focus", () => setTimeout(lift, 350));
   // not enough room under the box (keyboard): the list opens above it
   const side = () => { const vv = window.visualViewport, r = input.getBoundingClientRect(), vTop = vv ? vv.offsetTop : 0, vBot = vTop + (vv ? vv.height : innerHeight); const h = box.offsetHeight || 240; box.classList.toggle("up", vBot - r.bottom < h + 12 && r.top - vTop > vBot - r.bottom); };
   input.setAttribute("autocomplete", "off"); input.setAttribute("aria-autocomplete", "list");
@@ -772,7 +775,7 @@ window.rnxPageSuggest = function (input, o) {
     else if (ev.key === "Enter" && at >= 0) { ev.preventDefault(); ev.stopImmediatePropagation(); pick(list[at]); }
     else if (ev.key === "Escape") { ev.stopPropagation(); close(); }
   }, true);
-  input.addEventListener("blur", () => setTimeout(() => { close(); const sp = host.closest("[data-rxs-pad]"); if (sp && document.activeElement !== input) { sp.style.paddingBottom = sp.dataset.rxsPad === "-" ? "" : sp.dataset.rxsPad; delete sp.dataset.rxsPad; } }, 150));
+  input.addEventListener("blur", () => setTimeout(close, 150));
   // the pages picked whose name is still in the field
   input.rnxPicks = () => { const k = t => String(t || "").toLowerCase().trim(); const names = (o.multi ? input.value.split(",") : [input.value]).map(k); return [...picks].filter(([, n]) => names.includes(k(n))).map(([id, name]) => ({ id, name })); };
 };

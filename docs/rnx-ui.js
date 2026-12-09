@@ -517,56 +517,57 @@
     });
   };
 
-  // the phone keyboard slides over the page (nothing moves up with it); only the box you're typing in
-  // scrolls into the part of the screen the keyboard leaves free. Buttons at the bottom stay where they are.
+  // The phone keyboard slides over the page: nothing on screen moves when it opens or closes, and nothing
+  // changes while you scroll. Only when the keyboard would hide the box you tapped does that box scroll up,
+  // just enough to see it (with a bit of room added at the bottom only if there's nothing left to scroll).
   (function keyboard() {
     if (window.__rnxKb) return; window.__rnxKb = 1;
     const vv = window.visualViewport, root = document.documentElement;
-    // room to scroll the last boxes above the keyboard (padding only: nothing on screen moves)
-    const st = document.createElement("style");
-    st.textContent = `html.kb-open body{padding-bottom:var(--kb,0px)}
-      html.kb-open .rx-sh-b,html.kb-open .rxe-b,html.kb-open .rxa-box,html.kb-open #cs-b,html.kb-open [data-scroll]{padding-bottom:calc(var(--kb,0px) + 24px)}`;
-    document.head.appendChild(st);
-    const upd = () => {
-      const k = vv ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0;
-      root.style.setProperty("--kb", (k > 60 ? k : 0) + "px");
-      root.classList.toggle("kb-open", k > 60);
-    };
-    if (vv) { vv.addEventListener("resize", upd); vv.addEventListener("scroll", upd); }
+    // keyboard height = what it takes off the screen (not where the view is scrolled), measured only when it opens/closes
+    let kb = 0, raf = 0;
+    const upd = () => { raf = 0; const k = vv ? Math.max(0, Math.round(innerHeight - vv.height)) : 0, open = k > 120;
+      if (open === kb > 0 && Math.abs(k - kb) < 40) return;   // Safari's toolbars growing/shrinking: ignore
+      kb = open ? k : 0; root.style.setProperty("--kb", kb + "px"); root.classList.toggle("kb-open", open); };
+    if (vv) vv.addEventListener("resize", () => { if (!raf) raf = requestAnimationFrame(upd); });
     upd();
     const typing = el => el && el.matches && el.matches('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=color]),textarea,select,[contenteditable="true"]');
-    const free = () => vv ? { top: vv.offsetTop, bottom: vv.offsetTop + vv.height } : { top: 0, bottom: innerHeight };
+    const SCROLLERS = ".rx-sh-b,.rxe-b,.rxa-box,#cs-b,.sh-b,[data-scroll]";
+    // extra room at the bottom, added only when needed and taken away when typing ends
+    const room = (sc, px) => { const el = sc || document.body; if (!el.dataset.kbPad) el.dataset.kbPad = el.style.paddingBottom || "-"; el.style.paddingBottom = `calc(${getComputedStyle(el).paddingBottom} + ${Math.ceil(px)}px)`; };
+    const unroom = () => document.querySelectorAll("[data-kb-pad]").forEach(el => { el.style.paddingBottom = el.dataset.kbPad === "-" ? "" : el.dataset.kbPad; delete el.dataset.kbPad; });
     const show = el => {
       if (!el || !el.isConnected || document.activeElement !== el) return;
       const sm = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
-      const sc = el.closest(".rx-sh-b,.rxe-b,.rxa-box,#cs-b,[data-scroll]"), f = free();
-      // the visible part: inside the window that scrolls, above the keyboard
-      const v = sc ? sc.getBoundingClientRect() : { top: f.top, bottom: f.bottom };
-      const top = Math.max(v.top, f.top) + 8, bottom = Math.min(v.bottom, f.bottom) - 8;
-      const by = d => d && (sc ? sc.scrollBy({ top: d, behavior: sm }) : window.scrollBy({ top: d, behavior: sm }));
-      // a small form (box + its own buttons): show the whole form when it fits
-      const box = el.closest(".rx-comp,[data-reveal]");
-      if (box && box.offsetHeight <= bottom - top) { const r = box.getBoundingClientRect(); return by(r.bottom > bottom ? r.bottom - bottom : r.top < top ? r.top - top : 0); }
-      // otherwise only when the box is hidden, and only just enough to see it
-      const r = el.getBoundingClientRect();
-      by(r.bottom > bottom ? r.bottom - bottom + 12 : r.top < top ? r.top - top - 12 : 0);
+      const sc = el.closest(SCROLLERS), vTop = vv ? vv.offsetTop : 0, vBot = vTop + (vv ? vv.height : innerHeight);
+      const v = sc ? sc.getBoundingClientRect() : { top: vTop, bottom: vBot };
+      const top = Math.max(v.top, vTop) + 8, bottom = Math.min(v.bottom, vBot) - 8;
+      // a small form (box + its own buttons): the whole form when it fits, else just the box
+      const form = el.closest(".rx-comp,[data-reveal]"), r = (form && form.offsetHeight <= bottom - top ? form : el).getBoundingClientRect();
+      const d = r.bottom > bottom ? r.bottom - bottom + 12 : r.top < top ? r.top - top - 12 : 0;
+      if (!d) return;
+      if (d > 0) { const left = sc ? sc.scrollHeight - sc.clientHeight - sc.scrollTop : document.documentElement.scrollHeight - innerHeight - window.scrollY; if (d > left) room(sc, d - left + 8); }
+      sc ? sc.scrollBy({ top: d, behavior: sm }) : window.scrollBy({ top: d, behavior: sm });
     };
+    let showT = 0;
     document.addEventListener("focusin", e => {
       const el = e.target; if (!typing(el)) return;
-      // inside a window: the page behind it never jumps
-      if (el.closest(".rx-sheet,.rxe-box,.cls-box,.rxa-box,[data-sheet]")) { const y = window.scrollY; requestAnimationFrame(() => { if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y); }); }
-      let done = false; const go = () => { if (!done) { done = true; show(el); } };
-      if (vv) { const once = () => { vv.removeEventListener("resize", once); setTimeout(go, 80); }; vv.addEventListener("resize", once); setTimeout(() => { vv.removeEventListener("resize", once); go(); }, 600); }
-      else setTimeout(go, 350);
+      clearTimeout(showT);
+      // once the keyboard is up (or straight away when it already is)
+      showT = setTimeout(() => show(el), kb ? 30 : 420);
     });
-    // a tap on a box: focus it without the browser's own jump (iPhone pushes the whole page up, even when there's room);
-    // our show() above moves things only if the keyboard would hide the box. Date/time boxes and lists keep the native tap.
+    document.addEventListener("focusout", () => setTimeout(() => { if (!typing(document.activeElement)) unroom(); }, 250));
+    // A tap on a box focuses it without the browser's own jump (iPhone pushes the whole page up, even when there's room).
+    // A tap on empty space closes the keyboard. A finger that moves is a scroll: nothing happens.
     let t0 = null;
-    document.addEventListener("touchstart", e => { const t = e.touches[0]; t0 = t ? { x: t.clientX, y: t.clientY } : null; }, { passive: true });
+    document.addEventListener("touchstart", e => { const t = e.touches[0]; t0 = e.touches.length === 1 && t ? { x: t.clientX, y: t.clientY } : null; }, { passive: true });
     document.addEventListener("touchend", e => {
-      const lb = e.target.closest && e.target.closest("label"), el = typing(e.target) ? e.target : lb && typing(lb.control) ? lb.control : null;
-      if (!el || el === document.activeElement || el.disabled || el.readOnly || el.tagName === "SELECT" || /^(date|time|datetime-local|month|week|range)$/.test(el.type)) return;
-      const t = e.changedTouches[0]; if (!t0 || !t || Math.abs(t.clientX - t0.x) > 10 || Math.abs(t.clientY - t0.y) > 10) return;   // that was a scroll
+      const t = e.changedTouches[0]; if (!t0 || !t || Math.abs(t.clientX - t0.x) > 10 || Math.abs(t.clientY - t0.y) > 10) return;
+      const a = document.activeElement, lb = e.target.closest && e.target.closest("label"), el = typing(e.target) ? e.target : lb && typing(lb.control) ? lb.control : null;
+      if (!el) {
+        if (typing(a) && kb && !e.target.closest("button,a,label,[role=option],[role=listbox],[role=checkbox],.rxs,select,[tabindex]")) a.blur();
+        return;
+      }
+      if (el === a || el.disabled || el.readOnly || el.tagName === "SELECT" || /^(date|time|datetime-local|month|week|range)$/.test(el.type)) return;
       e.preventDefault();
       el.focus({ preventScroll: true });
       try { const n = el.value.length; el.setSelectionRange(n, n); } catch (er) {}   // cursor at the end (email boxes don't allow it: fine)
@@ -579,12 +580,6 @@
       const nx = all[all.indexOf(el) + 1]; if (!nx) return;
       e.preventDefault(); nx.focus({ preventScroll: true });
     });
-    // tapping outside a box closes the keyboard (so the buttons it covered are back)
-    document.addEventListener("pointerdown", e => {
-      const a = document.activeElement;
-      if (!root.classList.contains("kb-open") || !typing(a) || typing(e.target) || e.target.closest("button,a,label,[role=option],[role=listbox],.rxs,select")) return;
-      a.blur();
-    }, { passive: true });
     // something opening right under a tap (a calendar, a list): bring it into view too
     window.rnxReveal = el => setTimeout(() => el && el.isConnected && el.scrollIntoView({ block: "nearest", behavior: "smooth" }), 60);
   })();

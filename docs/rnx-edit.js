@@ -957,7 +957,7 @@
     const L = [];
     // key, title, small line under it (championship · car), done?, where Fix goes, optional (can be "Not needed")
     const add = (key, t, sub, done, fix, opt, kind) => L.push({ key, t, sub: sub || "", done: !!done, fix, opt: !!opt, kind: kind || "", hidden: !done && !!opt && hid.has(key) });
-    add("live", "Make your page live", "", LIVE, () => X.billingGate({ force: true }));
+    if (ROLE === "owner") add("live", "Make your page live", "", LIVE, () => X.billingGate({ force: true }));
     add("champ", "Add a championship", "", R.entries.length, () => addChampionship());
     add("photo", TEAMP ? "Add a team photo" : "Add your photo", "", p.photo_url || p.hero_url, () => openProfileAt("#rx-phw"));
     add("logo", TEAMP ? "Add your team logo" : "Add your logo", "", p.logo_url, () => openProfileAt("#rx-lgw"), true);

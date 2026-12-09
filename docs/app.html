@@ -426,11 +426,11 @@ function openMenu(e){
   setTimeout(() => document.addEventListener("click", function off(ev){ if (!m.contains(ev.target)){ m.remove(); document.removeEventListener("click", off); } }), 0);
 }
 
-function login(msg){
+function login(msg, email){
   // same as the home page: the logo, then sign in, with "Create your Race Hub" right under it
   $("#app").innerHTML = `<div class="center"><div class="auth"><div class="brand wtl" style="font-size:44px" role="img" aria-label="whatsthelink">whats<i>[</i><em>the</em><i>]</i>link</div><div class="dim" style="letter-spacing:.28em;text-transform:uppercase;font:600 14px 'Barlow Condensed',sans-serif;margin-top:-8px">Everything in one place</div>
     <div id="lbox" style="margin-top:14px"></div></div></div>`;
-  rnxAuth($("#lbox"), { simple: true, mode: /[?&]new\b/.test(location.search) ? "signup" : "signin", note: msg, onSession: s => { S.set(s); boot(); } });
+  rnxAuth($("#lbox"), { simple: true, mode: email ? (localStorage.getItem("rnx_last_email") === email ? "signin" : "signup") : /[?&]new\b/.test(location.search) ? "signup" : "signin", note: msg, email, onSession: s => { S.set(s); boot(); } });
 }
 
 const slugify = t => (t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
@@ -898,11 +898,41 @@ function newWhileSignedIn(){
   $("#nw-new").onclick = () => onboarding(true);
   $("#nw-out").onclick = () => { S.set(null); localStorage.removeItem(CUR); location.replace(location.pathname + "?new"); };
 }
+// ---------- invite to edit a page (Account → People): the link is kept through sign-in / sign-up, then accepted ----------
+const INV_K = "rnx_invite";
+const invGet = () => { try { return localStorage.getItem(INV_K); } catch(e){ return null; } };
+const invDrop = () => { try { localStorage.removeItem(INV_K); } catch(e){} };
+function invNote(msg, btns){
+  $("#app").innerHTML = `<div class="center"><div class="auth"><div class="brand wtl" style="font-size:44px" role="img" aria-label="whatsthelink">whats<i>[</i><em>the</em><i>]</i>link</div>
+    <div class="card" style="text-align:center"><p style="margin:0">${esc(msg)}</p>${btns.map((b, i) => `<button type="button" class="btn${i ? "" : " pri"}" data-i="${i}" style="height:50px">${esc(b[0])}</button>`).join("")}</div></div></div>`;
+  $("#app").querySelectorAll("[data-i]").forEach(b => b.onclick = btns[+b.dataset.i][1]);
+}
+async function inviteLogin(t){
+  let v = null; try { v = (await rpc("invite_info", { t }))[0] || null; } catch(e){}
+  if (!v || v.expired){ invDrop(); return invNote(v ? "This invite has expired. Ask for a new one." : "This invite isn't valid anymore. Ask for a new one.", [["Continue", () => login()]]); }
+  login(`${v.inviter} invited you to edit ${v.page}. Sign in, or create a free account with ${v.email}.`, v.email);
+}
+async function acceptInvite(t){
+  try {
+    const r = (await rpc("accept_invite", { t }))[0];
+    invDrop();
+    if (r){ localStorage.setItem(CUR, r.profile_id); return location.replace(PAGE_BASE + r.slug + "/edit"); }
+  } catch(e){
+    if (/sent to/.test(e.message)) return invNote(e.message, [["Sign out and use that email", () => { S.set(null); localStorage.removeItem(CUR); boot(); }], ["Not now", () => { invDrop(); boot(); }]]);
+    invDrop();
+    return invNote(e.message, [["Continue", () => boot()]]);
+  }
+  invDrop(); boot();
+}
 async function boot(){
   readHash();
-  if (!(await token())) return login();
+  const invQ = new URLSearchParams(location.search).get("invite");
+  if (invQ && /^[0-9a-f-]{36}$/i.test(invQ)) { try { localStorage.setItem(INV_K, invQ); } catch(e){} history.replaceState(null, "", location.pathname); }
+  const INV = invGet();
+  if (!(await token())) return INV ? inviteLogin(INV) : login();
   ST.me = await fetch(`${C.url}/auth/v1/user`, { headers:{ apikey:C.key, Authorization:`Bearer ${await token()}` } }).then(r => r.ok ? r.json() : null).catch(() => null);
-  if (!ST.me){ S.set(null); return login("You were signed out. Sign in again."); }
+  if (!ST.me){ S.set(null); return INV ? inviteLogin(INV) : login("You were signed out. Sign in again."); }
+  if (INV) return acceptInvite(INV);
   try {
     // admin test of the sign-up (Users › Test the sign-up): the previous test page goes, a fresh one starts
     if (new URLSearchParams(location.search).has("test")) {

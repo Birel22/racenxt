@@ -1,6 +1,8 @@
 // Emails sent by the app, through Resend (key: RESEND_API_KEY, a Supabase secret).
 //   • from the database (x-cron-secret): { action: "championship_live", request_id }
 //     → tells the athlete who asked for a championship that it's now on their page.
+//                                    { action: "invite", invite_id }
+//     → invites someone to edit a page (Account → People). The link opens app.html?invite=<token>.
 // Sender: whatsthelink <info@whatsthelink.app>, so a reply reaches Louis.
 const SB = Deno.env.get("SUPABASE_URL")!;
 const SRK = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -67,6 +69,25 @@ async function championshipLive(requestId: string) {
   return { sent: id };
 }
 
+async function invite(inviteId: string) {
+  const [v] = await db(`page_invites?id=eq.${inviteId}&select=email,token,invited_by,profiles(display_name)`);
+  if (!v) return { skipped: "no invite" };
+  let who = "Someone";
+  if (v.invited_by) {
+    const r = await fetch(`${SB}/auth/v1/admin/users/${v.invited_by}`, { headers: { apikey: SRK, Authorization: `Bearer ${SRK}` } });
+    if (r.ok) { const u = await r.json(), md = u.user_metadata || {}; who = [md.first_name, md.last_name].filter(Boolean).join(" ").trim() || u.email || who; }
+  }
+  const page = v.profiles?.display_name || "a page";
+  const href = `${SITE}/app.html?invite=${v.token}`;
+  const title = `${esc(who)} invited you to edit ${esc(page)}`;
+  const body = `<p style="margin:0 0 12px">You've been invited to edit <b style="color:#fff">${esc(page)}</b> on whatsthelink: races, schedules, photos and links.</p>
+<p style="margin:0 0 12px">No account yet? You'll create one for free with this email address (${esc(v.email)}). Already have one? Just sign in.</p>
+<p style="margin:0">This invite works for 14 days.</p>`;
+  const text = `${who} invited you to edit ${page} on whatsthelink.\n\nAccept the invite: ${href}\n\nNo account yet? You'll create one for free with this email address (${v.email}). This invite works for 14 days.`;
+  const id = await send(v.email, `${who} invited you to edit ${page} on whatsthelink`, layout(title, body, "Accept invite", href), text);
+  return { sent: id };
+}
+
 Deno.serve(async req => {
   try {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
@@ -74,6 +95,7 @@ Deno.serve(async req => {
     if (!cron || cron !== (await secret("cron"))) return json({ error: "bad secret" }, 403);
     const b = await req.json();
     if (b.action === "championship_live") return json(await championshipLive(b.request_id));
+    if (b.action === "invite") return json(await invite(b.invite_id));
     return json({ error: "unknown action" }, 400);
   } catch (e) {
     console.error(e);

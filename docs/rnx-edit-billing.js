@@ -58,6 +58,7 @@
   // the subscribe screen. It opens from "Make your page live", when they share their link before it's live,
   // and on its own at most once a day; otherwise the small bar is enough.
   async function billingGate(o = {}) {
+    if (X.ROLE !== "owner") return true;   // editors: the owner takes care of the subscription
     if (await pageLive()) { gateBar(false); return true; }
     if (!o.force && (gateToday() || document.querySelector(".rxe.on"))) { gateBar(true); return false; }
     if (document.getElementById("rx-gate")) return false;
@@ -111,7 +112,7 @@
   // the reminder bar while they explore before subscribing
   function gateBar(on) {
     document.getElementById("rx-gatebar")?.remove();
-    if (!on) return;
+    if (!on || X.ROLE !== "owner") return;
     if (!document.getElementById("rx-gatebar-css")) { const st = document.createElement("style"); st.id = "rx-gatebar-css"; st.textContent = `
       #rx-gatebar{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translate(-50%,-16px);opacity:0;z-index:950;display:flex;align-items:center;gap:14px;max-width:calc(100vw - 20px);padding:7px 7px 7px 16px;border-radius:999px;background:rgba(14,15,19,.62);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);border:1px solid rgba(255,90,31,.5);box-shadow:0 10px 34px rgba(0,0,0,.45),0 0 0 4px rgba(255,90,31,.08),inset 0 1px 0 rgba(255,255,255,.06);font:600 14px Barlow,system-ui,sans-serif;letter-spacing:.01em;color:#f4f4f2;white-space:nowrap;transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .35s}
       body.rx-view #rx-gatebar,body.rx-on #rx-gatebar{opacity:0;pointer-events:none}

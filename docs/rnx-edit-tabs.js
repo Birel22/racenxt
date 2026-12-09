@@ -395,18 +395,19 @@
       <div class="wt-grp">
         <button class="wt-li" data-a="profile">${X.PEN}<span>Edit profile</span><small>Photo, name, logo, socials</small>${X.CHEV}</button>
         <button class="wt-li" data-a="theme">${X.PALETTE}<span>Style</span><small>Dark, light or colourful</small>${X.CHEV}</button>
+        <button class="wt-li" data-a="people">${X.USER}<span>People</span><small>Who can edit this page</small>${X.CHEV}</button>
         <button class="wt-li" data-a="copy">${X.LINK}<span>Copy page link</span><small>${X.esc(short)}</small></button>
         <button class="wt-li" data-a="open">${X.GLOBE}<span>Open my fan page</span>${X.CHEV}</button>
       </div>
       <div class="wt-grp-l">Settings</div>
       <div class="wt-grp">
-        ${X.BILL_ON ? `<button class="wt-li" data-a="billing">${X.STAR}<span>Subscription</span>${X.CHEV}</button>` : ""}
+        ${X.BILL_ON && X.ROLE === "owner" ? `<button class="wt-li" data-a="billing">${X.STAR}<span>Subscription</span>${X.CHEV}</button>` : ""}
         ${ls.length ? `<div class="wt-lrow">${X.GLOBE}<span>Language</span><div class="wt-seg" role="group" aria-label="Language">${ls.map(l => { const [fl, n] = LN[l.dataset.lang] || ["", l.dataset.lang.toUpperCase()]; return `<button type="button" data-lang="${l.dataset.lang}" aria-pressed="${l.dataset.lang === curL}" aria-label="${X.esc(n)}"><span aria-hidden="true">${fl}</span>${X.esc(l.dataset.lang.toUpperCase())}</button>`; }).join("")}</div></div>` : ""}
         <button class="wt-li" data-a="pw">${X.KEY}<span>Security</span><small>Password</small>${X.CHEV}</button>
       </div>
       <div class="wt-grp-l">Pages</div>
       <div class="wt-grp">
-        ${others.map(x => `<button class="wt-li" data-slug="${X.esc(x.profiles.slug)}" data-id="${x.profiles.id}">${X.USER}<span>${X.esc(x.profiles.display_name)}</span>${X.CHEV}</button>`).join("")}
+        ${others.map(x => `<button class="wt-li" data-slug="${X.esc(x.profiles.slug)}" data-id="${x.profiles.id}">${X.USER}<span>${X.esc(x.profiles.display_name)}</span>${x.role === "editor" ? "<small>Editor</small>" : ""}${X.CHEV}</button>`).join("")}
         <button class="wt-li" data-a="new">${X.PLUS}<span>Create another page</span>${X.CHEV}</button>
       </div>
       <div class="wt-grp" style="margin-top:22px"><button class="wt-li wt-danger" data-a="out">${X.OUT}<span>Log out</span></button></div>`);
@@ -418,6 +419,7 @@
       const a = b.dataset.a;
       if (a === "profile") X.editProfile();
       if (a === "theme") X.themeSheet();
+      if (a === "people") peopleSheet();
       if (a === "billing") X.billingSheet();
       if (a === "copy") { const s = b.querySelector("small"), t0 = s.textContent; try { await navigator.clipboard.writeText(url); s.textContent = "Copied"; s.style.color = "#7fe0a0"; setTimeout(() => { s.textContent = t0; s.style.color = ""; }, 1800); } catch (er) { prompt("Your page link:", url); } X.afterShare(); }
       if (a === "open") window.open(url, "_blank", "noopener");
@@ -426,6 +428,80 @@
       if (a === "out") { X.S.set(null); localStorage.removeItem("rnx_profile"); location.replace(url); }
     };
     return el;
+  }
+
+  // ---------- People: who can edit this page ----------
+  // The owner invites editors by email and can remove them; an editor sees the list and can leave.
+  // An editor is a normal account with access to this page too (it can edit several pages, and has its own pages if it creates any).
+  async function peopleSheet() {
+    const p = X.R.profile, OWNER = X.ROLE === "owner", rpc = (fn, b) => X.api("rpc/" + fn, { method: "POST", body: JSON.stringify(b) });
+    if (!document.getElementById("wt-ppl-css")) document.head.appendChild(Object.assign(document.createElement("style"), { id: "wt-ppl-css", textContent: `
+      .wt-ppl{display:grid;border:1px solid #23252b;border-radius:14px;overflow:hidden;margin:0 0 18px}
+      .wt-ppl-r{display:grid;grid-template-columns:36px 1fr auto;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid #23252b}
+      .wt-ppl-r:last-child{border-bottom:0}
+      .wt-ppl-av{width:36px;height:36px;border-radius:50%;background:#23252b;color:#c9cbd1;display:grid;place-items:center;font:600 14px Barlow,system-ui,sans-serif}
+      .wt-ppl-r.pend .wt-ppl-av{background:none;border:1px dashed #4a4d56;color:#7d808a}
+      .wt-ppl-t{display:grid;min-width:0}
+      .wt-ppl-t b{font-size:15px;font-weight:600;color:#f2f2ef;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .wt-ppl-t small{font-size:13px;color:#8e919b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .wt-ppl-x{height:32px;padding:0 12px;border:1px solid #3b3e47;border-radius:999px;background:none;color:#c9cbd1;font:600 13px Barlow,system-ui,sans-serif;cursor:pointer}
+      .wt-ppl-x:hover{border-color:#ff5a1f;color:#fff}
+      .wt-ppl-role{font:700 12px 'Barlow Condensed',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#7d808a}
+      .wt-ppl-inv{display:flex;gap:8px} .wt-ppl-inv input{flex:1}
+      .wt-ppl-inv .rx-b{flex:none;min-height:48px}
+      .wt-ppl-m{min-height:18px;margin:8px 0 0;font-size:13.5px;color:#8e919b} .wt-ppl-m.bad{color:#ff8a65} .wt-ppl-m.ok{color:#7be29a}` }));
+    let people = [], invites = [];
+    const load = async () => {
+      [people, invites] = await Promise.all([rpc("page_people", { p: p.id }).catch(() => []), X.api(`page_invites?profile_id=eq.${p.id}&select=id,email,created_at&order=created_at`).catch(() => [])]);
+    };
+    await load();
+    const ini = s => (String(s || "?").trim()[0] || "?").toUpperCase();
+    const html = () => `
+      <div class="wt-ppl">
+        ${people.map(m => `<div class="wt-ppl-r"><span class="wt-ppl-av">${X.esc(ini(m.name || m.email))}</span>
+          <span class="wt-ppl-t"><b>${X.esc(m.name || m.email)}${m.is_me ? " (you)" : ""}</b>${m.name ? `<small>${X.esc(m.email)}</small>` : ""}</span>
+          ${m.role === "owner" ? `<span class="wt-ppl-role">Owner</span>` : OWNER ? `<button type="button" class="wt-ppl-x" data-rm="${m.user_id}" data-n="${X.esc(m.name || m.email)}">Remove</button>` : `<span class="wt-ppl-role">Editor</span>`}</div>`).join("")}
+        ${invites.map(v => `<div class="wt-ppl-r pend"><span class="wt-ppl-av">@</span>
+          <span class="wt-ppl-t"><b>${X.esc(v.email)}</b><small>Invite sent</small></span>
+          ${OWNER ? `<button type="button" class="wt-ppl-x" data-cx="${v.id}">Cancel</button>` : `<span class="wt-ppl-role">Pending</span>`}</div>`).join("")}
+      </div>
+      ${OWNER ? `<label class="rx-f" for="wt-ppl-e">Invite an editor</label>
+        <div class="wt-ppl-inv"><input id="wt-ppl-e" type="email" inputmode="email" autocomplete="off" placeholder="name@email.com"><button type="button" class="rx-b pri" id="wt-ppl-go">Send invite</button></div>
+        <p class="wt-ppl-m" id="wt-ppl-m">Editors can change everything on this page. Only you manage the subscription and the people.</p>`
+      : `<p class="rx-help" style="margin:0 0 14px">The page owner manages the subscription and who can edit.</p>
+        <button type="button" class="rx-b bad" id="wt-ppl-leave">Leave this page</button>`}`;
+    const draw = () => {
+      const b = X.$("#rx-b"); if (!b) return;
+      b.innerHTML = html();
+      const msg = (t, c) => { const m = X.$("#wt-ppl-m"); if (m) { m.textContent = t; m.className = "wt-ppl-m" + (c ? " " + c : ""); } };
+      const go = X.$("#wt-ppl-go"), inp = X.$("#wt-ppl-e");
+      if (go) {
+        const send = async () => {
+          const e = inp.value.trim();
+          if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) { inp.focus(); return msg("Enter a full email address.", "bad"); }
+          go.disabled = true; go.textContent = "Sending…";
+          try { await rpc("invite_editor", { p: p.id, p_email: e }); await load(); draw(); msg(`Invite sent to ${e}.`, "ok"); }
+          catch (er) { go.disabled = false; go.textContent = "Send invite"; msg(er.message, "bad"); }
+        };
+        go.onclick = send;
+        inp.onkeydown = ev => { if (ev.key === "Enter") { ev.preventDefault(); send(); } };
+      }
+      b.querySelectorAll("[data-rm]").forEach(x => x.onclick = async () => {
+        if (!confirm(`Remove ${x.dataset.n}? They won't be able to edit this page anymore.`)) return;
+        try { await rpc("remove_editor", { p: p.id, u: x.dataset.rm }); await load(); draw(); } catch (er) { msg(er.message, "bad"); }
+      });
+      b.querySelectorAll("[data-cx]").forEach(x => x.onclick = async () => {
+        try { await rpc("cancel_invite", { i: x.dataset.cx }); await load(); draw(); } catch (er) { msg(er.message, "bad"); }
+      });
+      const lv = X.$("#wt-ppl-leave");
+      if (lv) lv.onclick = async () => {
+        if (!confirm(`Leave ${p.display_name}? You won't be able to edit it anymore.`)) return;
+        try { await rpc("remove_editor", { p: p.id, u: X.ME.id }); } catch (er) { return alert(er.message); }
+        try { localStorage.removeItem("rnx_profile"); } catch (e) {}
+        location.replace((window.RNX_BASE || "/") + "app.html");
+      };
+    };
+    X.sheet("People", html(), { footer: false, label: p.display_name, after: draw });
   }
 
   // ---------- Share: ready-to-post Instagram Stories ----------
